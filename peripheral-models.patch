@@ -3440,10 +3440,10 @@ index 0000000..c2ac0a4
 +type_init(fusb_register_types)
 diff --git a/hw/sd/nxp-w61x-sdio.c b/hw/sd/nxp-w61x-sdio.c
 new file mode 100644
-index 0000000..935de65
+index 0000000..7edfc47
 --- /dev/null
 +++ b/hw/sd/nxp-w61x-sdio.c
-@@ -0,0 +1,1548 @@
+@@ -0,0 +1,1557 @@
 +/* NXP SD9177 (IW61x) SDIO transport/control model for reMarkable Paper Pro.
 + * Standard SDIO enumeration and firmware transfer comparison. Optional
 + * bounded host-command transport; no vendor firmware execution or RF model.
@@ -3740,12 +3740,20 @@ index 0000000..935de65
 +    w61x_cancel_roc(s);
 +    s->net_rx_length=0;
 +    s->host_status &= ~(W61X_INT_DATA_UPLOAD|W61X_INT_DATA_DOWNLOAD);
++    /* A disassociated station cannot receive Ethernet traffic. Clear
++     * queued packets from the old association and release backend
++     * backpressure; an existing TCP relay may still send traffic. */
++    if (s->nic) {
++        qemu_flush_or_purge_queued_packets(qemu_get_queue(s->nic), true);
++    }
 +}
 +
 +static bool w61x_net_can_receive(NetClientState *nc)
 +{
 +    NxpW61xState *s=qemu_get_nic_opaque(nc);
-+    return s->associated && s->radio_on && !s->net_rx_length;
++    /* Consume and discard backend traffic while disconnected, rather
++     * than indefinitely holding stale frames or blocking new DHCP. */
++    return !s->associated || !s->radio_on || !s->net_rx_length;
 +}
 +
 +static ssize_t w61x_net_receive(NetClientState *nc,const uint8_t *buf,size_t len)
@@ -3754,6 +3762,7 @@ index 0000000..935de65
 +    uint8_t *r=s->net_rx_packet;
 +    bool eth2;
 +    unsigned frame_len, offset=4+W61X_RXPD_BYTES;
++    if (!s->associated || !s->radio_on) { return len; }
 +    if (!w61x_net_can_receive(nc)) { return 0; }
 +    if (len<14 || len>1518) { return len; }
 +    /* Destination filter: this native station or multicast/broadcast. */

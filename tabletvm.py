@@ -415,11 +415,14 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
             state[name]=self.request('qom-get',{'path':'/machine/soc','property':name})
         with (self.artifacts/'gpc-wake-milestones.jsonl').open('a') as output:
             output.write(json.dumps(state,separators=(',',':'))+'\n')
+        return state
 
     def stock_slumber_resume(self,timeout=600):
         """Restore the original autosleep service in a disposable VM only."""
         if not self.snapshot:
             raise ValueError('stock slumber test requires a disposable snapshot')
+        identity=self.guest_run("grep -Fx 'IMG_VERSION=\"3.14.1.10\"' /usr/lib/os-release",timeout=90)
+        legacy_hooks=identity['returncode']==0
         restore=("set -e; systemctl stop xochitl && mount -o remount,rw / && "
                  "for u in sleep.target suspend.target hibernate.target hybrid-sleep.target "
                  "suspend-then-hibernate.target remarkable-enable-slumber.timer remarkable-enable-slumber.service; "
@@ -460,12 +463,23 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
             # Ignore earlier aborted suspend/exit pairs when waiting for the
             # requested power-key wake.
             with self._condition: pos=len(self._serial_bytes)
-            self.power_milestone('before-requested-wake')
+            before_power=self.power_milestone('before-requested-wake')
             self.key('power')
             self.power_milestone('after-requested-key')
             resume_text,_=self.wait_serial(r'PM: suspend exit',after=pos,timeout=timeout)
             self.power_milestone('native-suspend-exit')
-            if 'Enter autosleep' not in current[final_entry:]+resume_text or 'Exit AUTOSLEEP' not in resume_text:
+            modern_monitor = ('Enter autosleep' in current[final_entry:]+resume_text and
+                              'Exit AUTOSLEEP' in resume_text)
+            # Launch firmware predates sleep-monitor's newer log strings.
+            # Its original systemd hooks and kernel deep entry are observable
+            # instead; still require genuine all-core gating and native IRQ.
+            launch_monitor = (legacy_hooks and before_power is not None and
+                              before_power['gpc-sleeping-mask']==15 and
+                              'sleep-00-slumber.sh: Stopping slumber' in current and
+                              'sleep-wakesources.sh: Configuring sleep wakeup' in current and
+                              'PM: suspend entry (deep)' in current and
+                              'Some devices failed to suspend' not in current[final_entry:]+resume_text)
+            if not (modern_monitor or launch_monitor):
                 raise RuntimeError('stock sleep monitor did not confirm deep autosleep')
             self._verify_reset_count()
             wake=self.guest_run("a=$(cat /sys/power/autosleep); echo off > /sys/power/autosleep; "
@@ -475,6 +489,7 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
             if wake['returncode'] or 'snvs-powerkey' not in wake['stdout'] or 'Result=success' not in wake['stdout']:
                 raise RuntimeError('stock slumber/wake not verified: '+wake['stdout'])
             return {'native_autosleep':True,'native_suspend_entry':True,'native_suspend_exit':True,
+                    'monitor':'legacy stock hooks and all-core gating' if launch_monitor else 'stock sleep monitor',
                     'wake':wake['stdout'],'reboot':False}
         except BaseException:
             if self.p and self.p.poll() is None:

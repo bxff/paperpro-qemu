@@ -324,9 +324,29 @@ try:
             assert frame[64:66]==b"\x08\x06" and frame[72:74]==b"\0\x02"
             stats=bytearray(764);struct.pack_into("<I",stats,32,1);struct.pack_into("<I",stats,44,1)
             check(0xb,167,bytes(764),bytes(stats))
+            # Leave real network replies pending when the native station
+            # disconnects, as when a relay has a live connection. No old
+            # packet may be delivered on the next association, and new
+            # packets must not remain blocked behind the old receive queue.
+            for _ in range(2):
+                xfer(0x10000,data=packet.ljust(512,b"\0"))
+                qt("clock_step 10000000")
+            assert int.from_bytes(xfer(0,length=196)[0x10:0x14],"little")
             check(0x24,129,bssid+b"\x03\0",bssid+b"\x03\0")
             check(0x12,168,legacy,struct.pack("<HHH",1,0,0xc001))
+            assert not int.from_bytes(xfer(0,length=196)[0x10:0x14],"little"), "stale RX after reassociation"
+            xfer(0x10000,data=packet.ljust(512,b"\0"))
+            for _ in range(25):
+                qt("clock_step 10000000")
+                regs=xfer(0,length=196)
+                if int.from_bytes(regs[0x10:0x14],"little"):break
+            else:raise AssertionError("new ARP response blocked after reconnect with queued RX")
+            frame=data_rx(regs)
+            assert frame[64:66]==b"\x08\x06" and frame[72:74]==b"\0\x02"
+            qt("clock_step 100000000")
+            assert not int.from_bytes(xfer(0,length=196)[0x10:0x14],"little"), "stale queued RX delivered after reconnect"
             check(0x24,169,bssid+b"\x03\0",bssid+b"\x03\0")
+            print("PASS: dropped pending frames on disassociation, new real ARP after reconnect")
             print("PASS: native host-MLME response header, data counters, signal, key removal, legacy association")
             print("PASS: real SDIO scan, open virtual association, ARP roundtrip through restricted QEMU network, native deauthentication")
         print("PASS: station control configuration roundtrip, B-only rates, disconnected empty scan, association and disabled radio rejection")

@@ -11,6 +11,12 @@
       "timeout": 900
     },
     {
+      "op": "guest",
+      "name": "quiesce-stock-editor-for-explicit-kernel-test",
+      "command": "systemctl stop xochitl && sync && systemctl is-active xochitl | grep -Fx inactive",
+      "timeout": 180
+    },
+    {
       "op": "suspend",
       "name": "stock-freeze-power-key",
       "mode": "freeze",
@@ -23,6 +29,12 @@
       "mode": "mem",
       "wake": "rtc",
       "timeout": 600
+    },
+    {
+      "op": "guest",
+      "name": "restore-stock-editor-after-kernel-wake",
+      "command": "systemctl start xochitl && systemctl is-active xochitl | grep -Fx active",
+      "timeout": 180
     },
     {
       "op": "poweroff",

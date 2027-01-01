@@ -201,7 +201,24 @@ def main():
                             elif op=='offline':
                                 checked(vm,'nmcli --colors no -w 30 device disconnect wlan0',180);result=True
                             elif op=='online':
-                                checked(vm,'nmcli --colors no -w 90 connection up dot-lab-wifi ifname wlan0',300);vm.wait_guest_command("nmcli --colors no -g GENERAL.STATE dev show wlan0 | grep -F '100'",timeout=300);result=True
+                                try:
+                                    checked(vm,'nmcli --colors no -w 90 connection up dot-lab-wifi ifname wlan0',300)
+                                    vm.wait_guest_command("nmcli --colors no -g GENERAL.STATE dev show wlan0 | grep -F '100'",timeout=300)
+                                    checked(vm,'ping -I wlan0 -c 2 -W 5 10.11.98.2',180)
+                                    result=True
+                                finally:
+                                    # Export only DHCP/ICMP metadata, never
+                                    # raw captures (synthetic profile tokens
+                                    # travel over the isolated service).
+                                    try:
+                                        report=load_case('check-network-pcap').report(out/'wifi.pcap')
+                                    except (OSError,ValueError):
+                                        report={'capture_available':False}
+                                    try:
+                                        state=vm.guest_run('nmcli --colors no -g GENERAL.STATE,GENERAL.REASON dev show wlan0',timeout=45)
+                                        report['device_state']=[line for line in state['stdout'].splitlines() if re.fullmatch(r'[0-9]+(?: \(.*\))?',line)]
+                                    except (RuntimeError,TimeoutError):pass
+                                    (out/'network-diagnostic.json').write_text(json.dumps(report,indent=2)+'\n')
                             elif op=='health':
                                 # Diagnostics are emitted only on guest loopback.
                                 result=json.loads(checked(vm,'curl -fsS --max-time 30 http://127.0.0.1:18765/api/health'))

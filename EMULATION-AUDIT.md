@@ -687,3 +687,30 @@ timeout, reboot, spontaneous wake, wrong IRQ or exhausted aborts still
 fails the case. This avoids mistaking a transient kernel rejection for
 either successful sleep or an emulator hang; policy unit tests cover
 retry, no-retry and bounded failure.
+
+The corrected GIC model subsequently passed real 3.14.1.10 explicit
+freeze (SNVS power-key IRQ 19) and deep mem suspend (RTC alarm IRQ 200),
+with no reset, stock editor restarted and kernel shutdown. The explicit
+kernel-only case now quiesces the original editor service first, then
+restarts it; the separate original stock autosleep case keeps it active.
+A separate native autosleep run demonstrated armed/sleeping masks 15/15,
+real power-key input, wake of core 0, all CPU masks cleared and kernel
+suspend exit. The launch release uses original systemd sleep hooks rather
+than the newer sleep-monitor strings. The revised launch-only assertion
+still requires the real hooks, real deep entry, all four cores gated,
+native wake IRQ and successful service before qualification.
+
+The fifth [Weft native test](https://github.com/bxff/paperpro-qemu/actions/runs/53089276730)
+verified 44 and 94 exact browser line records followed by 95 after a real
+offline pen stroke and native close; all 94 prior lines were unchanged.
+The open-editor canvas did not change in the sampled region before
+reopening, so live visual reload is **not** qualified. The next failure
+was native NetworkManager reconnect DHCP/IP activation. A regression
+using actual SDIO data packets and isolated slirp shows that the old
+association leaks a queued ARP reply into the next association. Dropping
+backend frames while unassociated and flushing the previous receive
+queue on deauthentication makes that regression pass. The stronger
+native HTTP service scenario now keeps a real TCP response outstanding
+across Wi-Fi disconnection. Full reconnect and browser upload still
+require a successful native run; no raw packet captures or profile
+credentials are published by the Weft workflow.

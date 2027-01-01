@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import sys
 import threading
+import time
 import uuid
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
 from tabletvm import TabletVM
@@ -21,14 +22,25 @@ def main():
     firmware=ROOT/'repo/firmware/versions/remarkable-paper-pro'/a.firmware
     manifest=json.loads((firmware/'ci-vendor.json').read_text());machine=json.loads((ROOT/'repo/machines'/a.machine/'machine.json').read_text());assert machine['firmware_version']==a.firmware
     f=firmware/'peripheral-fixtures';wifi=a.transport=='wifi';tokens=[uuid.uuid4().hex for _ in range(2)];requests=[];results=[]
+    hold_token=uuid.uuid4().hex;held=threading.Event();offline=threading.Event();offered=[]
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             token=self.path.removeprefix('/')
+            if wifi and token==hold_token:
+                self.send_response(200);self.send_header('Content-Length',str(1024*64));self.end_headers()
+                try:
+                    self.wfile.write(b'a'*1024);self.wfile.flush();held.set()
+                    if not offline.wait(120):return
+                    for _ in range(63):
+                        self.wfile.write(b'b'*1024);self.wfile.flush();offered.append(1024)
+                        time.sleep(.05)
+                except (BrokenPipeError,ConnectionResetError):pass
+                return
             if token not in tokens:self.send_error(404);return
             requests.append((token,self.client_address[0]));body=('paperpro-lab-'+token).encode();self.send_response(200);self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
         def log_message(self,*_):pass
     def persist(state):
-        (out/'results.json').write_text(json.dumps({'state':state,'firmware':a.firmware,'transport':a.transport,'requests':requests,'steps':results},indent=2)+'\n')
+        (out/'results.json').write_text(json.dumps({'state':state,'firmware':a.firmware,'transport':a.transport,'requests':requests,'held_connection_offline_bytes_offered':sum(offered),'steps':results},indent=2)+'\n')
     scenario='wifi-virtual-ap.json' if wifi else 'stock-usb-reconnect.json';steps=json.loads((ROOT/'ci/scenarios'/scenario).read_text())['steps']
     checkpoint={'verify-lab-ip-and-gateway':0,'reconnect-gateway':1} if wifi else {'initial-stock-usb-network':0,'reconnected-stock-usb-network':1}
     ip='10.11.98.100' if wifi else '10.11.99.6';guest_port=8080
@@ -49,6 +61,22 @@ def main():
                         cmd=f'if command -v curl >/dev/null; then curl -fsS --max-time 40 {url}; else wget -T 40 -qO- {url}; fi'
                         got=vm.guest_run(cmd,timeout=180);assert got['returncode']==0 and 'paperpro-lab-'+token in got['stdout'],got
                         results.append({'name':'native-http-after-'+name,'passed':True,'result':got});persist('in_progress');print('native HTTP verified',flush=True)
+                        if wifi and checkpoint[name]==0:
+                            # Leave genuine TCP response bytes pending while the
+                            # native Wi-Fi station disconnects, as a live relay
+                            # connection would. No credentials or outside host.
+                            url=f'http://{ip}:{guest_port}/{hold_token}'
+                            cmd=f"systemd-run --unit=dot-wifi-held --property=Type=simple /bin/sh -c 'if command -v curl >/dev/null; then curl -fsS --max-time 150 {url} >/dev/null; else wget -T 150 -qO /dev/null {url}; fi'"
+                            start=vm.guest_run(cmd,timeout=180);assert start['returncode']==0,start
+                            assert held.wait(90),'native held TCP stream never reached loopback'
+                    if wifi and name=='disconnect-native-wifi':
+                        offline.set()
+                        # Host can write while the native radio is unassociated,
+                        # but the device must neither queue stale Ethernet nor
+                        # prevent new packets when it reconnects.
+                        time.sleep(5)
+                        results.append({'name':'offline-held-tcp-traffic','passed':True,'bytes_offered':sum(offered)});persist('in_progress')
+                        assert offered,'held TCP never attempted an offline response'
             persist('pass')
         except Exception as e:
             results.append({'name':'failure','passed':False,'error':str(e)});persist('fail');raise
