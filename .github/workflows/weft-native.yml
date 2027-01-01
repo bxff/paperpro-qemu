@@ -13,6 +13,10 @@ jobs:
           repository: bxff/weft
           ref: 397bd0004900847f7656fc4d646f463d8eda87a5
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.97.1
@@ -28,10 +32,13 @@ jobs:
           cargo +1.97.1 zigbuild --locked --no-default-features --release --target aarch64-unknown-linux-musl
           mkdir "$RUNNER_TEMP/arm"
           cp target/aarch64-unknown-linux-musl/release/rmsyncd "$RUNNER_TEMP/arm/rmsyncd-aarch64"
+          zig cc -target aarch64-linux-musl -static -O2 -pthread "$GITHUB_WORKSPACE/lab/ci/guest-loopback-relay.c" -o "$RUNNER_TEMP/arm/relay-proxy-aarch64"
           cd "$RUNNER_TEMP/arm"
           readelf -h rmsyncd-aarch64 | grep -E 'Machine:.*AArch64'
           if readelf -l rmsyncd-aarch64 | grep -q INTERP; then exit 1; fi
-          sha256sum rmsyncd-aarch64 > SHA256SUMS
+          readelf -h relay-proxy-aarch64 | grep -E 'Machine:.*AArch64'
+          if readelf -l relay-proxy-aarch64 | grep -q INTERP; then exit 1; fi
+          sha256sum rmsyncd-aarch64 relay-proxy-aarch64 > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: weft-test-arm
@@ -109,6 +116,7 @@ jobs:
           PAPERPRO_TEST_ARTIFACTS: ${{ github.workspace }}/ci-artifacts/paperpro-weft
           PAPERPRO_TEST_MACHINE: weft-ci-synthetic
           PAPERPRO_TEST_BINARY: ${{ runner.temp }}/arm/rmsyncd-aarch64
+          PAPERPRO_TEST_RELAY_PROXY: ${{ runner.temp }}/arm/relay-proxy-aarch64
         run: |
           cp ../ci/weft-native.e2e.ts e2e/paperpro-native.e2e.ts
           cat > playwright.paperpro.config.ts <<'TS'
@@ -125,6 +133,7 @@ jobs:
             ci-artifacts/paperpro-weft/summary.json
             ci-artifacts/paperpro-weft/firmware.json
             ci-artifacts/paperpro-weft/peripherals.json
+            ci-artifacts/paperpro-weft/guest/startup-diagnostic.json
             ci-artifacts/paperpro-weft/guest/native-home.json
             ci-artifacts/paperpro-weft/guest/native-library.json
             ci-artifacts/paperpro-weft/guest/native-editor.json

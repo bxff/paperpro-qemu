@@ -18,11 +18,11 @@ def files():
            '.gitignore','README.md','BUILD.md','EMULATION-AUDIT.md','LICENSE','LICENSES/GPL-2.0.txt','LICENSES/README.md','evidence/codexctl-ferrari-registry.json',
            'evidence/paperpro-firmware-catalog-all.json','evidence/firmware-catalog-head-2027-01-01.json','evidence/backtest-2027-01-01-31430.json',
            'evidence/enabled-dt-nodes.tsv','evidence/enabled-dt-classified.tsv',
-           'evidence/native-results-2026-12-31.json','evidence/native-matrix-initial-2027-01-01.json','evidence/launch-native-ui.json','evidence/native-service-transport-3291.json','evidence/native-usb-service-transport-3291.json','evidence/modern-native-reopen.json',
+           'evidence/native-results-2026-12-31.json','evidence/native-matrix-initial-2027-01-01.json','evidence/launch-native-ui.json','evidence/native-service-transport-3291.json','evidence/native-usb-service-transport-3291.json','evidence/native-ssh-3291.json','evidence/modern-native-reopen.json',
            'evidence/qml-context-minimal.json','evidence/qml-ui-raw.json',
            'evidence/qml-ui-after-raw.json']
     fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('test-*.py'))
-    for pattern in ('ci/*.py','ci/*.sh','ci/*.ts','ci/scenarios/*.json',
+    for pattern in ('ci/*.py','ci/*.sh','ci/*.ts','ci/*.c','ci/scenarios/*.json',
                     'ui-inspector/*.py','ui-inspector/*.S','ui-inspector/*.sh',
                     'ui-inspector/README.md'):
         fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob(pattern))
@@ -31,6 +31,8 @@ def files():
     result[source]='.github/workflows/firmware-matrix.yml'
     integration='ci/github-weft-native.yml' if (ROOT/'ci/github-weft-native.yml').is_file() else '.github/workflows/weft-native.yml'
     if (ROOT/integration).is_file():result[integration]='.github/workflows/weft-native.yml'
+    adapter='ci/github-weft-tablet-ui.yml' if (ROOT/'ci/github-weft-tablet-ui.yml').is_file() else '.github/workflows/weft-tablet-ui.yml'
+    if (ROOT/adapter).is_file():result[adapter]='.github/workflows/weft-tablet-ui.yml'
     return result
 
 def export(out):

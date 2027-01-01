@@ -89,7 +89,7 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
     await button(page,'Close').click();await page.getByRole('link',{name:'Settings'}).click();await button(page,'Add tablet').click()
     const profile=page.waitForEvent('download');await button(page,'Save tablet profile').click()
     writeFileSync(profilePath,readFileSync((await(await profile).path())!),{mode:0o600,flag:'wx'})
-    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--artifacts',join(artifacts,'guest')])
+    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest')])
     const nativePens=async()=>{const r=await bridge.request({op:'page',relative});return r?pens(Buffer.from(r.base64,'base64')):[]}
     try {
         const ready=await bridge.receive(900_000);expect(ready.ready).toBe(true);expect(ready.actual_stock_editor).toBe(true)

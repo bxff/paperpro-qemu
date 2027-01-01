@@ -25,6 +25,10 @@ on:
         description: Optional JSON array of exact official object keys to retry
         type: string
         default: ''
+      groups:
+        description: Optional JSON array of hardware groups to retry
+        type: string
+        default: ''
   push:
     branches: [main, master]
 permissions:
@@ -51,10 +55,11 @@ jobs:
           COUNT: ${{ inputs.count || 256 }}
           KEYS: ${{ inputs.keys || '' }}
           SUITE: ${{ inputs.suite || 'native-ui' }}
+          CASE_GROUPS: ${{ inputs.groups || '' }}
         run: |
           python3 ci/firmware-matrix.py > /tmp/matrix.json
           # Keep exact beta and stable keys distinct, even for shared version strings.
-          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT" --keys "$KEYS" --suite "$SUITE")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT" --keys "$KEYS" --suite "$SUITE" --groups "$CASE_GROUPS")" >> "$GITHUB_OUTPUT"
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60

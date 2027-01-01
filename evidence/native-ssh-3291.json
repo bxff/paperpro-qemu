@@ -1,0 +1,12 @@
+{
+  "firmware": "3.29.1.0",
+  "status": "pass",
+  "native_steps": 6,
+  "stock_ssh_authenticated": true,
+  "unapproved_key_rejected": true,
+  "original_xochitl_digest_verified": true,
+  "clean_shutdown": true,
+  "transport": "loopback-only restricted host virtual USB Ethernet to stock guest Dropbear with disposable Ed25519 credentials",
+  "pcap_sha256": "4ecf965c3e6835aa7b9c26283f759b5995b4464f85595088e2aa4d7c1213c8ab",
+  "limitations": "Synthetic QEMU snapshot, no physical tablet credentials or validated physical tablet connection; Weft UI transport CI separate."
+}

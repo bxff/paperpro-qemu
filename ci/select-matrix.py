@@ -7,7 +7,7 @@ SMOKE = {'3.14.1.10', '3.27.1.0', '3.29.1.0'}
 FULL_GROUPS = ('native-ui', 'register', 'usb', 'digitizer-nfc', 'wifi', 'bt-panel', 'board-sensors', 'board-power')
 
 
-def select(catalogue, lane, offset=0, count=256, keys=None, suite="native-ui"):
+def select(catalogue, lane, offset=0, count=256, keys=None, suite="native-ui", groups=None):
     if suite not in {"native-ui", "full"}:
         raise ValueError("invalid suite")
     if lane not in {'all', 'stable', 'beta', 'smoke'}:
@@ -31,7 +31,12 @@ def select(catalogue, lane, offset=0, count=256, keys=None, suite="native-ui"):
         raise ValueError('empty firmware batch')
     if len({(r['channel'],r['version']) for r in batch})!=len(batch):
         raise ValueError('ambiguous channel/version; cannot name CI jobs uniquely')
-    groups = FULL_GROUPS if suite == 'full' else ('native-ui',)
+    default_groups = FULL_GROUPS if suite == 'full' else ('native-ui',)
+    if groups is not None:
+        if not isinstance(groups,list) or not groups or any(not isinstance(g,str) for g in groups) or len(set(groups))!=len(groups) or set(groups)-set(default_groups):
+            raise ValueError('invalid or duplicate explicit hardware groups')
+        groups=tuple(g for g in default_groups if g in groups)
+    else:groups=default_groups
     if len(batch)*len(groups)>256:
         raise ValueError('full suite exceeds GitHub matrix limit; use smaller explicit batches')
     return {'include': [{**{k:r[k] for k in ('version','channel','key')}, 'group':group} for r in batch for group in groups]}
@@ -43,7 +48,9 @@ def main():
     p.add_argument('--offset',type=int,default=0); p.add_argument('--count',type=int,default=256)
     p.add_argument('--keys',default='',help='JSON array of exact official object keys; optional targeted retries')
     p.add_argument('--suite',choices=('native-ui','full'),default='native-ui')
+    p.add_argument('--groups',default='',help='optional exact JSON array of hardware group names')
     a=p.parse_args(); keys=json.loads(a.keys) if a.keys.strip() else None
-    print(json.dumps(select(json.loads(a.catalog.read_text()),a.lane,a.offset,a.count,keys,a.suite),separators=(',',':')))
+    groups=json.loads(a.groups) if a.groups.strip() else None
+    print(json.dumps(select(json.loads(a.catalog.read_text()),a.lane,a.offset,a.count,keys,a.suite,groups),separators=(',',':')))
 
 if __name__=='__main__':main()

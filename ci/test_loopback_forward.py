@@ -26,6 +26,10 @@ class Tests(unittest.TestCase):
                     r=subprocess.run([sys.executable,str(Path(__file__).with_name('loopback-forward.py')),str(server.server_address[1])],input=data,capture_output=True,timeout=5,check=True)
                     self.assertEqual(r.stdout,data[::-1])
             finally:server.shutdown();t.join(5)
+    def test_ssh_forward_loopback_only(self):
+        self.assertIn('hostfwd=tcp:127.0.0.1:19999-10.11.99.1:2222',isolated_nic(usb=True,ssh_forward=19999))
+        for kwargs in ({'ssh_forward':19999},{'wifi_ap':True,'ssh_forward':19999},{'usb':True,'ssh_forward':'19999'},{'usb':True,'ssh_forward':22},{'usb':True,'ssh_forward':True}):
+            with self.assertRaises(ValueError):isolated_nic(**kwargs)
     def test_restricted_nic_preserved_and_no_remote_destination(self):
         self.assertEqual(isolated_nic(),'none')
         nic=isolated_nic(wifi_ap=True,service_forward=(8080,12345))

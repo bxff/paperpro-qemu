@@ -9,6 +9,8 @@ p.add_argument('output',type=Path)
 p.add_argument('--board-metadata',type=Path,help='verified FIT DTB capability metadata')
 a=p.parse_args()
 meta=json.loads(a.metadata.read_text())
+board=json.loads(a.board_metadata.read_text()) if a.board_metadata else {}
+launch=board.get('version')=='3.14.1.10'
 a.output.mkdir(parents=True,exist_ok=True)
 nfc=meta['ctn730.fw']
 case=json.loads((ROOT/'scenarios/nfc-stock-update.json').read_text())
@@ -44,13 +46,17 @@ case=json.loads((ROOT/'scenarios/bluetooth-stock.json').read_text())
 for step in case['steps']:
     if step.get('property')=='firmware-received':step['equals']=bt['bytes']
     elif step.get('name')=='stock-driver-firmware-complete':
-        step['command']=f"dmesg | grep -F 'FW Download Complete: {bt['bytes']} bytes'"
+        if launch:
+            name=step['name'];step.clear();step.update(op='wait_trace',name=name,pattern=f"^rm_bt_firmware_complete verified firmware bytes={bt['bytes']}$",timeout=300)
+        else:step['command']=f"dmesg | grep -F 'FW Download Complete: {bt['bytes']} bytes'" 
 (a.output/'bluetooth.json').write_text(json.dumps(case,indent=2)+'\n')
 
 panel=meta['cumulus_bridge.bit']
 case=json.loads((ROOT/'scenarios/panel-stock.json').read_text())
 for step in case['steps']:
     if step.get('property')=='firmware-received':step['equals']=panel['bytes']
+    if launch and step.get('name')=='stock-fpga-programming-complete':
+        name=step['name'];step.clear();step.update(op='wait_serial',name=name,pattern=r'^FPGA Loaded OK\r?$',timeout=300)
 (a.output/'panel.json').write_text(json.dumps(case,indent=2)+'\n')
 
 if a.board_metadata:

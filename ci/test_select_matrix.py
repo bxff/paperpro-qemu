@@ -26,6 +26,12 @@ class MatrixBatchTests(unittest.TestCase):
             self.assertEqual({r['group'] for r in rows if r['key']==key},set(mod.FULL_GROUPS))
         with self.assertRaises(ValueError):mod.select(self.rows,'all',suite='full')
         with self.assertRaises(ValueError):mod.select(self.rows,'smoke',suite='unknown')
+    def test_only_explicit_failed_hardware_group(self):
+        rows=mod.select(self.rows,'smoke',suite='full',groups=['bt-panel'])['include']
+        self.assertEqual(len(rows),3);self.assertTrue(all(x['group']=='bt-panel' for x in rows))
+        for groups in [[],['bt-panel','bt-panel'],['unknown']]:
+            with self.assertRaises(ValueError):mod.select(self.rows,'smoke',suite='full',groups=groups)
+        with self.assertRaises(ValueError):mod.select(self.rows,'smoke',groups=['bt-panel'])
     def test_invalid(self):
         for args in [('all',-1,10),('all',0,0),('all',1000,20),('all',0,257)]:
             with self.assertRaises(ValueError):mod.select(self.rows,*args)

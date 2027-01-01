@@ -30,6 +30,18 @@ def run_step(vm,step):
     op=step['op']
     if op=='not_applicable':return {'reason':step['reason']}
     if op=='wait_guest':return vm.wait_guest(step.get('timeout',900))
+    if op=='wait_serial':
+        _, match=vm.wait_serial(step['pattern'],timeout=step.get('timeout',300))
+        return {'matched':match.group(0).strip()}
+    if op=='wait_trace':
+        pattern=re.compile(step['pattern'],re.MULTILINE);end=time.monotonic()+step.get('timeout',300)
+        log=vm.artifacts/'qemu-stderr.log'
+        while time.monotonic()<end:
+            match=pattern.search(log.read_text(errors='replace')) if log.is_file() else None
+            if match:return {'matched':match.group(0).strip()}
+            time.sleep(1)
+        raise TimeoutError('native device trace missing: '+step['pattern'])
+
     if op=='wait_guest_command':return vm.wait_guest_command(step['command'],contains=step.get('contains'),timeout=step.get('timeout',900),interval=step.get('interval',2))
     if op=='guest':
         result=vm.guest_run(step['command'],step.get('timeout',90))

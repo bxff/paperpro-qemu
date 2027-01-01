@@ -46,14 +46,16 @@ cp {path} /tmp/weft-qemu-page.rm && sha256sum /tmp/weft-qemu-page.rm && (base64 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('machine','firmware','relay'):p.add_argument('--'+name,required=True)
-    for name in ('profile','binary','artifacts'):p.add_argument('--'+name,required=True,type=Path)
+    for name in ('profile','binary','relay-proxy','artifacts'):p.add_argument('--'+name,required=True,type=Path)
     a=p.parse_args();relay_port=private_origin(a.relay);profile=json.loads(a.profile.read_bytes());assert profile['sync']['relay'].rstrip('/')==a.relay.rstrip('/')
-    profile['sync']['relay']='http://10.11.98.100:8080';profile_bytes=json.dumps(profile).encode();binary=a.binary.read_bytes()
+    profile['sync']['relay']='http://127.0.0.1:8080';profile_bytes=json.dumps(profile).encode();binary=a.binary.read_bytes();proxy=a.relay_proxy.read_bytes()
     if len(binary)>64*1024*1024 or len(binary)<4096 or binary[:4]!=b'\x7fELF' or binary[4:6]!=b'\x02\x01' or int.from_bytes(binary[18:20],'little')!=183:raise ValueError('expected bounded AArch64 Linux ELF')
+    if not 4096<=len(proxy)<=16*1024*1024 or proxy[:4]!=b'\x7fELF' or proxy[4:6]!=b'\x02\x01' or int.from_bytes(proxy[18:20],'little')!=183:raise ValueError('expected isolated AArch64 relay bridge ELF')
+    proxy_digest=hashlib.sha256(proxy).hexdigest()
     digest=hashlib.sha256(binary).hexdigest();out=a.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     firmware=ROOT/'repo/firmware/versions/remarkable-paper-pro'/a.firmware;vendor=json.loads((firmware/'ci-vendor.json').read_text())
     machine=json.loads((ROOT/'repo/machines'/a.machine/'machine.json').read_text());assert machine['firmware_version']==a.firmware
-    f=firmware/'peripheral-fixtures';nonce=uuid.uuid4().hex;payloads={f'/{nonce}/rmsyncd':binary,f'/{nonce}/profile':profile_bytes}
+    f=firmware/'peripheral-fixtures';nonce=uuid.uuid4().hex;payloads={f'/{nonce}/rmsyncd':binary,f'/{nonce}/profile':profile_bytes,f'/{nonce}/relay-proxy':proxy}
     class Payload(BaseHTTPRequestHandler):
         def do_GET(self):
             data=payloads.get(self.path)
@@ -73,13 +75,28 @@ def main():
                 # The production daemon explicitly requires the genuine stock
                 # rm-sync service to be runtime masked and inactive.
                 checked(vm,f'umask 077; mkdir -p {WORK}; test ! -e {WORK}/rmsyncd && test ! -e {WORK}/cloud.json')
-                for remote,local in [('rmsyncd','rmsyncd'),('profile','cloud.json')]:
+                for remote,local in [('rmsyncd','rmsyncd'),('profile','cloud.json'),('relay-proxy','relay-proxy')]:
                     url=f'http://10.11.98.100:8081/{nonce}/{remote}'
                     checked(vm,f'if command -v curl >/dev/null; then curl -fsS --max-time 240 {url} -o {WORK}/{local}; else wget -T 240 -q -O {WORK}/{local} {url}; fi',600)
                 checked(vm,f"printf '%s  {WORK}/rmsyncd\\n' {digest} | sha256sum -c - && chmod 700 {WORK}/rmsyncd && chmod 600 {WORK}/cloud.json")
+                checked(vm,f"printf '%s  {WORK}/relay-proxy\\n' {proxy_digest} | sha256sum -c - && chmod 700 {WORK}/relay-proxy")
+                checked(vm,f'systemd-run --unit=weft-qemu-relay --property=Type=simple {WORK}/relay-proxy')
+                vm.wait_guest_command("grep -q '0100007F:1F90 .* 0A' /proc/net/tcp",timeout=300)
+                # Relay origin is accepted by production Weft unchanged: the
+                # loopback listener makes real WLAN TCP connections to QEMU.
                 checked(vm,'systemctl stop xochitl.service rm-sync.service && systemctl mask --runtime rm-sync.service',300)
                 checked(vm,f'systemd-run --unit=weft-qemu-test --property=Type=simple {WORK}/rmsyncd --cloud-config {WORK}/cloud.json --port 18765 --sync-timings',180)
-                vm.wait_guest_command('systemctl is-active weft-qemu-test.service && busctl --system status no.remarkable.sync >/dev/null',contains='active',timeout=300)
+                try:
+                    vm.wait_guest_command('systemctl is-active weft-qemu-test.service && busctl --system status no.remarkable.sync >/dev/null',contains='active',timeout=300)
+                except TimeoutError:
+                    diagnostic=vm.guest_run("systemctl show weft-qemu-test.service -p ActiveState -p SubState -p ExecMainCode -p ExecMainStatus; journalctl -b -u weft-qemu-test.service --no-pager -o cat -n 25",timeout=120)
+                    # Synthetic test token/key material must not be uploaded or
+                    # printed; retain only process state and recognized error class.
+                    lines=[x for x in diagnostic['stdout'].splitlines() if re.fullmatch(r'(?:ActiveState|SubState|ExecMainCode|ExecMainStatus)=[a-zA-Z0-9-]+',x)]
+                    known={'invalid data':'invalid data', 'FIRMWARE MISMATCH':'firmware mismatch','not confirmed masked and inactive':'stock service not excluded','cannot claim the editor D-Bus service':'D-Bus registration failed','Permission denied':'permission denied','No such file':'missing file'}
+                    classes=[value for token,value in known.items() if token.lower() in diagnostic['stdout'].lower()]
+                    (out/'startup-diagnostic.json').write_text(json.dumps({'state':lines,'error_classes':classes},indent=2)+'\n')
+                    raise RuntimeError(f'actual receiver failed startup: {lines}, {classes}') from None
                 native.enable_synthetic(vm,ROOT/'ui-inspector/enable-qml.so')
                 ctl=UIController(UartClient(vm),vm.tap,vm.drag)
                 try:
@@ -109,7 +126,7 @@ def main():
                         except (ValueError,RuntimeError,TimeoutError,AssertionError) as exc:emit({'ok':False,'error':str(exc)})
                 finally:
                     native.cleanup(vm)
-                    checked(vm,'systemctl stop weft-qemu-test.service',180)
+                    checked(vm,'systemctl stop weft-qemu-test.service weft-qemu-relay.service',180)
                     vm.shutdown(240)
         finally:server.shutdown();worker.join(5)
 if __name__=='__main__':main()

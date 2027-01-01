@@ -72,12 +72,23 @@ Each completed run produces an exact-object/group summary and a machine-
 readable report artifact; failed, skipped, cancelled and missing jobs never
 count as passes. Reports refer to the selected run attempt only.
 
+## Native SSH and physical-tool parity
+
+Original 3.29.1.0 stock Dropbear accepts an ephemeral authorized key over
+loopback-only USB Ethernet, rejects a different key, and returns the verified
+original editor digest. The listener and temporary credentials are confined
+to a disposable snapshot. The separately dispatched Weft tablet native SSH
+and UI integration workflow exercises the draft client and ARM helper against
+the native guest; it does not claim physical tablet validation.
+
 ## Native Weft integration (experimental CI)
 
 The separately dispatched **Weft live stock Paper Pro integration** workflow
 builds the pinned Weft ARM receiver and real browser against a synthetic
 private relay. The actual stock guest loads the binary/profile through the
-isolated loopback service, uses its original Xochitl and system D-Bus, and
+isolated loopback service, keeps the production relay URL policy intact via a
+Guest-local loopback TCP bridge over genuine native Wi-Fi, uses its original
+Xochitl and system D-Bus, and
 receives two browser edits. The test then disconnects native Wi-Fi, writes a
 real pen stroke and requires convergence after reconnect. The disposable
 snapshot runtime-masks original rm-sync while Weft owns its D-Bus name; it does
