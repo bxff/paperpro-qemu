@@ -43,6 +43,14 @@ with tempfile.TemporaryDirectory(prefix='gpc-qtest-') as d:
     try:
         assert 'QMP' in json.loads(p.stdout.readline());qmp('qmp_capabilities')
         assert pending()==0
+        def power(name):
+            return qmp('qom-get',{'path':'/machine/soc','property':name})
+        assert power('gpc-sleeping-mask')==power('gpc-armed-mask')==0
+        w(base+4,1)
+        w(base+0x800,1)
+        assert power('gpc-armed-mask')==1 and power('gpc-sleeping-mask')==0
+        w(base+0x800,0)
+        assert power('gpc-armed-mask')==power('gpc-sleeping-mask')==0
         for off in (0x30,0x40,0x1c0,0x1d0):
             assert r(base+off)==0xffffffff
         irq(4,1)

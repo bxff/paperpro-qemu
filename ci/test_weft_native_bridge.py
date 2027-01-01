@@ -15,6 +15,16 @@ class BridgeInputTests(unittest.TestCase):
                 return {'returncode':0,'stdout':f'PAGE_SHA {sha}  /tmp/weft-qemu-page.rm\nPAGE_B64_BEGIN\n{base64.b64encode(data).decode()}\nPAGE_B64_END'}
         path='00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.rm'
         self.assertEqual(m.read_page(Fake(),path)['sha256'],sha)
+    def test_inventory_is_limited_to_exact_synthetic_doc(self):
+        d='00000000-0000-0000-0000-000000000001'; a='00000000-0000-0000-0000-000000000002.rm'; b='00000000-0000-0000-0000-000000000003.rm'
+        class Fake:
+            def guest_run(self,command,timeout):
+                assert '\n' not in command and d in command
+                prefix=f'{m.LIBRARY}/{d}/'
+                return {'returncode':0,'stdout':f'PAGE_INVENTORY_BEGIN\n{"a"*64}  {prefix}{b}\n{"b"*64}  {prefix}{a}\n{"c"*64}  /tmp/other.rm\nPAGE_INVENTORY_END'}
+        rows=m.page_inventory(Fake(),d+'/'+a)
+        self.assertEqual([r['relative'] for r in rows],[d+'/'+a,d+'/'+b])
+        self.assertEqual(rows[0]['sha256'],'b'*64)
     def test_document_page_path(self):
         path='00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.rm'; self.assertEqual(m.relative_page(path),path)
         for other in (None,'../etc/passwd','/root/.rm',path+';touch /tmp/injection'):

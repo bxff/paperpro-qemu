@@ -48,6 +48,34 @@ def read_page(vm,value):
     if hashlib.sha256(raw).hexdigest()!=digest.group(1):raise ValueError('native page bytes did not match guest digest')
     return {'sha256':digest.group(1),'base64':base64.b64encode(raw).decode('ascii')}
 
+def page_inventory(vm,value):
+    relative=relative_page(value)
+    doc=relative.split('/')[0]
+    # Only this disposable synthetic notebook, never other library data.
+    command=(f"printf 'PAGE_INVENTORY_BEGIN\\n' && find {LIBRARY}/{doc} -maxdepth 1 -type f -name '*.rm' -exec sha256sum {{}} \\; && "
+             "printf 'PAGE_INVENTORY_END\\n'")
+    r=vm.guest_run(command,timeout=180)
+    if r['returncode']!=0:raise RuntimeError('native inventory failed')
+    lines=r['stdout'].splitlines()
+    if lines.count('PAGE_INVENTORY_BEGIN')!=1 or lines.count('PAGE_INVENTORY_END')!=1:
+        raise ValueError('native inventory framing invalid')
+    begin,end=lines.index('PAGE_INVENTORY_BEGIN'),lines.index('PAGE_INVENTORY_END')
+    if begin>=end:raise ValueError('native inventory marker ordering invalid')
+    rows=[]
+    for line in lines[begin+1:end]:
+        m=re.fullmatch(r'([0-9a-f]{64})\s+'+re.escape(LIBRARY+'/'+doc+'/')+f'({UUID}\\.rm)',line)
+        if m:rows.append({'sha256':m.group(1),'relative':doc+'/'+m.group(2)})
+    if len(rows)>16:raise ValueError('unexpected synthetic document page count')
+    return sorted(rows,key=lambda row:row['relative'])
+
+def scanout_roi(vm,name):
+    # Real emulated panel scanout, excluding the toolbar and page footer.
+    raw=vm.screenshot(name).read_bytes()
+    magic,size,maxval,pixels=raw.split(b'\n',3)
+    if magic!=b'P6' or size!=b'1620 2160' or maxval!=b'255' or len(pixels)!=1620*2160*3:raise ValueError('unexpected native panel capture')
+    x,y,w,h=150,240,1300,1700
+    return b''.join(pixels[3*(row*1620+x):3*(row*1620+x+w)] for row in range(y,y+h))
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('machine','firmware','relay'):p.add_argument('--'+name,required=True)
@@ -104,6 +132,27 @@ def main():
                     raise RuntimeError(f'actual receiver failed startup: {lines}, {classes}') from None
                 native.enable_synthetic(vm,ROOT/'ui-inspector/enable-qml.so')
                 ctl=UIController(UartClient(vm),vm.tap,vm.drag)
+                is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
+                baseline=None
+                def open_notebook(label,diagnostic):
+                    if not isinstance(label,str) or not 0<len(label)<=120:raise ValueError('expected synthetic notebook name')
+                    target=lambda snap:[n for n in snap['nodes'] if n['label']==label and n['role']=='control' and n['enabled']]
+                    snap=native.wait_ui(ctl,lambda s:len(target(s))==1,timeout=300)
+                    ctl.click(snap,target(snap)[0]['id'])
+                    return native.wait_ui(ctl,is_editor,timeout=300,diagnostic=out/diagnostic)
+                def close_notebook(diagnostic):
+                    page=native.wait_ui(ctl,is_editor,timeout=300)
+                    close=[n for n in page['nodes'] if n['role']=='control' and n['label']=='close-documentview-button' and n['enabled']]
+                    if len(close)!=1:raise ValueError('native document close control not unique')
+                    ctl.click(page,close[0]['id'])
+                    return native.wait_ui(ctl,lambda snap:any(n['label']=='My files' and n['role']=='control' for n in snap['nodes']),timeout=300,diagnostic=out/diagnostic)
+                def dismiss_tutorial(page):
+                    if any(n['role']=='label' and n['label']=='Writing tools and styles' for n in page['nodes']):
+                        ctl.click(page,native.related_icon(page,'Writing tools and styles')['id'])
+                        page=native.wait_ui(ctl,lambda snap:is_editor(snap) and not any(n['label']=='Writing tools and styles' for n in snap['nodes']),timeout=300,diagnostic=out/'native-tooltip-dismissed.json')
+                    vm.tap(1100,1400)
+                    time.sleep(3)
+                    return page
                 try:
                     native.wait_ui(ctl,lambda s:any(n['label']=='My files' and n['role']=='control' for n in s['nodes']),timeout=600,diagnostic=out/'native-home.json')
                     emit({'ready':True,'firmware':a.firmware,'binary_sha256':digest,'actual_stock_editor':True})
@@ -111,31 +160,44 @@ def main():
                         cmd=json.loads(line);op=cmd.get('op')
                         try:
                             if op=='page':result=read_page(vm,cmd.get('relative'))
+                            elif op=='inventory':result=page_inventory(vm,cmd.get('relative'))
                             elif op=='open':
-                                label=cmd.get('label');assert isinstance(label,str) and 0<len(label)<=120
-                                target=lambda snap:[n for n in snap['nodes'] if n['label']==label and n['role']=='control' and n['enabled']]
-                                snap=native.wait_ui(ctl,lambda s:len(target(s))==1,timeout=300,diagnostic=out/'native-library.json');ctl.click(snap,target(snap)[0]['id'])
-                                page=native.wait_ui(ctl,lambda s:any(n['label']=='Primary pen' for n in s['nodes']),timeout=300,diagnostic=out/'native-editor.json');result={'controls':len(page['nodes'])}
+                                page=open_notebook(cmd.get('label'),'native-editor.json')
+                                page=dismiss_tutorial(page)
+                                result={'controls':len(page['nodes'])}
+                            elif op=='baseline':
+                                baseline=scanout_roi(vm,'native-first-canvas.ppm')
+                                deadline=time.monotonic()+60
+                                while time.monotonic()<deadline:
+                                    time.sleep(3)
+                                    sample=scanout_roi(vm,'native-first-canvas.ppm')
+                                    if sample==baseline:break
+                                    baseline=sample
+                                else:raise TimeoutError('native canvas baseline not stable')
+                                result={'sha256':hashlib.sha256(baseline).hexdigest()}
+                            elif op=='visual-diff':
+                                if baseline is None:raise ValueError('native canvas baseline not captured')
+                                current=scanout_roi(vm,'native-second-canvas.ppm')
+                                different=sum(baseline[i:i+3]!=current[i:i+3] for i in range(0,len(current),3))
+                                result={'changed_pixels':different,'sha256':hashlib.sha256(current).hexdigest()}
+                            elif op=='reopen':
+                                path=relative_page(cmd.get('relative'))
+                                close_notebook('native-before-offline-close.json')
+                                closed=read_page(vm,path)
+                                page=open_notebook(cmd.get('label'),'native-offline-reopened.json')
+                                page=dismiss_tutorial(page)
+                                result={'closed':closed,'reopened':read_page(vm,path),'inventory':page_inventory(vm,path)}
                             elif op=='stroke':
-                                # The actual first-run stock writing tutorial
-                                # blocks ink; dismiss it using its native Qt
-                                # ancestor, just as the qualified native ink
-                                # case does. The notebook must still be open.
-                                is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
+                                path=relative_page(cmd.get('relative'))
                                 page=native.wait_ui(ctl,is_editor,timeout=300,diagnostic=out/'native-before-stroke.json')
-                                if any(n['role']=='label' and n['label']=='Writing tools and styles' for n in page['nodes']):
-                                    ctl.click(page,native.related_icon(page,'Writing tools and styles')['id'])
-                                    page=native.wait_ui(ctl,lambda snap:is_editor(snap) and not any(n['label']=='Writing tools and styles' for n in snap['nodes']),timeout=300,diagnostic=out/'native-tooltip-dismissed.json')
-                                vm.tap(1100,1400)
-                                time.sleep(3)
+                                page=dismiss_tutorial(page)
+                                before=read_page(vm,path)
                                 vm.set_pen(3072,0,0)
                                 vm.drag([(x,1050) for x in range(700,1301,20)],pen=True,interval=.08)
                                 page=native.wait_ui(ctl,lambda snap:any(n['role']=='control' and n['label']=='Undo' and n['enabled'] for n in snap['nodes']),timeout=300,diagnostic=out/'native-after-stroke.json')
-                                close=[n for n in page['nodes'] if n['role']=='control' and n['label']=='close-documentview-button' and n['enabled']]
-                                if len(close)!=1:raise ValueError('native document close control not unique')
-                                ctl.click(page,close[0]['id'])
-                                native.wait_ui(ctl,lambda snap:any(n['label']=='My files' and n['role']=='control' for n in snap['nodes']),timeout=300,diagnostic=out/'native-after-close.json')
-                                result=True
+                                after_draw=read_page(vm,path)
+                                close_notebook('native-after-close.json')
+                                result={'before':before,'after_draw':after_draw,'after_close':read_page(vm,path),'inventory':page_inventory(vm,path)}
                             elif op=='offline':
                                 checked(vm,'nmcli --colors no -w 30 device disconnect wlan0',180);result=True
                             elif op=='online':

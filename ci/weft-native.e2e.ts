@@ -96,16 +96,43 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
         await expect.poll(nativePens,{timeout}).toEqual(first)
         writeFileSync(join(artifacts,'ingress-milestones.json'),JSON.stringify({firmware:ready.firmware,binarySha256:ready.binary_sha256,firstStrokes:first.length,firstExact:true},null,2)+'\n')
         const opened=await bridge.request({op:'open',label:name},600_000);expect(opened.controls).toBeGreaterThan(0)
+        const baseline=await bridge.request({op:'baseline'})
         await page.goto('/library');await openNotebook(page,name);await save('Browser second')
         const second=pens(await exported(page));expect(second.length).toBeGreaterThan(first.length)
         await expect.poll(nativePens,{timeout}).toEqual(second)
         writeFileSync(join(artifacts,'ingress-milestones.json'),JSON.stringify({firmware:ready.firmware,binarySha256:ready.binary_sha256,firstStrokes:first.length,secondStrokes:second.length,firstExact:true,secondExact:true},null,2)+'\n')
-        await bridge.request({op:'offline'});await bridge.request({op:'stroke'},900_000)
-        await expect.poll(async()=> (await nativePens()).length,{timeout}).toBeGreaterThan(second.length)
+        // Stronger evidence: sample actual panel pixels while the native
+        // notebook is open, then deliberately reopen it for the separate
+        // offline edit. Preserve the separate open-editor result.
+        let visual={changed_pixels:0,sha256:baseline.sha256}
+        const visibleDeadline=Date.now()+60_000
+        while(Date.now()<visibleDeadline && visual.changed_pixels<100) {
+            visual=await bridge.request({op:'visual-diff'})
+            if(visual.changed_pixels<100)await new Promise(r=>setTimeout(r,2000))
+        }
+        const summarize=(value:any)=>value?{count:pens(Buffer.from(value.base64,'base64')).length,sha256:value.sha256}:null
+        const diagnostics:any={visual,baseline,secondStrokes:second.length}
+        const diag=()=>writeFileSync(join(artifacts,'offline-diagnostic.json'),JSON.stringify(diagnostics,null,2)+'\n')
+        const reopen=await bridge.request({op:'reopen',relative,label:name},900_000)
+        diagnostics.reopen={closed:summarize(reopen.closed),reopened:summarize(reopen.reopened),inventory:reopen.inventory};diag()
+        expect(pens(Buffer.from(reopen.closed.base64,'base64'))).toEqual(second)
+        expect(pens(Buffer.from(reopen.reopened.base64,'base64'))).toEqual(second)
+        await bridge.request({op:'offline'})
+        const stroke=await bridge.request({op:'stroke',relative},900_000)
+        diagnostics.stroke={before:summarize(stroke.before),after_draw:summarize(stroke.after_draw),after_close:summarize(stroke.after_close),inventory:stroke.inventory};diag()
+        const previous=new Map(second.map(line=>[JSON.stringify(line.id),JSON.stringify(line)]))
+        let attempt=0
+        await expect.poll(async()=> {
+            const current=await bridge.request({op:'page',relative})
+            const lines=current?pens(Buffer.from(current.base64,'base64')):[]
+            const survived=lines.filter(line=>previous.get(JSON.stringify(line.id))===JSON.stringify(line)).length
+            diagnostics.poll={attempt:++attempt,sha256:current?.sha256,count:lines.length,priorUnchanged:survived};diag()
+            return lines.length>second.length && survived===second.length
+        },{timeout}).toBe(true)
         const offline=await nativePens();expect(pens(await exported(page))).toEqual(second)
         await bridge.request({op:'online'},600_000)
         await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
         await expect.poll(async()=>pens(await exported(page)),{timeout}).toEqual(offline)
-        writeFileSync(join(artifacts,'summary.json'),JSON.stringify({firstStrokes:first.length,secondStrokes:second.length,offlineStrokes:offline.length,actualStockEditor:true,firmware:ready.firmware,binarySha256:ready.binary_sha256},null,2)+'\n')
+        writeFileSync(join(artifacts,'summary.json'),JSON.stringify({firstStrokes:first.length,secondStrokes:second.length,offlineStrokes:offline.length,openEditorVisualChangedPixels:visual.changed_pixels,actualStockEditor:true,firmware:ready.firmware,binarySha256:ready.binary_sha256},null,2)+'\n')
     } finally {await bridge.close()}
 })

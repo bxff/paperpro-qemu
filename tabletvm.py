@@ -47,7 +47,7 @@ def isolated_nic(usb=False,wifi_ap=False,service_forward=None,ssh_forward=None):
 
 class TabletVM:
     def __init__(self, name, *, repo='repo', clock='icount2', usb=False,
-                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, service_forward=None, ssh_forward=None):
+                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, power_trace=False, service_forward=None, ssh_forward=None):
         self.name = name
         self.repo = ROOT / repo
         self.artifacts = Path(artifacts or ROOT / 'ci-artifacts' / name).resolve()
@@ -80,6 +80,7 @@ class TabletVM:
         self.caam_trace = caam_trace
         self.charger_trace = charger_trace
         self.wifi_trace = wifi_trace
+        self.power_trace = power_trace
         self._guest_ready = False
         self._reset_events = 0
         self.p = None
@@ -143,6 +144,7 @@ class TabletVM:
         if self.bt_firmware: argv += ['-trace','enable=rm_bt_*']
         if self.panel_firmware: argv += ['-trace','enable=rm_cumulus_*']
         if self.wifi_trace: argv += ['-trace','enable=w61x_*']
+        if self.power_trace: argv += ['-trace','enable=imx8mm_gpc_*']
         if self.clock!='host':
             shift='auto' if self.clock=='auto' else self.clock.removeprefix('icount')
             if shift not in ('auto','1','2','3','4'):
@@ -371,6 +373,15 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
             raise RuntimeError('native RPMB test failed: '+r['stdout'])
         return r
 
+    def power_milestone(self, label):
+        if not self.power_trace:
+            return
+        state = {'label': label}
+        for name in ('gpc-pending-mask','gpc-armed-mask','gpc-sleeping-mask'):
+            state[name]=self.request('qom-get',{'path':'/machine/soc','property':name})
+        with (self.artifacts/'gpc-wake-milestones.jsonl').open('a') as output:
+            output.write(json.dumps(state,separators=(',',':'))+'\n')
+
     def stock_slumber_resume(self,timeout=600):
         """Restore the original autosleep service in a disposable VM only."""
         if not self.snapshot:
@@ -415,8 +426,11 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
             # Ignore earlier aborted suspend/exit pairs when waiting for the
             # requested power-key wake.
             with self._condition: pos=len(self._serial_bytes)
+            self.power_milestone('before-requested-wake')
             self.key('power')
+            self.power_milestone('after-requested-key')
             resume_text,_=self.wait_serial(r'PM: suspend exit',after=pos,timeout=timeout)
+            self.power_milestone('native-suspend-exit')
             if 'Enter autosleep' not in current[final_entry:]+resume_text or 'Exit AUTOSLEEP' not in resume_text:
                 raise RuntimeError('stock sleep monitor did not confirm deep autosleep')
             self._verify_reset_count()

@@ -1,8 +1,17 @@
 diff --git a/hw/arm/fsl-imx8mm.c b/hw/arm/fsl-imx8mm.c
-index 852cf25..02adfd0 100644
+index 852cf25..46db653 100644
 --- a/hw/arm/fsl-imx8mm.c
 +++ b/hw/arm/fsl-imx8mm.c
-@@ -54,9 +54,29 @@ static void imx8mm_warm_reset(CPUState *cpu, run_on_cpu_data data)
+@@ -12,6 +12,8 @@
+ #include "hw/misc/unimp.h"
+ #include "migration/vmstate.h"
+ #include "qapi/error.h"
++#include "qapi/visitor.h"
++#include "trace.h"
+ #include "qobject/qlist.h"
+ #include "system/address-spaces.h"
+ #include "qemu/module.h"
+@@ -54,16 +56,77 @@ static void imx8mm_warm_reset(CPUState *cpu, run_on_cpu_data data)
      }
  }
  
@@ -26,14 +35,34 @@ index 852cf25..02adfd0 100644
 +    return pending;
 +}
 +
++static uint32_t imx8mm_core_mask(const bool *values)
++{
++    uint32_t mask = 0;
++    for (unsigned i = 0; i < IMX8MM_NUM_CPUS; i++) {
++        if (values[i]) {
++            mask |= BIT(i);
++        }
++    }
++    return mask;
++}
++
++static void imx8mm_get_power_mask(Object *obj, Visitor *v, const char *name,
++                                  void *opaque, Error **errp)
++{
++    FslIMX8MMState *s = FSL_IMX8MM(obj);
++    uint32_t value = imx8mm_core_mask(opaque ? s->powerdown : s->sleeping);
++    visit_type_uint32(v, name, &value, errp);
++}
++
  static void imx8mm_wake(FslIMX8MMState *s, unsigned core)
  {
 -    if (s->sleeping[core] && ((s->wake_levels & BIT(core)) ||
 +    if (s->sleeping[core] && (((s->wake_levels | s->gpc_pending_mask) & BIT(core)) ||
          (s->cpu_irq_levels & (0x1111 << core)))) {
++        trace_imx8mm_gpc_wake(core, s->gpc_pending_mask, s->wake_levels, s->cpu_irq_levels);
          s->sleeping[core] = s->powerdown[core] = false;
          async_run_on_cpu(CPU(&s->cpu[core]), imx8mm_warm_reset,
-@@ -64,6 +84,24 @@ static void imx8mm_wake(FslIMX8MMState *s, unsigned core)
+                          RUN_ON_CPU_HOST_PTR(s));
      }
  }
  
@@ -51,6 +80,9 @@ index 852cf25..02adfd0 100644
 +    s->ext_irq_levels[n / 32] = deposit32(s->ext_irq_levels[n / 32], n % 32, 1, level);
 +    /* The GPC mask affects wake, not normal GIC interrupt forwarding. */
 +    s->gpc_pending_mask = imx8mm_gpc_pending(s);
++    if (n == 4 || n == 19 || imx8mm_core_mask(s->sleeping)) {
++        trace_imx8mm_gpc_external_irq(n, level, s->gpc_pending_mask, imx8mm_core_mask(s->sleeping));
++    }
 +    qemu_set_irq(qdev_get_gpio_in(DEVICE(&s->gic), n), level);
 +    imx8mm_gpc_update_wake(s);
 +}
@@ -58,7 +90,15 @@ index 852cf25..02adfd0 100644
  static void imx8mm_cpu_wakeup(void *opaque, int n, int level)
  {
      FslIMX8MMState *s = opaque;
-@@ -114,6 +152,14 @@ static uint64_t imx8mm_control_read(void *opaque, hwaddr offset, unsigned size)
+@@ -84,6 +147,7 @@ static void imx8mm_power_tick(void *opaque)
+                 cpu_physical_memory_read(s->cpu[core].env.pc - 4, &previous, 4);
+                 s->sleeping[core] = cpu->halted || le32_to_cpu(previous) == 0xd503207f;
+                 if (s->sleeping[core]) {
++                    trace_imx8mm_gpc_gate(core, s->cpu[core].env.pc, s->gpc_pending_mask);
+                     s->cpu[core].power_state = PSCI_OFF;
+                     cpu->halted = true;
+                 }
+@@ -114,6 +178,14 @@ static uint64_t imx8mm_control_read(void *opaque, hwaddr offset, unsigned size)
      if (r->index == CTRL_TMU && (offset == 0x20 || offset == 0x24)) {
          return (regs[0] & BIT(31)) ? BIT(31) | 25 : 0;
      }
@@ -73,17 +113,30 @@ index 852cf25..02adfd0 100644
      if (r->index == CTRL_TZASC && offset == 0) {
          return 0x2307; /* TZC-380: 36-bit addresses, eight regions. */
      }
-@@ -207,6 +253,9 @@ static void imx8mm_control_write(void *opaque, hwaddr offset, uint64_t value,
+@@ -207,6 +279,14 @@ static void imx8mm_control_write(void *opaque, hwaddr offset, uint64_t value,
          }
      }
      *reg = deposit32(*reg, (offset & 3) * 8, size * 8, value);
 +    if (r->index == CTRL_GPC) {
++        if ((offset >= 0x30 && offset < 0x50) ||
++            (offset >= 0x1c0 && offset < 0x1e0) ||
++            offset == 4 || (offset >= 0x800 && offset <= 0x8c0 && !(offset & 0x3f))) {
++            trace_imx8mm_gpc_write(offset, *reg);
++        }
 +        imx8mm_gpc_update_wake(r->soc);
 +    }
      if (r->index == CTRL_GPC && offset >= 0x800 && offset <= 0x8c0 &&
          !(offset & 0x3f)) {
          FslIMX8MMState *s = r->soc;
-@@ -251,12 +300,12 @@ static const MemoryRegionOps imx8mm_phy_ops = {
+@@ -215,6 +295,7 @@ static void imx8mm_control_write(void *opaque, hwaddr offset, uint64_t value,
+         s->powerdown[core] = (value & 1) &&
+             (s->registers[CTRL_GPC][4 / 4] & BIT(wfi_bit));
+         s->sleeping[core] = false;
++        trace_imx8mm_gpc_arm(core, s->powerdown[core], s->registers[CTRL_GPC][4 / 4]);
+         if (s->powerdown[core]) {
+             timer_mod_ns(&s->power_timer, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 1000);
+         }
+@@ -251,12 +332,12 @@ static const MemoryRegionOps imx8mm_phy_ops = {
      .valid = { .min_access_size = 2, .max_access_size = 4 },
  };
  
@@ -98,16 +151,18 @@ index 852cf25..02adfd0 100644
      }
  }
  
-@@ -265,6 +314,8 @@ static void fsl_imx8mm_init(Object *obj)
+@@ -265,6 +346,10 @@ static void fsl_imx8mm_init(Object *obj)
      FslIMX8MMState *s = FSL_IMX8MM(obj);
      qdev_init_gpio_in_named(DEVICE(obj), imx8mm_cpu_irq, "cpu-irq", 16);
      qdev_init_gpio_in_named(DEVICE(obj), imx8mm_cpu_wakeup, "cpu-wakeup", 4);
 +    qdev_init_gpio_in_named(DEVICE(obj), imx8mm_external_irq, "external-irq", IMX8MM_NUM_IRQS);
 +    object_property_add_uint32_ptr(obj, "gpc-pending-mask", &s->gpc_pending_mask, OBJ_PROP_FLAG_READ);
++    object_property_add(obj, "gpc-sleeping-mask", "uint32", imx8mm_get_power_mask, NULL, NULL, NULL);
++    object_property_add(obj, "gpc-armed-mask", "uint32", imx8mm_get_power_mask, NULL, NULL, s);
      timer_init_ns(&s->power_timer, QEMU_CLOCK_VIRTUAL, imx8mm_power_tick, s);
      object_initialize_child(obj, "gic", &s->gic, gicv3_class_name());
      object_initialize_child(obj, "ccm", &s->ccm, TYPE_IMX8MP_CCM);
-@@ -348,39 +399,39 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+@@ -348,39 +433,39 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
          sysbus_connect_irq(gicsbd, i + 6 * ms->smp.cpus,
              qdev_get_gpio_in_named(dev, "cpu-wakeup", i));
      }
@@ -162,7 +217,7 @@ index 852cf25..02adfd0 100644
      }
      for (unsigned i = 0; i < IMX8MM_CONTROL_BANKS; i++) {
          IMX8MMControlRegion *r = &s->control[i];
-@@ -393,7 +444,7 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+@@ -393,7 +478,7 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
      }
      for (unsigned i = 0; i < 2; i++) {
          qdev_prop_set_bit(DEVICE(&s->usb[i]), "gadget", true);
@@ -171,7 +226,7 @@ index 852cf25..02adfd0 100644
      }
      s->phy_region.soc = s;
      memory_region_init_io(&s->phy_region.memory, OBJECT(s), &imx8mm_phy_ops,
-@@ -439,11 +490,17 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+@@ -439,11 +524,17 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
          sysbus_mmio_map(SYS_BUS_DEVICE(counter), 0, 0x306c0000);
          sysbus_mmio_map(SYS_BUS_DEVICE(counter), 1, 0x306a0000);
          sysbus_mmio_map(SYS_BUS_DEVICE(counter), 2, 0x306b0000);
@@ -192,7 +247,7 @@ index 852cf25..02adfd0 100644
      };
      for (unsigned i = 0; i < ARRAY_SIZE(unimplemented); i++) {
          g_autofree char *name = g_strdup_printf("imx8mm.unimplemented.%x", (unsigned)unimplemented[i]);
-@@ -460,13 +517,28 @@ static void fsl_imx8mm_reset(DeviceState *dev)
+@@ -460,13 +551,28 @@ static void fsl_imx8mm_reset(DeviceState *dev)
      memset(s->sleeping, 0, sizeof(s->sleeping));
      s->cpu_irq_levels = 0;
      s->wake_levels = 0;
@@ -222,7 +277,7 @@ index 852cf25..02adfd0 100644
      .fields = (const VMStateField[]) {
          VMSTATE_UINT32_2DARRAY(registers, FslIMX8MMState, IMX8MM_CONTROL_BANKS, 0x10000 / 4),
          VMSTATE_UINT32_ARRAY(phy, FslIMX8MMState, 0x1000000 / 4),
-@@ -476,6 +548,7 @@ static const VMStateDescription fsl_imx8mm_vmstate = {
+@@ -476,6 +582,7 @@ static const VMStateDescription fsl_imx8mm_vmstate = {
          VMSTATE_BOOL_ARRAY(powerdown, FslIMX8MMState, 4),
          VMSTATE_BOOL_ARRAY(sleeping, FslIMX8MMState, 4),
          VMSTATE_TIMER(power_timer, FslIMX8MMState),
@@ -5765,3 +5820,18 @@ index 95b509a..b722b5b 100644
      bool powerdown[4], sleeping[4];
      bool ddr_initialized;
      MemoryRegion rom, tcm, ocram_s, ocram;
+diff --git a/hw/arm/trace-events b/hw/arm/trace-events
+index e6d5158..e8868b4 100644
+--- a/hw/arm/trace-events
++++ b/hw/arm/trace-events
+@@ -97,3 +97,10 @@ bcm2838_gic_set_irq(int irq, int level) "gic irq:%d lvl:%d"
+ # mt8113.c
+ mt8113_wifi_command(bool runtime, uint8_t command, uint8_t sequence, size_t length) "runtime=%d command=0x%02x sequence=%u length=%zu"
+ mt8113_wifi_frame(bool tx, uint8_t format, size_t length) "tx=%d format=%u length=%zu"
++
++# fsl-imx8mm.c
++imx8mm_gpc_write(uint64_t offset, uint32_t value) "offset=0x%" PRIx64 " value=0x%08x"
++imx8mm_gpc_arm(unsigned core, bool armed, uint32_t lpcr) "core=%u armed=%d lpcr=0x%08x"
++imx8mm_gpc_gate(unsigned core, uint64_t pc, uint32_t pending) "core=%u pc=0x%" PRIx64 " pending=0x%x"
++imx8mm_gpc_wake(unsigned core, uint32_t pending, unsigned gic_wake, unsigned cpu_irqs) "core=%u pending=0x%x gic_wake=0x%x cpu_irqs=0x%x"
++imx8mm_gpc_external_irq(int source, int level, uint32_t pending, uint32_t sleeping) "source=%d level=%d pending=0x%x sleeping=0x%x"

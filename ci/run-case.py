@@ -182,6 +182,7 @@ def main():
     parser.add_argument('--wifi-station',action='store_true',help='virtual station control model')
     parser.add_argument('--wifi-ap',action='store_true',help='experimental isolated open virtual Wi-Fi AP and restricted QEMU NIC')
     parser.add_argument('--wifi-trace',action='store_true',help='synthetic Wi-Fi command header and result traces')
+    parser.add_argument('--power-trace',action='store_true',help='actual modeled GPC register, external IRQ and core sleep/wake traces')
     parser.add_argument('--panel-firmware',type=Path,help='original locally imported Cumulus FPGA fixture')
     parser.add_argument('--bt-firmware',type=Path,help='original locally imported IW612 UART firmware fixture')
     parser.add_argument('--elan-update',type=Path,help='actual local vendor digitizer firmware for verified update transport')
@@ -231,7 +232,7 @@ def main():
         tmp.replace(out/'junit.xml')
     write_progress('in_progress')
     try:
-        with TabletVM(a.machine,clock=a.clock,usb=a.usb,wifi_probe=a.wifi_probe,wifi_firmware=a.wifi_firmware,wifi_control=a.wifi_control,wifi_station=a.wifi_station,wifi_ap=a.wifi_ap,bt_firmware=a.bt_firmware,panel_firmware=a.panel_firmware,elan_update=a.elan_update,nfc_update=a.nfc_update,timeout=a.timeout,artifacts=out,snapshot=a.snapshot,allow_initial_reboot=a.allow_initial_reboot,pcba_revision=a.pcba_revision,caam_trace=a.caam_trace,charger_trace=a.charger_trace,wifi_trace=a.wifi_trace) as vm:
+        with TabletVM(a.machine,clock=a.clock,usb=a.usb,wifi_probe=a.wifi_probe,wifi_firmware=a.wifi_firmware,wifi_control=a.wifi_control,wifi_station=a.wifi_station,wifi_ap=a.wifi_ap,bt_firmware=a.bt_firmware,panel_firmware=a.panel_firmware,elan_update=a.elan_update,nfc_update=a.nfc_update,timeout=a.timeout,artifacts=out,snapshot=a.snapshot,allow_initial_reboot=a.allow_initial_reboot,pcba_revision=a.pcba_revision,caam_trace=a.caam_trace,charger_trace=a.charger_trace,wifi_trace=a.wifi_trace,power_trace=a.power_trace) as vm:
             for i,step in enumerate(spec['steps']):
                 name=step.get('name',f'{i:02d}-{step["op"]}'); start=time.monotonic()
                 test=ET.SubElement(suite,'testcase',name=name)

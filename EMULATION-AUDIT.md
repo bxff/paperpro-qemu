@@ -19,11 +19,15 @@ Scope: stock Ferrari 3.29.1.0 public vendor update, revision F DTB (SHA-256 `9d1
   passed exact native page pen-array equality after two real browser
   edits through the isolated relay and actual ARM receiver. The first
   offline pen test failed while a genuine editor tutorial covered the
-  canvas; the corrected stock UI flow is under test. No full two-way or
+  canvas. Corrected native ink action enabled Undo and closed the page,
+  but did not yet verify a new persisted line beyond the 94 browser lines.
+  The next test records actual native page state at each transition. No full two-way or
   real tablet claim yet. [Weft tablet CLI draft](https://github.com/bxff/weft/pull/668)
   [actually read native controls and clicked to open a stock Quick sheet](https://github.com/bxff/paperpro-qemu/actions/runs/53086093213)
   over authenticated SSH, with genuine display-state/portrait checks. The
-  native framebuffer capture is being retested; physical device still unverified.
+  [native framebuffer capture also passed](https://github.com/bxff/paperpro-qemu/actions/runs/53087858694)
+  with 11/11 steps, 46 actual controls and a genuine 1632×2154 PNG;
+  physical device still unverified.
 - The optional classic Bluetooth discovery model supports empty inquiry,
   an explicitly attached locally administered synthetic peer and remote
   name request, cancellation and unknown peer errors. Its genuine UART

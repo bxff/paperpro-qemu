@@ -1,0 +1,25 @@
+{
+  "date": "2027-01-01",
+  "run_id": 53087858694,
+  "source_sha": "0d7665cffbd77d142476f8d8cdb7040e23d09453",
+  "weft_source_sha": "17c7cebcc31ac9ae6881d2b3d046cc670edb94a4",
+  "job_id": 164392326808,
+  "artifact_id": 18380698632,
+  "firmware": "3.29.1.0",
+  "native_controls": 46,
+  "steps": 11,
+  "passed": 11,
+  "host_key_pinned": true,
+  "unapproved_key_rejected": true,
+  "native_input_opened_quick_sheet": true,
+  "semantic_viewport": [
+    1620,
+    2160
+  ],
+  "native_framebuffer_capture": [
+    1632,
+    2154
+  ],
+  "screenshot_sha256": "55aef4fccadde7b6b64cda634148a4a7a4ced9ec963148d4285631d436f74abe",
+  "limitations": "Disposable stock guest, no physical device validation, no claim about actual ink sync or physical timing."
+}
