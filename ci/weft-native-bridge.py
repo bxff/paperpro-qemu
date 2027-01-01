@@ -154,7 +154,7 @@ def main():
                 vm.wait_guest_command("grep -q '0100007F:1F90 .* 0A' /proc/net/tcp",timeout=300)
                 if observer is not None:
                     url=f'http://10.11.98.100:8081/{nonce}/page-observer'
-                    checked(vm,f'wget -T 120 -q -O {WORK}/page-observer',240)
+                    checked(vm,f'wget -T 120 -q -O {WORK}/page-observer {url}',240)
                     observer_digest=hashlib.sha256(observer).hexdigest()
                     checked(vm,f"printf '%s  {WORK}/page-observer\\n' {observer_digest} | sha256sum -c - && chmod 700 {WORK}/page-observer")
                 # Relay origin is accepted by production Weft unchanged: the
