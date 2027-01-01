@@ -2,7 +2,7 @@ name: Weft live stock Paper Pro integration
 on:
   workflow_dispatch:
   push:
-    branches: [ci/native-weft-perf-qualification]
+    branches: [ci/native-editor-observer]
 permissions:
   contents: read
 jobs:
@@ -35,12 +35,15 @@ jobs:
           mkdir "$RUNNER_TEMP/arm"
           cp target/aarch64-unknown-linux-musl/release/rmsyncd "$RUNNER_TEMP/arm/rmsyncd-aarch64"
           zig cc -target aarch64-linux-musl -static -O2 -pthread "$GITHUB_WORKSPACE/lab/ci/guest-loopback-relay.c" -o "$RUNNER_TEMP/arm/relay-proxy-aarch64"
+          zig cc -target aarch64-linux-musl -static -O2 -Wall -Wextra "$GITHUB_WORKSPACE/lab/ci/guest-page-observer.c" -o "$RUNNER_TEMP/arm/page-observer-aarch64"
           cd "$RUNNER_TEMP/arm"
           readelf -h rmsyncd-aarch64 | grep -E 'Machine:.*AArch64'
           if readelf -l rmsyncd-aarch64 | grep -q INTERP; then exit 1; fi
           readelf -h relay-proxy-aarch64 | grep -E 'Machine:.*AArch64'
           if readelf -l relay-proxy-aarch64 | grep -q INTERP; then exit 1; fi
-          sha256sum rmsyncd-aarch64 relay-proxy-aarch64 > SHA256SUMS
+          readelf -h page-observer-aarch64 | grep -E 'Machine:.*AArch64'
+          if readelf -l page-observer-aarch64 | grep -q INTERP; then exit 1; fi
+          sha256sum rmsyncd-aarch64 relay-proxy-aarch64 page-observer-aarch64 > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: weft-test-arm
@@ -118,6 +121,7 @@ jobs:
           PAPERPRO_TEST_ARTIFACTS: ${{ github.workspace }}/ci-artifacts/paperpro-weft
           PAPERPRO_TEST_MACHINE: weft-ci-synthetic
           PAPERPRO_TEST_BINARY: ${{ runner.temp }}/arm/rmsyncd-aarch64
+          PAPERPRO_TEST_PAGE_OBSERVER: ${{ runner.temp }}/arm/page-observer-aarch64
           PAPERPRO_TEST_RELAY_PROXY: ${{ runner.temp }}/arm/relay-proxy-aarch64
         run: |
           cp ../ci/weft-native.e2e.ts e2e/paperpro-native.e2e.ts

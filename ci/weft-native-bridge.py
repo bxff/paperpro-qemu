@@ -80,15 +80,19 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('machine','firmware','relay'):p.add_argument('--'+name,required=True)
     for name in ('profile','binary','relay-proxy','artifacts'):p.add_argument('--'+name,required=True,type=Path)
+    p.add_argument('--page-observer',type=Path)
     a=p.parse_args();relay_port=private_origin(a.relay);profile=json.loads(a.profile.read_bytes());assert profile['sync']['relay'].rstrip('/')==a.relay.rstrip('/')
     profile['sync']['relay']='http://127.0.0.1:8080';profile_bytes=json.dumps(profile).encode();binary=a.binary.read_bytes();proxy=a.relay_proxy.read_bytes()
     if len(binary)>64*1024*1024 or len(binary)<4096 or binary[:4]!=b'\x7fELF' or binary[4:6]!=b'\x02\x01' or int.from_bytes(binary[18:20],'little')!=183:raise ValueError('expected bounded AArch64 Linux ELF')
     if not 4096<=len(proxy)<=16*1024*1024 or proxy[:4]!=b'\x7fELF' or proxy[4:6]!=b'\x02\x01' or int.from_bytes(proxy[18:20],'little')!=183:raise ValueError('expected isolated AArch64 relay bridge ELF')
+    observer=a.page_observer.read_bytes() if a.page_observer else None
+    if observer is not None and (not 4096<=len(observer)<=4*1024*1024 or observer[:6]!=b'\x7fELF\x02\x01' or int.from_bytes(observer[18:20],'little')!=183):raise ValueError('expected bounded static AArch64 page observer')
     proxy_digest=hashlib.sha256(proxy).hexdigest()
     digest=hashlib.sha256(binary).hexdigest();out=a.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     firmware=ROOT/'repo/firmware/versions/remarkable-paper-pro'/a.firmware;vendor=json.loads((firmware/'ci-vendor.json').read_text())
     machine=json.loads((ROOT/'repo/machines'/a.machine/'machine.json').read_text());assert machine['firmware_version']==a.firmware
     f=firmware/'peripheral-fixtures';nonce=uuid.uuid4().hex;payloads={f'/{nonce}/rmsyncd':binary,f'/{nonce}/profile':profile_bytes,f'/{nonce}/relay-proxy':proxy}
+    if observer is not None:payloads[f'/{nonce}/page-observer']=observer
     from weft_perf_metrics import SignalCollector,awk_monitor,matching_signals,process_cpu
     import shlex
     collector=SignalCollector()
@@ -147,6 +151,11 @@ def main():
                 checked(vm,f"printf '%s  {WORK}/relay-proxy\\n' {proxy_digest} | sha256sum -c - && chmod 700 {WORK}/relay-proxy")
                 checked(vm,f'systemd-run --unit=weft-qemu-relay --property=Type=simple {WORK}/relay-proxy')
                 vm.wait_guest_command("grep -q '0100007F:1F90 .* 0A' /proc/net/tcp",timeout=300)
+                if observer is not None:
+                    url=f'http://10.11.98.100:8081/{nonce}/page-observer'
+                    checked(vm,f'curl -fsS --max-time 120 {url} -o {WORK}/page-observer',240)
+                    observer_digest=hashlib.sha256(observer).hexdigest()
+                    checked(vm,f"printf '%s  {WORK}/page-observer\\n' {observer_digest} | sha256sum -c - && chmod 700 {WORK}/page-observer")
                 # Relay origin is accepted by production Weft unchanged: the
                 # loopback listener makes real WLAN TCP connections to QEMU.
                 checked(vm,'systemctl stop xochitl.service rm-sync.service && systemctl mask --runtime rm-sync.service',300)
@@ -167,6 +176,7 @@ def main():
                 is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
                 baseline=None
                 monitor_started=False
+                observer_started=False
                 def open_notebook(label,diagnostic):
                     if not isinstance(label,str) or not 0<len(label)<=120:raise ValueError('expected synthetic notebook name')
                     target=lambda snap:[n for n in snap['nodes'] if n['label']==label and n['role']=='control' and n['enabled']]
@@ -218,6 +228,23 @@ def main():
                                 checked(vm,'systemd-run --unit=dot-weft-reload-monitor --property=Type=simple /bin/sh -c '+shlex.quote(command),120)
                                 vm.wait_guest_command('systemctl is-active dot-weft-reload-monitor.service | grep -Fx active',contains='active',timeout=60)
                                 monitor_started=True;result=True
+                            elif op=='observe-page':
+                                if observer is None or observer_started:raise ValueError('page observer not available or already started')
+                                path=LIBRARY+'/'+relative_page(cmd.get('relative'))
+                                # Bind to the actual service MainPID; no instrumentation in editor process.
+                                launch=f'pid=$(systemctl show xochitl.service -p MainPID --value); test "$pid" -gt 1 && systemd-run --unit=dot-weft-page-observer --property=Type=simple --property=StandardOutput=append:/tmp/dot-weft-page-observer.log {WORK}/page-observer {path} "$pid"'
+                                checked(vm,launch,120)
+                                vm.wait_guest_command("test -s /tmp/dot-weft-page-observer.log && grep -E '^(READY|UNAVAILABLE)' /tmp/dot-weft-page-observer.log",timeout=90)
+                                observer_started=True
+                                result={'state':checked(vm,"head -1 /tmp/dot-weft-page-observer.log",90)}
+                            elif op=='observe-page-status':
+                                if not observer_started:raise ValueError('page observer not started')
+                                path=LIBRARY+'/'+relative_page(cmd.get('relative'))
+                                raw=checked(vm,'cat /tmp/dot-weft-page-observer.log',120)
+                                lines=[line for line in raw.splitlines() if re.fullmatch(r'(?:READY editor=[0-9]+|UNAVAILABLE (?:init|mark) errno=[0-9]+|EVENT t=[0-9]+ actor=(?:editor|other) mask=[0-9a-f]+ inode=[0-9]+ deleted=[01]|OVERFLOW|ERROR (?:read errno=[0-9]+|version))',line)]
+                                stat=checked(vm,f"stat -c 'PAGE_INODE %i' {path}",90)
+                                match=re.search(r'^PAGE_INODE ([0-9]+)$',stat,re.MULTILINE)
+                                result={'events':lines,'pageInode':int(match.group(1)) if match else None}
                             elif op=='reload-evidence':
                                 path=relative_page(cmd.get('relative'))
                                 if not monitor_started:raise ValueError('reload monitor not started')
@@ -341,6 +368,8 @@ def main():
                             emit({'ok':True,'result':result})
                         except (ValueError,RuntimeError,TimeoutError,AssertionError) as exc:emit({'ok':False,'error':str(exc)})
                 finally:
+                    if observer_started:
+                        checked(vm,'systemctl stop dot-weft-page-observer.service || true',120)
                     if monitor_started:
                         checked(vm,'systemctl stop dot-weft-reload-monitor.service',120)
                     native.cleanup(vm)

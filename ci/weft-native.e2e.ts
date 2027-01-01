@@ -102,7 +102,7 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
     await button(page,'Close').click();await page.getByRole('link',{name:'Settings'}).click();await button(page,'Add tablet').click()
     const profile=page.waitForEvent('download');await button(page,'Save tablet profile').click()
     writeFileSync(profilePath,readFileSync((await(await profile).path())!),{mode:0o600,flag:'wx'})
-    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest')])
+    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--page-observer',required('PAPERPRO_TEST_PAGE_OBSERVER'),'--artifacts',join(artifacts,'guest')])
     const nativePens=async()=>{const r=await bridge.request({op:'page',relative});return r?pens(Buffer.from(r.base64,'base64')):[]}
     try {
         const ready=await bridge.receive(900_000);expect(ready.ready).toBe(true);expect(ready.actual_stock_editor).toBe(true)
@@ -111,6 +111,8 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
         const opened=await bridge.request({op:'open',label:name},600_000);expect(opened.controls).toBeGreaterThan(0)
         const baseline=await bridge.request({op:'baseline'})
         await bridge.request({op:'monitor-reload'})
+        const observer=await bridge.request({op:'observe-page',relative})
+        const observedBefore=await bridge.request({op:'observe-page-status',relative})
         await page.goto('/library');await openNotebook(page,name);await save('Browser second',true)
         const second=pens(await exported(page));expect(second.length).toBeGreaterThan(first.length)
         await expect.poll(nativePens,{timeout}).toEqual(second)
@@ -126,9 +128,12 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
         }
         const summarize=(value:any)=>value?{count:pens(Buffer.from(value.base64,'base64')).length,sha256:value.sha256}:null
         const reload=await bridge.request({op:'reload-evidence',relative})
-        const diagnostics:any={visual,baseline,reload,secondStrokes:second.length}
+        const observedLive=await bridge.request({op:'observe-page-status',relative})
+        const diagnostics:any={visual,baseline,reload,secondStrokes:second.length,fileObserver:{observer,before:observedBefore,live:observedLive}}
         const diag=()=>writeFileSync(join(artifacts,'offline-diagnostic.json'),JSON.stringify(diagnostics,null,2)+'\n')
+        diag()
         const reopen=await bridge.request({op:'reopen',relative,label:name},900_000)
+        diagnostics.fileObserver.reopened=await bridge.request({op:'observe-page-status',relative})
         diagnostics.reopen={closed:summarize(reopen.closed),reopened:summarize(reopen.reopened),inventory:reopen.inventory,visual:reopen.visual};diag()
         expect(pens(Buffer.from(reopen.closed.base64,'base64'))).toEqual(second)
         expect(pens(Buffer.from(reopen.reopened.base64,'base64'))).toEqual(second)
