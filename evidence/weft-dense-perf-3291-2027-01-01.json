@@ -1,0 +1,1651 @@
+{
+  "firmware": "3.29.1.0",
+  "weftSha256": "cc9085cf18f2dabbc9a30e5d5155d5301393da8273098963a06e1cc72fd4f5d2",
+  "source": "397bd0004900847f7656fc4d646f463d8eda87a5",
+  "workload": "748 pinned paths, 16 incremental 22-path clipboards, 748–1078 prior strokes",
+  "excluded": "stock editor painting and physical display response",
+  "hostClock": "same-host monotonic key dispatch to first callback HTTP header; upper bound including monitor, shell, guest Wi-Fi; not the exact D-Bus emit time",
+  "guestClock": "rmsyncd Instant aggregate deltas; stages can overlap, no physical interpretation",
+  "rows": [
+    {
+      "iteration": 1,
+      "priorStrokes": 748,
+      "strokes": 770,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 1,
+        "keyToRequestMs": 225.5,
+        "keyToResponseMs": 233,
+        "requestToFirstByteMs": 7.199999999953434,
+        "receiveBodyMs": 0.30000000004656613,
+        "fetchToRequestMs": 0.5,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 2119.9000000001397,
+            "duration": 99
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3267.242098999908,
+      "callbackToBridgeResponseMs": 0.6790789999067783,
+      "guestSignalRealtimeSeconds": 1798786720.595799,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 71.673
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.858
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1003.185
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 375.612
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.015
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 154.175
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 71.673
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.858
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1003.185
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 375.612
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.015
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 154.175
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 2,
+      "priorStrokes": 770,
+      "strokes": 792,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6000000000931323,
+        "keyToRequestMs": 254.4000000001397,
+        "keyToResponseMs": 266.4000000001397,
+        "requestToFirstByteMs": 11.599999999860302,
+        "receiveBodyMs": 0.4000000001396984,
+        "fetchToRequestMs": 0.6000000000931323,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 11279.40000000014,
+            "duration": 83
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3057.5596069998574,
+      "callbackToBridgeResponseMs": 2.146661000093445,
+      "guestSignalRealtimeSeconds": 1798786724.670331,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 66.708
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.324
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 980.17
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 292.38
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 81.316
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 66.708
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.324
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 980.17
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 292.38
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 81.316
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 3,
+      "priorStrokes": 792,
+      "strokes": 814,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.8000000000465661,
+        "keyToRequestMs": 176.89999999990687,
+        "keyToResponseMs": 185.10000000009313,
+        "requestToFirstByteMs": 7.800000000046566,
+        "receiveBodyMs": 0.4000000001396984,
+        "fetchToRequestMs": 0.5999999998603016,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 20978,
+            "duration": 78
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2378.5706810001284,
+      "callbackToBridgeResponseMs": 0.42515299981459975,
+      "guestSignalRealtimeSeconds": 1798786728.719697,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 56.404
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.915
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 837.571
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 301.016
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 84.479
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 56.404
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.915
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 837.571
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 301.016
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 84.479
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 4,
+      "priorStrokes": 814,
+      "strokes": 836,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 228.5999999998603,
+        "keyToResponseMs": 250.19999999995343,
+        "requestToFirstByteMs": 21.199999999953434,
+        "receiveBodyMs": 0.4000000001396984,
+        "fetchToRequestMs": 0.8000000000465661,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 29067,
+            "duration": 93
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2432.892332999967,
+      "callbackToBridgeResponseMs": 0.5081190001219511,
+      "guestSignalRealtimeSeconds": 1798786732.721931,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 56.533
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.907
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 850.123
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 305.837
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 85.328
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 56.533
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.907
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 850.123
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 305.837
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 85.328
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 5,
+      "priorStrokes": 836,
+      "strokes": 858,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.5999999998603016,
+        "keyToRequestMs": 278.5999999998603,
+        "keyToResponseMs": 300.19999999995343,
+        "requestToFirstByteMs": 20.800000000046566,
+        "receiveBodyMs": 0.8000000000465661,
+        "fetchToRequestMs": 1.1999999999534339,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 39056.5,
+            "duration": 97
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2524.5315280000214,
+      "callbackToBridgeResponseMs": 5.96891999989748,
+      "guestSignalRealtimeSeconds": 1798786737.079443,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 53.619
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.903
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 854.378
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 314.722
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 89.196
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 53.619
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.903
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 854.378
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 314.722
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 89.196
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 6,
+      "priorStrokes": 858,
+      "strokes": 880,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.5,
+        "keyToRequestMs": 258.0999999998603,
+        "keyToResponseMs": 273.89999999990687,
+        "requestToFirstByteMs": 14.800000000046566,
+        "receiveBodyMs": 1,
+        "fetchToRequestMs": 1.1999999999534339,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 48198.80000000005,
+            "duration": 94
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2576.1989760000724,
+      "callbackToBridgeResponseMs": 0.4351649999152869,
+      "guestSignalRealtimeSeconds": 1798786741.334516,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 59.078
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.34
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 922.592
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 320.47
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 92.826
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 59.078
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.34
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 922.592
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 320.47
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 92.826
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 7,
+      "priorStrokes": 880,
+      "strokes": 902,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 279.89999999990687,
+        "keyToResponseMs": 289.0999999998603,
+        "requestToFirstByteMs": 9,
+        "receiveBodyMs": 0.19999999995343387,
+        "fetchToRequestMs": 0.6999999999534339,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 59100.30000000005,
+            "duration": 126
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3132.088652000064,
+      "callbackToBridgeResponseMs": 0.4529249998740852,
+      "guestSignalRealtimeSeconds": 1798786746.100851,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 69.168
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.097
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 902.549
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 335.338
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 218.883
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 69.168
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.097
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 902.549
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 335.338
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 218.883
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 8,
+      "priorStrokes": 902,
+      "strokes": 924,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6000000000931323,
+        "keyToRequestMs": 284.60000000009313,
+        "keyToResponseMs": 291.70000000018626,
+        "requestToFirstByteMs": 6.5,
+        "receiveBodyMs": 0.6000000000931323,
+        "fetchToRequestMs": 0.6000000000931323,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 68685.5,
+            "duration": 126
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2642.120870999992,
+      "callbackToBridgeResponseMs": 2.5301719999406487,
+      "guestSignalRealtimeSeconds": 1798786750.460106,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 63.218
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.948
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 922
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 334.189
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 92.963
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 63.218
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.948
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 922
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 334.189
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 92.963
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 9,
+      "priorStrokes": 924,
+      "strokes": 946,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 293.5,
+        "keyToResponseMs": 302,
+        "requestToFirstByteMs": 8.199999999953434,
+        "receiveBodyMs": 0.30000000004656613,
+        "fetchToRequestMs": 0.5,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 77905.90000000014,
+            "duration": 129
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3278.8982879999094,
+      "callbackToBridgeResponseMs": 0.41967099998146296,
+      "guestSignalRealtimeSeconds": 1798786755.070175,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 58.079
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.28
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1106.391
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 343.022
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 96.662
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 58.079
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.28
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1106.391
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 343.022
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 96.662
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 10,
+      "priorStrokes": 946,
+      "strokes": 968,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 291.60000000009313,
+        "keyToResponseMs": 300.80000000004657,
+        "requestToFirstByteMs": 8.899999999906868,
+        "receiveBodyMs": 0.30000000004656613,
+        "fetchToRequestMs": 0.6999999999534339,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 87666.6000000001,
+            "duration": 138
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3132.0335699999705,
+      "callbackToBridgeResponseMs": 0.41227299999445677,
+      "guestSignalRealtimeSeconds": 1798786759.794812,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 60.588
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.199
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 953.459
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 373.67
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 243.982
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 60.588
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.199
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 953.459
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 373.67
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 243.982
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 11,
+      "priorStrokes": 968,
+      "strokes": 990,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.7000000001862645,
+        "keyToRequestMs": 299.80000000004657,
+        "keyToResponseMs": 308.9000000001397,
+        "requestToFirstByteMs": 8.699999999953434,
+        "receiveBodyMs": 0.4000000001396984,
+        "fetchToRequestMs": 0.5999999998603016,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 99557.5,
+            "duration": 52
+          },
+          {
+            "startTime": 99663.80000000005,
+            "duration": 133
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3392.858379999874,
+      "callbackToBridgeResponseMs": 0.4523070000577718,
+      "guestSignalRealtimeSeconds": 1798786764.977687,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 74.667
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.999
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1105.548
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 359.526
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 100.225
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 74.667
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.999
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1105.548
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 359.526
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 100.225
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 12,
+      "priorStrokes": 990,
+      "strokes": 1012,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 287.69999999995343,
+        "keyToResponseMs": 295.5999999998603,
+        "requestToFirstByteMs": 7.600000000093132,
+        "receiveBodyMs": 0.2999999998137355,
+        "fetchToRequestMs": 0.6000000000931323,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 109982.70000000019,
+            "duration": 137
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2779.7242280000355,
+      "callbackToBridgeResponseMs": 0.5063759998884052,
+      "guestSignalRealtimeSeconds": 1798786769.701129,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 67.512
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.941
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1011.545
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 363.931
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 101.389
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 67.512
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.941
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1011.545
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 363.931
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 101.389
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 13,
+      "priorStrokes": 1012,
+      "strokes": 1034,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 302.39999999990687,
+        "keyToResponseMs": 311.89999999990687,
+        "requestToFirstByteMs": 9.199999999953434,
+        "receiveBodyMs": 0.30000000004656613,
+        "fetchToRequestMs": 0.6999999999534339,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 119821.5,
+            "duration": 140
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3431.1979890000075,
+      "callbackToBridgeResponseMs": 0.41368599981069565,
+      "guestSignalRealtimeSeconds": 1798786774.803142,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 71.138
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.878
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1195.231
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 369.865
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 106.662
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 71.138
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 0.878
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1195.231
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 369.865
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 106.662
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 14,
+      "priorStrokes": 1034,
+      "strokes": 1056,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6000000000931323,
+        "keyToRequestMs": 305.60000000009313,
+        "keyToResponseMs": 313.9000000001397,
+        "requestToFirstByteMs": 8,
+        "receiveBodyMs": 0.30000000004656613,
+        "fetchToRequestMs": 0.5,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 130630.5,
+            "duration": 134
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2905.9518289999105,
+      "callbackToBridgeResponseMs": 0.8705259999260306,
+      "guestSignalRealtimeSeconds": 1798786779.895772,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 69.503
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 2.2
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1046.533
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 377.725
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 107.73
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 69.503
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 2.2
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1046.533
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 377.725
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 107.73
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 15,
+      "priorStrokes": 1056,
+      "strokes": 1078,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.6999999999534339,
+        "keyToRequestMs": 309.10000000009313,
+        "keyToResponseMs": 318.80000000004657,
+        "requestToFirstByteMs": 9.399999999906868,
+        "receiveBodyMs": 0.30000000004656613,
+        "fetchToRequestMs": 0.6000000000931323,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 140685.6000000001,
+            "duration": 145
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 3681.2157610000577,
+      "callbackToBridgeResponseMs": 0.45857699983753264,
+      "guestSignalRealtimeSeconds": 1798786785.234079,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 71.875
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.056
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1220.616
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 387.761
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 113.685
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 71.875
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.056
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1220.616
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 387.761
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 113.685
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    },
+    {
+      "iteration": 16,
+      "priorStrokes": 1078,
+      "strokes": 1100,
+      "exactNative": true,
+      "browser": {
+        "keyToPasteMs": 0.5999999998603016,
+        "keyToRequestMs": 318,
+        "keyToResponseMs": 325.0999999998603,
+        "requestToFirstByteMs": 6.699999999953434,
+        "receiveBodyMs": 0.39999999990686774,
+        "fetchToRequestMs": 0.6000000000931323,
+        "transferSize": 311,
+        "longTasks": [
+          {
+            "startTime": 151804.2000000002,
+            "duration": 143
+          }
+        ],
+        "serverTiming": []
+      },
+      "hostDbusUpperMs": 2937.3751860000193,
+      "callbackToBridgeResponseMs": 0.5598949999548495,
+      "guestSignalRealtimeSeconds": 1798786790.527194,
+      "matchingSignalCount": 1,
+      "guest": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 67.56
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.024
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1073.996
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 390.055
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 113.076
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      },
+      "guestAfterParityCheck": {
+        "stages": {
+          "capture": {
+            "count": 1,
+            "guestTotalMs": 67.56
+          },
+          "coldQueue": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "dbus": {
+            "count": 1,
+            "guestTotalMs": 1.024
+          },
+          "deferred": {
+            "count": 0,
+            "guestTotalMs": 0
+          },
+          "exchange": {
+            "count": 2,
+            "guestTotalMs": 1073.996
+          },
+          "install": {
+            "count": 1,
+            "guestTotalMs": 390.055
+          },
+          "liveQueue": {
+            "count": 2,
+            "guestTotalMs": 0.002
+          },
+          "replay": {
+            "count": 1,
+            "guestTotalMs": 113.076
+          }
+        },
+        "cpu": null,
+        "reloadReceipts": 1
+      }
+    }
+  ],
+  "medians": {
+    "browserKeyToRequestMs": 286.1500000000233,
+    "hostDbusUpperMs": 2997.4673964999383
+  }
+}

@@ -29,4 +29,24 @@ class BridgeInputTests(unittest.TestCase):
         path='00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.rm'; self.assertEqual(m.relative_page(path),path)
         for other in (None,'../etc/passwd','/root/.rm',path+';touch /tmp/injection'):
             with self.assertRaises(ValueError):m.relative_page(other)
+    def test_dense_compressed_page(self):
+        import gzip,os
+        data=os.urandom(600_000)
+        sha=hashlib.sha256(data).hexdigest()
+        block=base64.encodebytes(gzip.compress(data)).decode()
+        path='00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.rm'
+        class Fake:
+            def guest_run(self,command,timeout):
+                assert chr(10) not in command and chr(13) not in command
+                assert 'gzip -c' in command and '8388608' in command
+                return {'returncode':0,'stdout':f'PAGE_SHA {sha}  /tmp/weft-qemu-perf-copy.rm\nPAGE_B64_BEGIN\n{block}PAGE_B64_END'}
+        result=m.read_dense_page(Fake(),path)
+        self.assertEqual(base64.b64decode(result['base64']),data)
+        self.assertEqual(result['sha256'],sha)
+        # Correctly framed but incorrect native digest fails closed.
+        sha='0'*64
+        with self.assertRaises(ValueError):m.read_dense_page(Fake(),path)
+        # A valid compressed stream that expands above the bound is rejected.
+        block=base64.encodebytes(gzip.compress(b'x'*(8388608+1))).decode()
+        with self.assertRaises(ValueError):m.read_dense_page(Fake(),path)
 if __name__=='__main__':unittest.main()

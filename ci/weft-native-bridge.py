@@ -2,7 +2,7 @@
 """Stock Paper Pro/real Weft receiver test bridge, synthetic isolated guest only.
 Fixed JSON operations; no arbitrary guest commands. No real account or secrets.
 """
-import argparse,base64,hashlib,importlib.util,json,re,sys,threading,time,uuid
+import argparse,base64,hashlib,importlib.util,json,re,sys,threading,time,uuid,zlib
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs,urlsplit
@@ -48,6 +48,38 @@ def read_page(vm,value):
     if hashlib.sha256(raw).hexdigest()!=digest.group(1):raise ValueError('native page bytes did not match guest digest')
     return {'sha256':digest.group(1),'base64':base64.b64encode(raw).decode('ascii')}
 
+def read_dense_page(vm,value):
+    """Read a disposable native page via bounded compressed UART, outside timing."""
+    path=LIBRARY+'/'+relative_page(value)
+    copy='/tmp/weft-qemu-perf-copy.rm'
+    packed=copy+'.gz'
+    command=(f"if ! test -f {path}; then exit 3; fi; "
+             f"cp {path} {copy} && n=$(wc -c < {copy}) && "
+             f"test \"$n\" -gt 0 && test \"$n\" -le 8388608 && "
+             f"gzip -c {copy} > {packed} && "
+             f"printf 'PAGE_SHA ' && sha256sum {copy} && "
+             f"printf 'PAGE_B64_BEGIN\\n' && "
+             f"(base64 {packed} 2>/dev/null || openssl base64 -in {packed}) && "
+             f"printf '\\nPAGE_B64_END\\n' && rm -f {copy} {packed}")
+    r=vm.guest_run(command,timeout=480)
+    if r['returncode']==3:return None
+    if r['returncode']!=0:raise RuntimeError(f"compressed synthetic page transfer failed (guest status {r['returncode']})")
+    lines=r['stdout'].splitlines()
+    digests=[m.group(1) for line in lines if (m:=re.fullmatch(r'PAGE_SHA ([0-9a-f]{64})\s+'+re.escape(copy),line))]
+    if len(digests)!=1 or lines.count('PAGE_B64_BEGIN')!=1 or lines.count('PAGE_B64_END')!=1:
+        raise ValueError('compressed page transfer framing invalid')
+    begin,end=lines.index('PAGE_B64_BEGIN'),lines.index('PAGE_B64_END')
+    if begin>=end:raise ValueError('compressed page transfer marker ordering invalid')
+    encoded=''.join(lines[begin+1:end])
+    if len(encoded)>12*1024*1024:raise ValueError('compressed page transfer oversized')
+    compressed=base64.b64decode(encoded,validate=True)
+    decoder=zlib.decompressobj(wbits=31)
+    raw=decoder.decompress(compressed,8*1024*1024+1)
+    if not decoder.eof or decoder.unused_data or len(raw)>8*1024*1024:
+        raise ValueError('compressed page exceeds bound or has invalid framing')
+    if hashlib.sha256(raw).hexdigest()!=digests[0]:raise ValueError('compressed page digest mismatch')
+    return {'sha256':digests[0],'base64':base64.b64encode(raw).decode('ascii')}
+
 def page_inventory(vm,value):
     relative=relative_page(value)
     doc=relative.split('/')[0]
@@ -92,9 +124,8 @@ def main():
     from weft_perf_metrics import SignalCollector,awk_monitor,matching_signals,process_cpu
     import shlex
     collector=SignalCollector()
-    uploads={}
-    upload_lock=threading.Lock()
     signal_path=f'/{nonce}/perf-signal'
+    payloads[f'/{nonce}/perf-probe']=b'weft-perf-probe-ok'
     class Payload(BaseHTTPRequestHandler):
         def do_GET(self):
             arrival=time.monotonic_ns()
@@ -105,27 +136,10 @@ def main():
                     if set(q)!={'serial','stamp'} or any(len(v)!=1 for v in q.values()):raise ValueError('invalid signal query')
                     collector.arrive(q['serial'][0],q['stamp'][0],arrival)
                 except ValueError:self.send_error(400);return
-                self.send_response(204);self.end_headers();return
+                self.send_response(200);self.send_header("Content-Length","0");self.end_headers();return
             data=payloads.get(self.path)
             if data is None:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
-        def do_POST(self):
-            # Temporary ingress for exactly one synthetic native page copy.
-            # No raw production/user data. Transfer only outside measured interval.
-            parsed=urlsplit(self.path)
-            with upload_lock:
-                permitted=parsed.path in uploads and uploads[parsed.path] is None
-            if not permitted or parsed.query:self.send_error(404);return
-            try:size=int(self.headers.get('Content-Length','-1'))
-            except ValueError:size=-1
-            if not 1<=size<=8*1024*1024:self.send_error(413);return
-            self.connection.settimeout(120)
-            data=self.rfile.read(size)
-            if len(data)!=size:self.send_error(400);return
-            with upload_lock:
-                if uploads.get(parsed.path,'missing') is not None:self.send_error(409);return
-                uploads[parsed.path]=data
-            self.send_response(204);self.end_headers()
         def log_message(self,*_):pass
     with ThreadingHTTPServer(('127.0.0.1',0),Payload) as server:
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
@@ -231,13 +245,15 @@ def main():
                                 # Reuse the exact D-Bus monitor as the evidence
                                 # source. A line-buffered awk stream forwards
                                 # matching native signals directly to host.
+                                checked(vm,f'wget -T 30 -q -O - http://10.11.98.100:8081/{nonce}/perf-probe | grep -Fx weft-perf-probe-ok',120)
+                                json.loads(checked(vm,'wget -T 30 -q -O - http://127.0.0.1:18765/api/health',120))
                                 rule="type='signal',interface='no.remarkable.sync.Synchronizer',member='documentFinished'"
                                 monitor='dbus-monitor --system '+shlex.quote(rule)
                                 awk='awk -v '+shlex.quote('target='+path)+' -v '+shlex.quote('targethex='+path.encode().hex())+' '+shlex.quote(awk_monitor())
                                 target=f'http://10.11.98.100:8081{signal_path}'
                                 # HTTP GET delivers only serial/stamp from the
                                 # matching synthetic signal, no document bytes.
-                                notify='while read -r serial stamp; do curl -fsS --max-time 30 -o /dev/null "'+target+'?serial=$serial&stamp=$stamp" || exit 1; done'
+                                notify='while read -r serial stamp; do wget -T 30 -q -O /dev/null "'+target+'?serial=$serial&stamp=$stamp" || exit 1; done'
                                 command=monitor+' | tee /tmp/dot-lab-reload.log | '+awk+' | '+notify
                                 # The native UART requires one physical shell
                                 # line; preserve the AWK program exactly via
@@ -263,30 +279,10 @@ def main():
                                 cpu=checked(vm,'pid=$(systemctl show weft-qemu-test.service -p MainPID --value); getconf CLK_TCK 2>/dev/null && cat /proc/$pid/stat || true',120)
                                 result={'signals':matching_signals(raw,path),'callbacks':collector.snapshot(),
                                         'cpu':process_cpu(cpu),
-                                        'health':json.loads(checked(vm,'curl -fsS --max-time 30 http://127.0.0.1:18765/api/health')),
+                                        'health':json.loads(checked(vm,'wget -T 30 -q -O - http://127.0.0.1:18765/api/health')),
                                         'hostNowMs':time.monotonic_ns()/1e6}
                             elif op=='perf-fast-page':
-                                relative=relative_page(cmd.get('relative'))
-                                path=LIBRARY+'/'+relative
-                                key=f'/{nonce}/perf-page/{uuid.uuid4().hex}'
-                                guest_copy='/tmp/weft-qemu-perf-copy.rm'
-                                url=f'http://10.11.98.100:8081{key}'
-                                with upload_lock:uploads[key]=None
-                                try:
-                                    command=(f'if ! test -f {path}; then exit 3; fi; '
-                                             f'cp {path} {guest_copy} && '
-                                             f"printf 'PAGE_SHA ' && sha256sum {guest_copy} && "
-                                             f"curl -fsS --max-time 240 -H 'Expect:' -X POST --data-binary @{guest_copy} {url} && rm -f {guest_copy}")
-                                    r=vm.guest_run(command,timeout=300)
-                                    if r['returncode']==3:result=None
-                                    elif r['returncode']!=0:raise RuntimeError('synthetic page upload failed')
-                                    else:
-                                        digests=[m.group(1) for line in r['stdout'].splitlines() if (m:=re.fullmatch(r'PAGE_SHA ([0-9a-f]{64})\s+'+guest_copy,line))]
-                                        with upload_lock:data=uploads[key]
-                                        if data is None or len(digests)!=1 or hashlib.sha256(data).hexdigest()!=digests[0]:raise ValueError('synthetic page upload digest mismatch')
-                                        result={'sha256':digests[0],'base64':base64.b64encode(data).decode('ascii')}
-                                finally:
-                                    with upload_lock:uploads.pop(key,None)
+                                result=read_dense_page(vm,cmd.get('relative'))
                             elif op=='visual-diff':
                                 if baseline is None:raise ValueError('native canvas baseline not captured')
                                 current=scanout_roi(vm,'native-second-canvas.ppm')
@@ -335,7 +331,7 @@ def main():
                                     (out/'network-diagnostic.json').write_text(json.dumps(report,indent=2)+'\n')
                             elif op=='health':
                                 # Diagnostics are emitted only on guest loopback.
-                                result=json.loads(checked(vm,'curl -fsS --max-time 30 http://127.0.0.1:18765/api/health'))
+                                result=json.loads(checked(vm,'wget -T 30 -q -O - http://127.0.0.1:18765/api/health'))
                             elif op=='quit':emit({'ok':True,'result':True});break
                             else:raise ValueError('unsupported native operation')
                             emit({'ok':True,'result':result})

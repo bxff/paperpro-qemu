@@ -778,7 +778,7 @@ ticks, and host observation of a real matching D-Bus notification
 are separate measurements. The host D-Bus upper bound includes
 emulated Wi-Fi, monitor and callback overhead, and cannot be used as
 a physical tablet latency; guest aggregate stages may overlap.
-No performance numbers are claimed before the actual benchmark runs.
+[The first full benchmark passed](https://github.com/bxff/paperpro-qemu/actions/runs/53102086004): 16 exact incremental pastes, one matching D-Bus signal each, 1,100 final strokes. Browser input to request median 286.15 ms, host D-Bus observation upper-bound median 2,997.47 ms. Separate guest stage medians and raw measurements are in [the benchmark documentation](ci/WEFT-PERFORMANCE.md). These values are not physical performance.
 
 The launch-only [public board-power CI](https://github.com/bxff/paperpro-qemu/actions/runs/53093811735)
 passed all native explicit freeze/RTC, original stock autosleep and
