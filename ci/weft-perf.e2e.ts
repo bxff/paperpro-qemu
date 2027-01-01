@@ -160,7 +160,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             document.addEventListener('paste',()=>w.weftLabEvents.push({kind:'paste',ms:performance.now()}),{capture:true})
         })
         const report=()=>writeFileSync(join(artifacts,'performance.json'),JSON.stringify({
-            firmware:ready.firmware,weftSha256:ready.binary_sha256,source:'397bd0004900847f7656fc4d646f463d8eda87a5',
+            firmware:ready.firmware,weftSha256:ready.binary_sha256,source:'014f9dd2b2c3904c689807c647c2d4b37adbab07',
             workload:'748 pinned paths, 16 incremental 22-path clipboards, 748–1078 prior strokes',
             excluded:'stock editor painting and physical display response',
             hostClock:'same-host monotonic key dispatch to first callback HTTP header; upper bound including monitor, shell, guest Wi-Fi; not the exact D-Bus emit time',

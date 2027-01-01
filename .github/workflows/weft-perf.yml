@@ -1,6 +1,8 @@
 name: Weft dense clipboard to D-Bus (QEMU)
 on:
   workflow_dispatch:
+  push:
+    branches: [ci/native-weft-optimized-665]
 permissions:
   contents: read
 jobs:
@@ -11,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bxff/weft
-          ref: 397bd0004900847f7656fc4d646f463d8eda87a5
+          ref: 014f9dd2b2c3904c689807c647c2d4b37adbab07
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
@@ -90,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bxff/weft
-          ref: 397bd0004900847f7656fc4d646f463d8eda87a5
+          ref: 014f9dd2b2c3904c689807c647c2d4b37adbab07
           path: weft
           persist-credentials: false
       - uses: ./weft/.github/actions/postgres
@@ -130,7 +132,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: synthetic-native-weft-performance
+          name: synthetic-native-weft-optimized-665
           # Do not upload profiles, pairing keys, raw guest disks or vendor files.
           path: |
             ci-artifacts/paperpro-weft/performance.json
