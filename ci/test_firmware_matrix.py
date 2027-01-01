@@ -3,6 +3,8 @@ import importlib.util
 from io import BytesIO
 from pathlib import Path
 import unittest
+import hashlib
+import tempfile
 from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location('firmware_matrix',Path(__file__).with_name('firmware-matrix.py'))
@@ -59,6 +61,24 @@ class MatrixTests(unittest.TestCase):
         class Head(BytesIO):headers={'x-amz-meta-sha256':'a'*64,'Content-Length':'99'}
         with patch.object(mod,'vendor_request',return_value=Head()):
             with self.assertRaises(ValueError):mod.metadata({'key':'fixture.swu','size':123})
+    def test_private_archive_exact_original_without_network(self):
+        key='beta/remarkable-production-image-3.29.1.0-ferrari-public.swu'
+        raw=b'synthetic firmware fixture, no vendor bytes'
+        record=dict(status='verified',format='swu',key=key,device='ferrari',version='3.29.1.0',
+                    channel='beta',verification='vendor-https-size-etag-and-computed-sha256',
+                    sha256=hashlib.sha256(raw).hexdigest(),size=len(raw),url=mod.BUCKET+key)
+        with tempfile.TemporaryDirectory() as tmp:
+            file=Path(tmp)/'fixture.swu';file.write_bytes(raw)
+            with patch.object(mod,'vendor_request',side_effect=AssertionError('must not fetch')):
+                selected=mod.archived_metadata('remarkable-paper-pro','3.29.1.0',key,record,file)
+                self.assertEqual(selected['digest_source'],'private-verified-archive')
+                self.assertEqual(selected['sha256'],record['sha256'])
+                for bad in ({**record,'device':'rm2'},{**record,'sha256':'b'*64},
+                            {**record,'url':'https://not-vendor.invalid/'+key},
+                            {**record,'version':'3.28.0.0'}):
+                    with self.assertRaises(ValueError):mod.archived_metadata('remarkable-paper-pro','3.29.1.0',key,bad,file)
+                file.write_bytes(b'tampered')
+                with self.assertRaises(ValueError):mod.archived_metadata('remarkable-paper-pro','3.29.1.0',key,record,file)
     def test_reject_non_version(self):
         with self.assertRaises(ValueError):mod.prepare('remarkable-paper-pro','latest')
 
