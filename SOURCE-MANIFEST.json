@@ -10,7 +10,7 @@
   "ci/export-source.py": "db00dc21742095a9282cff7d940c4e9ea7c5b5f702979e680a85644beaace605",
   "ci/extract-peripheral-fixtures.py": "7c6a271efd6aad3b824eb30329e49d5ccf47466a66ea406eecc765478804b1f6",
   "ci/firmware-matrix.py": "d0d1cedebc2a6938f01e58168aa1d4ea826cff65b54f4d960778d690733737ab",
-  ".github/workflows/firmware-matrix.yml": "4c412d0e540cfa7100db112f43f33f0282f309e7c23435a82c16d74e1cb5b307",
+  ".github/workflows/firmware-matrix.yml": "2b6dccb01114bf8cf46a5d252c399fa307b571d25c0ac522baa43a72df8870b0",
   "ci/local-backtest.py": "75e375422633a35c56bbb10526f60f969917679c9f0575a329e569677d0a4ab9",
   "ci/native-ui-case.py": "d4bf97c191d620f062faf88572f7077be899e4f8d32cfda78c8d2c26fe1b0b1b",
   "ci/run-case.py": "6aea959a949b1596e3abf6a22a5304384e0953ce71b7bd52a7907dc5ce52e260",
@@ -95,5 +95,6 @@
   "ui-inspector/test_weft_backend.py": "03d8b13655b3060b6fac7520c855f3be230c6b1277fad5cf205abd47c74424a4",
   "ui-inspector/uart_client.py": "0e0025e2ad42eccefe295ecdb33c00e6008f271ffe28b6f71115d76d62ff46e5",
   "ui-inspector/ui_tree.py": "bf2a26622ef1bd89ed17dd7ff972169d6a063e05b5ed7534b2e97e0fd9b31af9",
-  "ui-inspector/weft_backend.py": "d3fc8d2c8cf592efaaa36401477ae9b301c847dede13df05125157eb2315b60a"
+  "ui-inspector/weft_backend.py": "d3fc8d2c8cf592efaaa36401477ae9b301c847dede13df05125157eb2315b60a",
+  "ci/build-emulator.sh": "e2c60eb52791b7c5282e883755b0eac4ab6d5b932106f7a9b2ae825a66c02152"
 }

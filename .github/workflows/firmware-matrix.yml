@@ -75,9 +75,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: repo/qemu/build
-          key: paperpro-qemu-ubuntu2404-${{ runner.arch }}-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch') }}
+          key: paperpro-qemu-v2-ubuntu2404-${{ runner.arch }}-8e2b371d-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch', 'ci/build-emulator.sh') }}
       - name: Build emulator
-        run: cd repo && ./eink build
+        run: sh ci/build-emulator.sh
   compatible:
     needs: [discover, build]
     runs-on: ubuntu-24.04
@@ -105,9 +105,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: repo/qemu/build
-          key: paperpro-qemu-ubuntu2404-${{ runner.arch }}-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch') }}
+          key: paperpro-qemu-v2-ubuntu2404-${{ runner.arch }}-8e2b371d-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch', 'ci/build-emulator.sh') }}
       - name: Build emulator
-        run: cd repo && ./eink build
+        run: sh ci/build-emulator.sh
       - name: Import official version and verify editor identity
         id: firmware
         env:
