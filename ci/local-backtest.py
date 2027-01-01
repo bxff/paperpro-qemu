@@ -94,7 +94,7 @@ def qualify(row, output, cleanup):
         fixtures = firmware / 'peripheral-fixtures'
         args = [py, 'ci/native-ui-case.py', '--fresh', '--firmware', version,
                 '--machine', machine, '--artifacts', str(out / 'native-ui'),
-                '--empty-add-selector', 'Action:2:1', '--empty-add-selector', 'QQuickMouseArea_QML_:3:1', '--empty-add-selector', 'QQuickMouseArea:3:1']
+                '--empty-add-selector', 'Action:2:1', '--empty-add-selector', 'QQuickMouseArea_QML_:3:1', '--empty-add-selector', 'QQuickMouseArea:3:1', '--empty-add-selector', 'QQuickMouseArea:2:1']
         for option, file in [('--elan-update','elants_spi.bin'), ('--nfc-update','ctn730.fw'),
                              ('--panel-firmware','cumulus_bridge.bit'), ('--wifi-firmware','sd_w61x_v1.bin.se'),
                              ('--bt-firmware','uartspi_n61x_v1.bin.se')]:

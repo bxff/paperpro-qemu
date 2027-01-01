@@ -10,6 +10,14 @@ class MatrixBatchTests(unittest.TestCase):
     def test_smoke_and_lanes(self):
         self.assertEqual(len(mod.select(self.rows,'smoke')['include']),3)
         self.assertEqual(len(mod.select(self.rows,'stable')['include']),24);self.assertEqual(len(mod.select(self.rows,'beta')['include']),45)
+    def test_targeted_retries_preserve_exact_keys(self):
+        full=mod.select(self.rows,'all')['include']
+        keys=[full[13]['key'],full[30]['key']]
+        self.assertEqual([x['key'] for x in mod.select(self.rows,'all',keys=keys)['include']],keys)
+        for bad in [[],[keys[0],keys[0]],['not-official'],[1],keys[0]]:
+            with self.assertRaises(ValueError):mod.select(self.rows,'all',keys=bad)
+        with self.assertRaises(ValueError):mod.select(self.rows,'all',1,256,keys)
+        with self.assertRaises(ValueError):mod.select(self.rows,'smoke',keys=keys)
     def test_invalid(self):
         for args in [('all',-1,10),('all',0,0),('all',1000,20),('all',0,257)]:
             with self.assertRaises(ValueError):mod.select(self.rows,*args)

@@ -114,11 +114,11 @@ def empty_add_actions(snapshot,selectors):
         if count<2 or index>=count:raise ValueError('invalid fixture action index or count')
         rows={}
         for n in snapshot['nodes']:
-            if n['role']=='control' and not n['label'] and n['enabled'] and n['type'].startswith(prefix):
+            if n['role']=='control' and not n['label'] and n['type'].startswith(prefix):
                 x,y,w,h=n['bounds']
                 if w>0 and h>0:rows.setdefault((y,w,h),[]).append(n)
         for row in rows.values():
-            if len(row)!=count:continue
+            if len(row)!=count or not all(n['enabled'] for n in row):continue
             row.sort(key=lambda n:n['bounds'][0])
             xs=[n['bounds'][0] for n in row]
             if len(set(xs))!=count:continue

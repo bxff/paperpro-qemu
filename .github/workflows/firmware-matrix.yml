@@ -21,6 +21,10 @@ on:
         description: Maximum number of objects to test in this batch
         type: number
         default: 256
+      keys:
+        description: Optional JSON array of exact official object keys to retry
+        type: string
+        default: ''
   push:
     branches: [main, master]
 permissions:
@@ -44,10 +48,11 @@ jobs:
           LANE: ${{ inputs.lane || 'smoke' }}
           OFFSET: ${{ inputs.offset || 0 }}
           COUNT: ${{ inputs.count || 256 }}
+          KEYS: ${{ inputs.keys || '' }}
         run: |
           python3 ci/firmware-matrix.py > /tmp/matrix.json
           # Keep exact beta and stable keys distinct, even for shared version strings.
-          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT" --keys "$KEYS")" >> "$GITHUB_OUTPUT"
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -214,7 +219,7 @@ jobs:
           sh ui-inspector/build.sh
           (cd ui-inspector && python3 -m unittest test_controller test_weft_backend test_uart_capture test_actions test_interactive)
           fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
-          args=(--fresh --firmware "$FIRMWARE" --machine ci-native-ui --artifacts ci-artifacts/native-ui --empty-add-selector Action:2:1 --empty-add-selector QQuickMouseArea_QML_:3:1 --empty-add-selector QQuickMouseArea:3:1)
+          args=(--fresh --firmware "$FIRMWARE" --machine ci-native-ui --artifacts ci-artifacts/native-ui --empty-add-selector Action:2:1 --empty-add-selector QQuickMouseArea_QML_:3:1 --empty-add-selector QQuickMouseArea:3:1 --empty-add-selector QQuickMouseArea:2:1)
           if test -s "$fixtures/elants_spi.bin"; then args+=(--elan-update "$fixtures/elants_spi.bin"); fi
           if test -s "$fixtures/ctn730.fw"; then args+=(--nfc-update "$fixtures/ctn730.fw"); fi
           if test -s "$fixtures/cumulus_bridge.bit"; then args+=(--panel-firmware "$fixtures/cumulus_bridge.bit"); fi
