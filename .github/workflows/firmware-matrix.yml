@@ -81,7 +81,7 @@ jobs:
       - name: Build emulator
         run: sh ci/build-emulator.sh
   compatible:
-    name: compatible (${{ matrix.version }}, ${{ matrix.channel }}, ${{ matrix.key }}, ${{ matrix.group }})
+    name: compatible (${{ matrix.version }}, ${{ matrix.channel }}, ${{ matrix.group }})
     needs: [discover, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 240

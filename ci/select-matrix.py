@@ -29,6 +29,8 @@ def select(catalogue, lane, offset=0, count=256, keys=None, suite="native-ui"):
     batch = selected[offset:offset+count]
     if not batch:
         raise ValueError('empty firmware batch')
+    if len({(r['channel'],r['version']) for r in batch})!=len(batch):
+        raise ValueError('ambiguous channel/version; cannot name CI jobs uniquely')
     groups = FULL_GROUPS if suite == 'full' else ('native-ui',)
     if len(batch)*len(groups)>256:
         raise ValueError('full suite exceeds GitHub matrix limit; use smaller explicit batches')

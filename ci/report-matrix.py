@@ -11,7 +11,11 @@ import json
 from pathlib import Path
 
 def name(row):
-    return "compatible ({version}, {channel}, {key}, {group})".format(**row)
+    return "compatible ({version}, {channel}, {group})".format(**row)
+
+def legacy_name(row):
+    full="compatible ({version}, {channel}, {key}, {group})".format(**row)
+    return full if len(full)<=100 else full[:97]+"..."
 
 def summarize(matrix,jobs):
     expected=matrix["include"]
@@ -21,8 +25,13 @@ def summarize(matrix,jobs):
     for job in jobs:
         by_name[job["name"]].append(job)
     rows=[]
+    consumed=set()
     for row in expected:
-        matching=by_name[name(row)]
+        choices={name(row),legacy_name(row)}
+        matching=[job for title in choices for job in by_name.get(title,[])]
+        if any(title in consumed for title in choices):
+            raise ValueError("ambiguous legacy job mapping")
+        consumed.update(choices)
         if len(matching)>1:
             raise ValueError("ambiguous job "+name(row))
         job=matching[0] if matching else {}
@@ -30,7 +39,7 @@ def summarize(matrix,jobs):
         conclusion=job.get("conclusion") if status=="completed" else None
         rows.append({**row,"job_id":job.get("id"),"status":status,
                      "conclusion":conclusion,"pass":conclusion=="success"})
-    extras=set(k for k in by_name if k.startswith("compatible ("))-{name(r) for r in expected}
+    extras=set(k for k in by_name if k.startswith("compatible ("))-consumed
     if extras:raise ValueError("unexpected matrix job(s): "+", ".join(sorted(extras)))
     counts=collections.Counter("pass" if row["pass"] else row["conclusion"] or row["status"] for row in rows)
     objects=collections.defaultdict(list)
