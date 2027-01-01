@@ -96,6 +96,37 @@ def related_icon(snapshot,label):
     raise ValueError('no associated native icon button')
 
 
+def empty_add_actions(snapshot,selectors):
+    """Select a uniquely identified row of native unlabeled fixture actions.
+
+    Some stock QML versions expose toolbar actions as plain QQuickMouseArea
+    and other versions use generated QML subclasses. The latter must not be
+    assumed. Only accept an unambiguous count of actions sharing a row and
+    dimensions; broad prefixes must not include unrelated header controls.
+    These selectors are only for the synthetic empty-home smoke test.
+    """
+    if not selectors or not any(n['label']=='My files' and n['role']=='control' for n in snapshot['nodes']):return []
+    selected={}
+    for selector in selectors:
+        prefix,count,index=selector.split(':')
+        if not prefix or not count.isdigit() or not index.isdigit():raise ValueError('invalid explicit fixture selector')
+        count,index=int(count),int(index)
+        if count<2 or index>=count:raise ValueError('invalid fixture action index or count')
+        rows={}
+        for n in snapshot['nodes']:
+            if n['role']=='control' and not n['label'] and n['enabled'] and n['type'].startswith(prefix):
+                x,y,w,h=n['bounds']
+                if w>0 and h>0:rows.setdefault((y,w,h),[]).append(n)
+        for row in rows.values():
+            if len(row)!=count:continue
+            row.sort(key=lambda n:n['bounds'][0])
+            xs=[n['bounds'][0] for n in row]
+            if len(set(xs))!=count:continue
+            if count>2 and len({b-a for a,b in zip(xs,xs[1:])})!=1:continue
+            selected[row[index]['id']]=row[index]
+    return list(selected.values()) if len(selected)==1 else []
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--machine',required=True)
@@ -185,17 +216,7 @@ def main():
             def quick_sheets(snapshot):
                 return [n for n in snapshot['nodes'] if n['label'].lower()=='quick sheets' and n['role']=='control' and n['enabled']]
             def empty_actions(snapshot):
-                if not a.empty_add_selector or not any(n['label']=='My files' and n['role']=='control' for n in snapshot['nodes']):return []
-                selected=[]
-                for selector in a.empty_add_selector:
-                    prefix,count,index=selector.split(':')
-                    if not prefix or not count.isdigit() or not index.isdigit():raise ValueError('invalid explicit fixture selector')
-                    count,index=int(count),int(index)
-                    nodes=[n for n in snapshot['nodes'] if n['role']=='control' and not n['label'] and n['enabled'] and n['type'].startswith(prefix)]
-                    nodes.sort(key=lambda n:n['bounds'][0])
-                    if len(nodes)==count and index<count and len({(n['bounds'][1],n['bounds'][3]) for n in nodes})==1:
-                        selected.append(nodes[index])
-                return selected if len(selected)==1 else []
+                return empty_add_actions(snapshot,a.empty_add_selector)
             home=wait_ui(ctl,lambda s:bool(quick_sheets(s) or empty_actions(s)),diagnostic=out/'home-last.json')
             (out/'home.json').write_text(json.dumps(home,indent=2)+'\n')
             if quick_sheets(home):
