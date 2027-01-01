@@ -1,0 +1,61 @@
+{
+  "firmware": "3.14.1.10",
+  "explicit_kernel_native_suspend": {
+    "freeze": {
+      "mode": "freeze",
+      "mem_sleep": "s2idle [deep]",
+      "requested_wake": "key",
+      "native_suspend_entry": true,
+      "native_suspend_exit": true,
+      "kernel_wakeup_irq": "wakeup-irq:19\n 19:          1          0          0          0     GICv3  36 Level     30370000.snvs:snvs-powerkey",
+      "reboot": false,
+      "attempts": 1
+    },
+    "mem": {
+      "mode": "mem",
+      "mem_sleep": "s2idle [deep]",
+      "requested_wake": "rtc",
+      "native_suspend_entry": true,
+      "native_suspend_exit": true,
+      "kernel_wakeup_irq": "wakeup-irq:200\n200:          1          0          0          0     GICv3  51 Level     rtc alarm",
+      "reboot": false,
+      "attempts": 1
+    }
+  },
+  "explicit_kernel_editor_restarted": true,
+  "explicit_kernel_clean_shutdown": true,
+  "original_stock_autosleep": {
+    "native_autosleep": true,
+    "native_suspend_entry": true,
+    "native_suspend_exit": true,
+    "monitor": "legacy stock hooks and all-core gating",
+    "wake": "stock-autosleep:mem\n[  140.716840] sleep-wifi.sh: Restoring Wifi\nsystemd-suspend-then-hibernate.service: Deactivated successfully.\nResult=success\n 19:          2          0          0          0     GICv3  36 Level     30370000.snvs:snvs-powerkey",
+    "reboot": false
+  },
+  "gpc_milestones": [
+    {
+      "label": "before-requested-wake",
+      "gpc-pending-mask": 0,
+      "gpc-armed-mask": 15,
+      "gpc-sleeping-mask": 15
+    },
+    {
+      "label": "after-requested-key",
+      "gpc-pending-mask": 1,
+      "gpc-armed-mask": 14,
+      "gpc-sleeping-mask": 14
+    },
+    {
+      "label": "native-suspend-exit",
+      "gpc-pending-mask": 0,
+      "gpc-armed-mask": 0,
+      "gpc-sleeping-mask": 0
+    }
+  ],
+  "autosleep_cleanup": {
+    "state": "failed",
+    "error": "guest did not power off"
+  },
+  "source_commit": "02a4d9b31970bc3cad3e02f3b18612c76f907eeb",
+  "scope": "Native explicit and original stock autosleep demonstrated. Post-autosleep poweroff still unqualified; no physical timing or battery physics claim."
+}

@@ -732,3 +732,11 @@ during that gap. Native NetworkManager reacquired its DHCP lease,
 completed two gateway pings and a new real HTTP request, and the tablet
 shut down cleanly. This directly validates the stronger Wi-Fi reconnect
 path, distinct from the still-running browser/ARM Weft integration.
+
+The following local run confirmed the launch stock post-resume hook
+restored mem, original service Result=success, power-key IRQ 19 and
+all-core GPC wake (no reboot). [Exact local power evidence](evidence/native-launch-power-3141.json)
+records both successful suspend/wake paths and a separate failed
+subsequent shutdown, rather than treating a monitor or poweroff failure
+as proof that waking did not occur. The full board-power CI test still
+requires all steps, including clean poweroff.
