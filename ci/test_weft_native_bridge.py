@@ -1,4 +1,4 @@
-import importlib.util
+import base64,hashlib,importlib.util
 from pathlib import Path
 import unittest
 spec=importlib.util.spec_from_file_location('bridge',Path(__file__).with_name('weft-native-bridge.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -7,6 +7,14 @@ class BridgeInputTests(unittest.TestCase):
         self.assertEqual(m.private_origin('http://127.0.0.1:12345'),12345)
         for url in ('https://127.0.0.1:12345','http://example.com:9000','http://127.0.0.1:1/private','http://127.0.0.1:1?a=b','http://user:pass@127.0.0.1:8000'):
             with self.assertRaises(ValueError):m.private_origin(url)
+    def test_native_page_is_single_uart_line_with_digest(self):
+        data=b'actual fixture ink';sha=hashlib.sha256(data).hexdigest()
+        class Fake:
+            def guest_run(self,command,timeout):
+                assert '\n' not in command and '\r' not in command
+                return {'returncode':0,'stdout':f'PAGE_SHA {sha}  /tmp/weft-qemu-page.rm\nPAGE_B64_BEGIN\n{base64.b64encode(data).decode()}\nPAGE_B64_END'}
+        path='00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.rm'
+        self.assertEqual(m.read_page(Fake(),path)['sha256'],sha)
     def test_document_page_path(self):
         path='00000000-0000-0000-0000-000000000001/00000000-0000-0000-0000-000000000002.rm'; self.assertEqual(m.relative_page(path),path)
         for other in (None,'../etc/passwd','/root/.rm',path+';touch /tmp/injection'):

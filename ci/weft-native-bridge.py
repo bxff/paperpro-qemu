@@ -33,14 +33,19 @@ def checked(vm,command,timeout=180):return native.checked(vm,command,timeout=tim
 
 def read_page(vm,value):
     path=LIBRARY+'/'+relative_page(value)
-    command=f'''if ! test -f {path}; then exit 3; fi
-cp {path} /tmp/weft-qemu-page.rm && sha256sum /tmp/weft-qemu-page.rm && (base64 /tmp/weft-qemu-page.rm 2>/dev/null || openssl base64 -in /tmp/weft-qemu-page.rm)'''
+    command=(f"if ! test -f {path}; then exit 3; fi; cp {path} /tmp/weft-qemu-page.rm && "
+             "printf 'PAGE_SHA ' && sha256sum /tmp/weft-qemu-page.rm && "
+             "printf 'PAGE_B64_BEGIN\\n' && (base64 /tmp/weft-qemu-page.rm 2>/dev/null || openssl base64 -in /tmp/weft-qemu-page.rm) && printf '\\nPAGE_B64_END\\n'")
     r=vm.guest_run(command,timeout=180)
     if r['returncode']==3:return None
     if r['returncode']!=0:raise RuntimeError('native page read failed')
-    lines=r['stdout'].splitlines();digest=re.match(r'^([0-9a-f]{64})\s',lines[0]) if lines else None
-    raw=base64.b64decode(''.join(lines[1:]),validate=True) if digest else b''
-    if not digest or hashlib.sha256(raw).hexdigest()!=digest.group(1):raise ValueError('native page bytes did not match guest digest')
+    lines=r['stdout'].splitlines()
+    digests=[match for line in lines if (match:=re.fullmatch(r'PAGE_SHA ([0-9a-f]{64})\s+/tmp/weft-qemu-page.rm',line))]
+    if len(digests)!=1 or lines.count('PAGE_B64_BEGIN')!=1 or lines.count('PAGE_B64_END')!=1:raise ValueError('native page transfer framing invalid')
+    begin,end=lines.index('PAGE_B64_BEGIN'),lines.index('PAGE_B64_END')
+    if begin>=end:raise ValueError('native page transfer marker ordering invalid')
+    digest=digests[0];raw=base64.b64decode(''.join(lines[begin+1:end]),validate=True)
+    if hashlib.sha256(raw).hexdigest()!=digest.group(1):raise ValueError('native page bytes did not match guest digest')
     return {'sha256':digest.group(1),'base64':base64.b64encode(raw).decode('ascii')}
 
 def main():
