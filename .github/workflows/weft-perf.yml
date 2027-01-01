@@ -2,7 +2,7 @@ name: Weft dense clipboard to D-Bus (QEMU)
 on:
   workflow_dispatch:
   push:
-    branches: [ci/native-weft-perf-qualification]
+    branches: [ci/native-weft-perf-uart]
 permissions:
   contents: read
 jobs:
@@ -79,6 +79,7 @@ jobs:
           python3 ci/firmware-matrix.py --version 3.29.1.0 --object-key remarkable-production-image-3.29.1.0-ferrari-public.swu > ci-artifacts/paperpro-weft/firmware.json
           python3 ci/extract-peripheral-fixtures.py 3.29.1.0 > ci-artifacts/paperpro-weft/peripherals.json
           python3 -m unittest discover -s ci -p test_weft_perf_metrics.py
+          python3 -m unittest discover -s ci -p test_weft_native_bridge.py
           dbus-run-session -- python3 -m unittest discover -s ci -p test_perf_signal_live.py
           sh ui-inspector/build.sh
           (cd repo && ./eink create weft-ci-synthetic --model remarkable-paper-pro --firmware 3.29.1.0)
@@ -137,18 +138,18 @@ jobs:
             ci-artifacts/paperpro-weft/performance.json
             ci-artifacts/paperpro-weft/ingress-milestones.json
             ci-artifacts/paperpro-weft/offline-diagnostic.json
-            ci-artifacts/paperpro-weft/guest/network-diagnostic.json
-            ci-artifacts/paperpro-weft/guest/native-before-offline-close.json
-            ci-artifacts/paperpro-weft/guest/native-offline-reopened.json
-            ci-artifacts/paperpro-weft/guest/native-before-stroke.json
-            ci-artifacts/paperpro-weft/guest/native-tooltip-dismissed.json
-            ci-artifacts/paperpro-weft/guest/native-after-stroke.json
-            ci-artifacts/paperpro-weft/guest/native-after-close.json
+            ci-artifacts/paperpro-weft/guest-perf/network-diagnostic.json
+            ci-artifacts/paperpro-weft/guest-perf/native-before-offline-close.json
+            ci-artifacts/paperpro-weft/guest-perf/native-offline-reopened.json
+            ci-artifacts/paperpro-weft/guest-perf/native-before-stroke.json
+            ci-artifacts/paperpro-weft/guest-perf/native-tooltip-dismissed.json
+            ci-artifacts/paperpro-weft/guest-perf/native-after-stroke.json
+            ci-artifacts/paperpro-weft/guest-perf/native-after-close.json
             ci-artifacts/paperpro-weft/firmware.json
             ci-artifacts/paperpro-weft/peripherals.json
-            ci-artifacts/paperpro-weft/guest/startup-diagnostic.json
-            ci-artifacts/paperpro-weft/guest/native-home.json
-            ci-artifacts/paperpro-weft/guest/native-library.json
-            ci-artifacts/paperpro-weft/guest/native-editor.json
+            ci-artifacts/paperpro-weft/guest-perf/startup-diagnostic.json
+            ci-artifacts/paperpro-weft/guest-perf/native-home.json
+            ci-artifacts/paperpro-weft/guest-perf/native-library.json
+            ci-artifacts/paperpro-weft/guest-perf/native-editor.json
           if-no-files-found: warn
           retention-days: 7

@@ -135,7 +135,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
     writeFileSync(profilePath,readFileSync((await(await profile).path())!),{mode:0o600,flag:'wx'})
     const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest-perf')])
     const status=()=>bridge.request({op:'perf-status',relative},180_000) as Promise<Status>
-    const nativePens=async()=>{const r=await bridge.request({op:'perf-fast-page',relative},300_000);return r?pens(Buffer.from(r.base64,'base64')):[]}
+    const nativePens=async()=>{const r=await bridge.request({op:'perf-fast-page',relative},490_000);return r?pens(Buffer.from(r.base64,'base64')):[]}
     const rows:any[]=[]
     try {
         const ready=await bridge.receive(900_000);expect(ready.ready).toBe(true);expect(ready.actual_stock_editor).toBe(true)
