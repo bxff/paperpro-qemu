@@ -14,7 +14,7 @@
   "ci/firmware-matrix.py": "d0d1cedebc2a6938f01e58168aa1d4ea826cff65b54f4d960778d690733737ab",
   ".github/workflows/firmware-matrix.yml": "729ea3f7c620545ca01d7affd593f3119dc62d4e7c583b8254c92a521d22a8d8",
   ".github/workflows/weft-native.yml": "072793e5b74635bcc9797448ec1f217e8c32cc234851c4cdd51e067f77ece1a8",
-  ".github/workflows/weft-perf.yml": "cca5b421a9b64c6ead62a9a93a22e27ea2276faa53e5932522e668c14c77baf3",
+  ".github/workflows/weft-perf.yml": "4b3a9a99826b126d245a55ee9c2833e8ce9ea9fe2963bf197a88661db52a6f60",
   ".github/workflows/weft-tablet-ui.yml": "650561d6c14c9f19255a366442233d4493feedc967e68e6ab970c309e279abb2",
   "ci/guest-loopback-relay.c": "c58b3e59ed20d406280c6711d5aa80ce5598d8f215f4c2f9756a44fa242a7fd9",
   "ci/local-backtest.py": "75e375422633a35c56bbb10526f60f969917679c9f0575a329e569677d0a4ab9",
@@ -65,7 +65,7 @@
   "ci/weft-native-bridge.py": "34ca76996072469c5bd3464942ea8318ec8b322466a1d2c1b0215d9a90fdbb8b",
   "ci/weft-native-ui-transport.py": "06f485a91be36625505619324fd510341d65ac5c29cd7b79ac49d39de75d723f",
   "ci/weft-native.e2e.ts": "68cfeb4bbaffaeb3525f58fb1a5663c9231b4793dcc8cc8d9afde0d51cd9cd7f",
-  "ci/weft-perf.e2e.ts": "181ecd3ca80c27be0938d481786a80cce4b94e6ae5e336a5f2975c5130708cbb",
+  "ci/weft-perf.e2e.ts": "496854fe5927d3da17fc71c4ff6dbd3ec8cd2cd90cda186cdaa1fb08a4872891",
   "ci/weft_perf_metrics.py": "f7a3c6884150d211acb8af8a36929d5dacdea5810d2a54f671f5275e3ad7f87b",
   "classify-dt.py": "4b2636f4eb74f11220b2cad71e8e8166cb61d103fbe873371d5923b02db700d3",
   "cloud-lab-guest.patch": "f7eba094af92c3697686fa2de58da7039399138aed34eccb8ea931c58dbb8c35",
@@ -129,5 +129,6 @@
   "ui-inspector/uart_client.py": "0e0025e2ad42eccefe295ecdb33c00e6008f271ffe28b6f71115d76d62ff46e5",
   "ui-inspector/ui_tree.py": "bf2a26622ef1bd89ed17dd7ff972169d6a063e05b5ed7534b2e97e0fd9b31af9",
   "ui-inspector/weft_backend.py": "d3fc8d2c8cf592efaaa36401477ae9b301c847dede13df05125157eb2315b60a",
-  "evidence/weft-dense-perf-3291-2027-01-01.json": "b6c5ef337299f28a17a2003888fccd4ba1258f74fbc8d85a9b30aee310e96c7b"
+  "evidence/weft-dense-perf-3291-2027-01-01.json": "b6c5ef337299f28a17a2003888fccd4ba1258f74fbc8d85a9b30aee310e96c7b",
+  "ci/instrument-browser.py": "3c1757c66757d92b8800243e1de56de415cb5899bd086f629568502bba841c04"
 }
