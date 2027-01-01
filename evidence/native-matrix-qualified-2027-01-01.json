@@ -1,0 +1,549 @@
+{
+  "date": "2027-01-01",
+  "suite": "native stock UI: original imported firmware/editor identity, native Qt UI navigation, clean shutdown",
+  "objects": 69,
+  "distinct_version_strings": 59,
+  "by_channel": {
+    "stable": 24,
+    "beta": 45
+  },
+  "passed": 69,
+  "runs": {
+    "53071217645": {
+      "source_sha": "cc0486fa409e7e84d6dbd4da7f6f6605caa5431e",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53071217645"
+    },
+    "53079412352": {
+      "source_sha": "d8d5fbf6b06916179cb199ee99414b872163a204",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53079412352"
+    },
+    "53080048778": {
+      "source_sha": "853ed3fac801c18bf8324d071913e8f5548037fa",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53080048778"
+    },
+    "53080653417": {
+      "source_sha": "4e74ce16a00083a54e325cbf12a6a8bbc45834c4",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53080653417"
+    }
+  },
+  "limitations": "Native UI qualification only. Does not imply complete hardware fidelity, all peripherals tested for every version, or actual Weft live sync. Two unavailable historical SDK objects remain documented separately.",
+  "rows": [
+    {
+      "key": "remarkable-ct-prototype-image-3.14.1.10-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.14.1.10",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.14.3.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.14.3.0",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.14.4.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.14.4.0",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.15.4.2-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.15.4.2",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.16.1.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.16.1.0",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.16.2.3-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.16.2.3",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.17.0.72-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.17.0.72",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.18.1.1-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.18.1.1",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.18.2.3-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.18.2.3",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.19.0.82-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.19.0.82",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.20.0.92-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.20.0.92",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.22.0.64-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.22.0.64",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.22.4.2-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.22.4.2",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.23.0.54-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.23.0.54",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.23.0.55-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.23.0.55",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.23.0.64-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.23.0.64",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.23.0.64-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.23.0.64",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.146-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.146",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.147-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.147",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.148-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.148",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.24.0.149-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.24.0.149",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.149-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.149",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.116-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.116",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.119-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.119",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.124-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.124",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.132-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.132",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.140-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.140",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.25.0.142-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.25.0.142",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.142-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.142",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.25.1.1-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.25.1.1",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.1.1-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.1.1",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.60-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.60",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211174,
+      "initial_failure_job_id": 164341110584
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.62-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.62",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211249,
+      "initial_failure_job_id": 164341110552
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.65-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.65",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211148,
+      "initial_failure_job_id": 164341110657
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.66-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.66",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211186,
+      "initial_failure_job_id": 164341111083
+    },
+    {
+      "key": "remarkable-production-image-3.26.0.68-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.26.0.68",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211132,
+      "initial_failure_job_id": 164341111102
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.68-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.68",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211156,
+      "initial_failure_job_id": 164341111755
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.85-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.85",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211184,
+      "initial_failure_job_id": 164341111972
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.87-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.87",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211157,
+      "initial_failure_job_id": 164341111896
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.91-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.91",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211145,
+      "initial_failure_job_id": 164341111947
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.93-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.93",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211232,
+      "initial_failure_job_id": 164341112115
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.95-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.95",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211164,
+      "initial_failure_job_id": 164341112117
+    },
+    {
+      "key": "remarkable-production-image-3.27.0.97-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.27.0.97",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211192,
+      "initial_failure_job_id": 164341112089
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.97-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.97",
+      "conclusion": "success",
+      "qualification_run_id": 53079412352,
+      "qualification_job_id": 164367211266,
+      "initial_failure_job_id": 164341112103
+    },
+    {
+      "key": "remarkable-production-image-3.27.1.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.27.1.0",
+      "conclusion": "success",
+      "qualification_run_id": 53080048778,
+      "qualification_job_id": 164367797914,
+      "initial_failure_job_id": 164341112710
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.1.0-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.1.0",
+      "conclusion": "success",
+      "qualification_run_id": 53080653417,
+      "qualification_job_id": 164369907800,
+      "initial_failure_job_id": 164341112756
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.2.2-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.2.2",
+      "conclusion": "success",
+      "qualification_run_id": 53080653417,
+      "qualification_job_id": 164369907819,
+      "initial_failure_job_id": 164341113368
+    },
+    {
+      "key": "remarkable-production-image-3.27.3.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.27.3.0",
+      "conclusion": "success",
+      "qualification_run_id": 53080653417,
+      "qualification_job_id": 164369907811,
+      "initial_failure_job_id": 164341113458
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.157-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.157",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.162-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.162",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.163-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.163",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.164-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.164",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.166-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.166",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.169-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.169",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.28.0.172-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.28.0.172",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.172-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.172",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.148-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.148",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.149-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.149",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.152-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.152",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.29.0.153-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.29.0.153",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.153-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.153",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "remarkable-production-image-3.29.1.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.29.1.0",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.1.0-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.1.0",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.108-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.108",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.111-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.111",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.115-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.115",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.117-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.117",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.120-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.120",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.121-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.121",
+      "conclusion": "success",
+      "qualification_run_id": 53071217645
+    }
+  ]
+}
