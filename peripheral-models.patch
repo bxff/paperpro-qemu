@@ -1,8 +1,64 @@
 diff --git a/hw/arm/fsl-imx8mm.c b/hw/arm/fsl-imx8mm.c
-index 852cf25..0f5245c 100644
+index 852cf25..02adfd0 100644
 --- a/hw/arm/fsl-imx8mm.c
 +++ b/hw/arm/fsl-imx8mm.c
-@@ -114,6 +114,14 @@ static uint64_t imx8mm_control_read(void *opaque, hwaddr offset, unsigned size)
+@@ -54,9 +54,29 @@ static void imx8mm_warm_reset(CPUState *cpu, run_on_cpu_data data)
+     }
+ }
+ 
++/* i.MX8M Mini GPCv2 independently wakes a powered-down core from
++ * unmasked external IRQs, even when the GIC redistributor is asleep.
++ * The Linux irq-imx-gpcv2 driver programs four 32-bit IMRs per core. */
++static const unsigned imx8mm_gpc_imr[] = {0x30, 0x40, 0x1c0, 0x1d0};
++
++static uint32_t imx8mm_gpc_pending(FslIMX8MMState *s)
++{
++    uint32_t pending = 0;
++    for (unsigned core = 0; core < IMX8MM_NUM_CPUS; core++) {
++        for (unsigned word = 0; word < 4; word++) {
++            uint32_t mask = s->registers[CTRL_GPC][imx8mm_gpc_imr[core] / 4 + word];
++            if (s->ext_irq_levels[word] & ~mask) {
++                pending |= BIT(core);
++                break;
++            }
++        }
++    }
++    return pending;
++}
++
+ static void imx8mm_wake(FslIMX8MMState *s, unsigned core)
+ {
+-    if (s->sleeping[core] && ((s->wake_levels & BIT(core)) ||
++    if (s->sleeping[core] && (((s->wake_levels | s->gpc_pending_mask) & BIT(core)) ||
+         (s->cpu_irq_levels & (0x1111 << core)))) {
+         s->sleeping[core] = s->powerdown[core] = false;
+         async_run_on_cpu(CPU(&s->cpu[core]), imx8mm_warm_reset,
+@@ -64,6 +84,24 @@ static void imx8mm_wake(FslIMX8MMState *s, unsigned core)
+     }
+ }
+ 
++static void imx8mm_gpc_update_wake(FslIMX8MMState *s)
++{
++    s->gpc_pending_mask = imx8mm_gpc_pending(s);
++    for (unsigned core = 0; core < IMX8MM_NUM_CPUS; core++) {
++        imx8mm_wake(s, core);
++    }
++}
++
++static void imx8mm_external_irq(void *opaque, int n, int level)
++{
++    FslIMX8MMState *s = opaque;
++    s->ext_irq_levels[n / 32] = deposit32(s->ext_irq_levels[n / 32], n % 32, 1, level);
++    /* The GPC mask affects wake, not normal GIC interrupt forwarding. */
++    s->gpc_pending_mask = imx8mm_gpc_pending(s);
++    qemu_set_irq(qdev_get_gpio_in(DEVICE(&s->gic), n), level);
++    imx8mm_gpc_update_wake(s);
++}
++
+ static void imx8mm_cpu_wakeup(void *opaque, int n, int level)
+ {
+     FslIMX8MMState *s = opaque;
+@@ -114,6 +152,14 @@ static uint64_t imx8mm_control_read(void *opaque, hwaddr offset, unsigned size)
      if (r->index == CTRL_TMU && (offset == 0x20 || offset == 0x24)) {
          return (regs[0] & BIT(31)) ? BIT(31) | 25 : 0;
      }
@@ -17,16 +73,118 @@ index 852cf25..0f5245c 100644
      if (r->index == CTRL_TZASC && offset == 0) {
          return 0x2307; /* TZC-380: 36-bit addresses, eight regions. */
      }
-@@ -441,9 +449,15 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
-         sysbus_mmio_map(SYS_BUS_DEVICE(counter), 2, 0x306b0000);
-         sysbus_connect_irq(SYS_BUS_DEVICE(counter), 0, qdev_get_gpio_in(gic, 47));
+@@ -207,6 +253,9 @@ static void imx8mm_control_write(void *opaque, hwaddr offset, uint64_t value,
+         }
      }
+     *reg = deposit32(*reg, (offset & 3) * 8, size * 8, value);
++    if (r->index == CTRL_GPC) {
++        imx8mm_gpc_update_wake(r->soc);
++    }
+     if (r->index == CTRL_GPC && offset >= 0x800 && offset <= 0x8c0 &&
+         !(offset & 0x3f)) {
+         FslIMX8MMState *s = r->soc;
+@@ -251,12 +300,12 @@ static const MemoryRegionOps imx8mm_phy_ops = {
+     .valid = { .min_access_size = 2, .max_access_size = 4 },
+ };
+ 
+-static void imx8mm_map(SysBusDevice *dev, hwaddr base, DeviceState *gic, int irq)
++static void imx8mm_map(SysBusDevice *dev, hwaddr base, DeviceState *router, int irq)
+ {
+     sysbus_realize(dev, &error_fatal);
+     sysbus_mmio_map(dev, 0, base);
+     if (irq >= 0) {
+-        sysbus_connect_irq(dev, 0, qdev_get_gpio_in(gic, irq));
++        sysbus_connect_irq(dev, 0, qdev_get_gpio_in_named(router, "external-irq", irq));
+     }
+ }
+ 
+@@ -265,6 +314,8 @@ static void fsl_imx8mm_init(Object *obj)
+     FslIMX8MMState *s = FSL_IMX8MM(obj);
+     qdev_init_gpio_in_named(DEVICE(obj), imx8mm_cpu_irq, "cpu-irq", 16);
+     qdev_init_gpio_in_named(DEVICE(obj), imx8mm_cpu_wakeup, "cpu-wakeup", 4);
++    qdev_init_gpio_in_named(DEVICE(obj), imx8mm_external_irq, "external-irq", IMX8MM_NUM_IRQS);
++    object_property_add_uint32_ptr(obj, "gpc-pending-mask", &s->gpc_pending_mask, OBJ_PROP_FLAG_READ);
+     timer_init_ns(&s->power_timer, QEMU_CLOCK_VIRTUAL, imx8mm_power_tick, s);
+     object_initialize_child(obj, "gic", &s->gic, gicv3_class_name());
+     object_initialize_child(obj, "ccm", &s->ccm, TYPE_IMX8MP_CCM);
+@@ -348,39 +399,39 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+         sysbus_connect_irq(gicsbd, i + 6 * ms->smp.cpus,
+             qdev_get_gpio_in_named(dev, "cpu-wakeup", i));
+     }
+-    imx8mm_map(SYS_BUS_DEVICE(&s->ccm), 0x30380000, gic, -1);
++    imx8mm_map(SYS_BUS_DEVICE(&s->ccm), 0x30380000, dev, -1);
+     qdev_prop_set_uint32(DEVICE(&s->analog), "digprog", 0x00824110);
+-    imx8mm_map(SYS_BUS_DEVICE(&s->analog), 0x30360000, gic, -1);
+-    imx8mm_map(SYS_BUS_DEVICE(&s->snvs), 0x30370000, gic, 4);
+-    sysbus_connect_irq(SYS_BUS_DEVICE(&s->snvs), 1, qdev_get_gpio_in(gic, 19));
+-    imx8mm_map(SYS_BUS_DEVICE(&s->lcdif), 0x32e00000, gic, 5);
+-    imx8mm_map(SYS_BUS_DEVICE(&s->caam), 0x30900000, gic, -1);
++    imx8mm_map(SYS_BUS_DEVICE(&s->analog), 0x30360000, dev, -1);
++    imx8mm_map(SYS_BUS_DEVICE(&s->snvs), 0x30370000, dev, 4);
++    sysbus_connect_irq(SYS_BUS_DEVICE(&s->snvs), 1, qdev_get_gpio_in_named(dev, "external-irq", 19));
++    imx8mm_map(SYS_BUS_DEVICE(&s->lcdif), 0x32e00000, dev, 5);
++    imx8mm_map(SYS_BUS_DEVICE(&s->caam), 0x30900000, dev, -1);
+     for (unsigned i = 0; i < 4; i++) {
+         static const unsigned caam_irqs[] = {105, 106, 114, 115};
+         sysbus_connect_irq(SYS_BUS_DEVICE(&s->caam), i,
+-                            qdev_get_gpio_in(gic, caam_irqs[i]));
++                            qdev_get_gpio_in_named(dev, "external-irq", caam_irqs[i]));
+     }
+     for (unsigned i = 0; i < 4; i++) {
+         if (!qemu_chr_fe_get_driver(&s->uart[i].chr)) {
+             qdev_prop_set_chr(DEVICE(&s->uart[i]), "chardev", serial_hd(i));
+         }
+-        imx8mm_map(SYS_BUS_DEVICE(&s->uart[i]), uart_bases[i], gic, uart_irqs[i]);
+-        imx8mm_map(SYS_BUS_DEVICE(&s->i2c[i]), 0x30a20000 + 0x10000 * i, gic, 35 + i);
++        imx8mm_map(SYS_BUS_DEVICE(&s->uart[i]), uart_bases[i], dev, uart_irqs[i]);
++        imx8mm_map(SYS_BUS_DEVICE(&s->i2c[i]), 0x30a20000 + 0x10000 * i, dev, 35 + i);
+     }
+     for (unsigned i = 0; i < 5; i++) {
+-        imx8mm_map(SYS_BUS_DEVICE(&s->gpio[i]), 0x30200000 + 0x10000 * i, gic, 64 + i * 2);
++        imx8mm_map(SYS_BUS_DEVICE(&s->gpio[i]), 0x30200000 + 0x10000 * i, dev, 64 + i * 2);
+         sysbus_connect_irq(SYS_BUS_DEVICE(&s->gpio[i]), 1,
+-                            qdev_get_gpio_in(gic, 65 + i * 2));
++                            qdev_get_gpio_in_named(dev, "external-irq", 65 + i * 2));
+     }
+     for (unsigned i = 0; i < 3; i++) {
+         static const hwaddr sdma_bases[] = {0x30bd0000, 0x302c0000, 0x302b0000};
+         static const unsigned sdma_irqs[] = {2, 103, 34};
+-        imx8mm_map(SYS_BUS_DEVICE(&s->sdma[i]), sdma_bases[i], gic, sdma_irqs[i]);
++        imx8mm_map(SYS_BUS_DEVICE(&s->sdma[i]), sdma_bases[i], dev, sdma_irqs[i]);
+         qdev_prop_set_bit(DEVICE(&s->usdhc[i]), "busy-completion-irq", true);
+-        imx8mm_map(SYS_BUS_DEVICE(&s->usdhc[i]), 0x30b40000 + 0x10000 * i, gic, 22 + i);
+-        imx8mm_map(SYS_BUS_DEVICE(&s->spi[i]), 0x30820000 + 0x10000 * i, gic, 31 + i);
++        imx8mm_map(SYS_BUS_DEVICE(&s->usdhc[i]), 0x30b40000 + 0x10000 * i, dev, 22 + i);
++        imx8mm_map(SYS_BUS_DEVICE(&s->spi[i]), 0x30820000 + 0x10000 * i, dev, 31 + i);
+         qdev_prop_set_bit(DEVICE(&s->wdt[i]), "pretimeout-support", true);
+-        imx8mm_map(SYS_BUS_DEVICE(&s->wdt[i]), 0x30280000 + 0x10000 * i, gic, 78 + i);
++        imx8mm_map(SYS_BUS_DEVICE(&s->wdt[i]), 0x30280000 + 0x10000 * i, dev, 78 + i);
+     }
+     for (unsigned i = 0; i < IMX8MM_CONTROL_BANKS; i++) {
+         IMX8MMControlRegion *r = &s->control[i];
+@@ -393,7 +444,7 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+     }
+     for (unsigned i = 0; i < 2; i++) {
+         qdev_prop_set_bit(DEVICE(&s->usb[i]), "gadget", true);
+-        imx8mm_map(SYS_BUS_DEVICE(&s->usb[i]), 0x32e40000 + i * 0x10000, gic, 40 + i);
++        imx8mm_map(SYS_BUS_DEVICE(&s->usb[i]), 0x32e40000 + i * 0x10000, dev, 40 + i);
+     }
+     s->phy_region.soc = s;
+     memory_region_init_io(&s->phy_region.memory, OBJECT(s), &imx8mm_phy_ops,
+@@ -439,11 +490,17 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+         sysbus_mmio_map(SYS_BUS_DEVICE(counter), 0, 0x306c0000);
+         sysbus_mmio_map(SYS_BUS_DEVICE(counter), 1, 0x306a0000);
+         sysbus_mmio_map(SYS_BUS_DEVICE(counter), 2, 0x306b0000);
+-        sysbus_connect_irq(SYS_BUS_DEVICE(counter), 0, qdev_get_gpio_in(gic, 47));
+-    }
++        sysbus_connect_irq(SYS_BUS_DEVICE(counter), 0, qdev_get_gpio_in_named(dev, "external-irq", 47));
++    }
 +    /* Stock Ferrari DT: MU has no enabled peer client, NAND is disabled.
 +     * Register front ends let native drivers probe without inventing data. */
 +    DeviceState *mu = qdev_new("imx8mm-mu");
-+    imx8mm_map(SYS_BUS_DEVICE(mu),0x30aa0000,gic,88);
++    imx8mm_map(SYS_BUS_DEVICE(mu),0x30aa0000,dev,88);
 +    DeviceState *apbh = qdev_new("imx8mm-apbh-dma");
-+    imx8mm_map(SYS_BUS_DEVICE(apbh),0x33000000,gic,12);
++    imx8mm_map(SYS_BUS_DEVICE(apbh),0x33000000,dev,12);
      static const hwaddr unimplemented[] = {
          0x301f0000, 0x305f0000, 0x309f0000, 0x30270000,
 -        0x303e0000, 0x307f0000, 0x33000000,
@@ -34,6 +192,44 @@ index 852cf25..0f5245c 100644
      };
      for (unsigned i = 0; i < ARRAY_SIZE(unimplemented); i++) {
          g_autofree char *name = g_strdup_printf("imx8mm.unimplemented.%x", (unsigned)unimplemented[i]);
+@@ -460,13 +517,28 @@ static void fsl_imx8mm_reset(DeviceState *dev)
+     memset(s->sleeping, 0, sizeof(s->sleeping));
+     s->cpu_irq_levels = 0;
+     s->wake_levels = 0;
++    memset(s->ext_irq_levels, 0, sizeof(s->ext_irq_levels));
++    s->gpc_pending_mask = 0;
++    for (unsigned core = 0; core < IMX8MM_NUM_CPUS; core++) {
++        for (unsigned word = 0; word < 4; word++) {
++            s->registers[CTRL_GPC][imx8mm_gpc_imr[core] / 4 + word] = UINT32_MAX;
++        }
++    }
+     s->ddr_initialized = false;
+     timer_del(&s->power_timer);
+     s->phy[0xd0031] = 1;
+     s->registers[CTRL_SRC][0x58 / 4] = 0x2000; /* eMMC1 boot configuration. */
+ }
++static int fsl_imx8mm_post_load(void *opaque, int version)
++{
++    FslIMX8MMState *s = opaque;
++    s->gpc_pending_mask = imx8mm_gpc_pending(s);
++    return 0;
++}
++
+ static const VMStateDescription fsl_imx8mm_vmstate = {
+-    .name = TYPE_FSL_IMX8MM, .version_id = 1, .minimum_version_id = 1,
++    .name = TYPE_FSL_IMX8MM, .version_id = 2, .minimum_version_id = 1,
++    .post_load = fsl_imx8mm_post_load,
+     .fields = (const VMStateField[]) {
+         VMSTATE_UINT32_2DARRAY(registers, FslIMX8MMState, IMX8MM_CONTROL_BANKS, 0x10000 / 4),
+         VMSTATE_UINT32_ARRAY(phy, FslIMX8MMState, 0x1000000 / 4),
+@@ -476,6 +548,7 @@ static const VMStateDescription fsl_imx8mm_vmstate = {
+         VMSTATE_BOOL_ARRAY(powerdown, FslIMX8MMState, 4),
+         VMSTATE_BOOL_ARRAY(sleeping, FslIMX8MMState, 4),
+         VMSTATE_TIMER(power_timer, FslIMX8MMState),
++        VMSTATE_UINT32_ARRAY_V(ext_irq_levels, FslIMX8MMState, IMX8MM_NUM_IRQS / 32, 2),
+         VMSTATE_END_OF_LIST()
+     },
+ };
 diff --git a/hw/arm/imx8mm-remarkable-paper-pro.c b/hw/arm/imx8mm-remarkable-paper-pro.c
 index 5726e2c..0ce02d6 100644
 --- a/hw/arm/imx8mm-remarkable-paper-pro.c
@@ -5326,3 +5522,16 @@ index 0000000..440dc2a
 +};
 +static void hall_register(void){type_register_static(&hall_info);}
 +type_init(hall_register)
+diff --git a/include/hw/arm/fsl-imx8mm.h b/include/hw/arm/fsl-imx8mm.h
+index 95b509a..b722b5b 100644
+--- a/include/hw/arm/fsl-imx8mm.h
++++ b/include/hw/arm/fsl-imx8mm.h
+@@ -53,6 +53,8 @@ struct FslIMX8MMState {
+     QEMUTimer power_timer;
+     uint16_t cpu_irq_levels;
+     uint8_t wake_levels;
++    uint32_t ext_irq_levels[IMX8MM_NUM_IRQS / 32];
++    uint32_t gpc_pending_mask;
+     bool powerdown[4], sleeping[4];
+     bool ddr_initialized;
+     MemoryRegion rom, tcm, ocram_s, ocram;

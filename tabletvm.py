@@ -271,6 +271,14 @@ class TabletVM:
         result=self.guest_run(f"grep -w {mode} /sys/power/state && dmesg -n 7",timeout=180)
         if result['returncode']:raise RuntimeError('stock kernel suspend mode unavailable')
         mem_sleep=self.guest_run('cat /sys/power/mem_sleep 2>/dev/null || true',timeout=120)['stdout']
+        # Launch firmware's stock EPD PMIC explicitly refuses suspend while
+        # VCOM is active or the delayed VPDD shutdown timer is running. Wait
+        # for the real driver to finish, without touching regulator state.
+        pmic = '/sys/bus/i2c/devices/1-0048/vpdd_timeout_ms'
+        detect=self.guest_run(f'test -r {pmic}',timeout=90)
+        if detect['returncode']==0:
+            self.wait_guest_command(f'test "$(cat {pmic})" = 0 && echo native-vpdd-idle',
+                                    contains='native-vpdd-idle',timeout=180)
         if wake=='rtc':
             result=self.guest_run("test -w /sys/class/rtc/rtc0/wakealarm && echo 0 > /sys/class/rtc/rtc0/wakealarm && echo +10 > /sys/class/rtc/rtc0/wakealarm",timeout=180)
             if result['returncode']:raise RuntimeError('stock kernel RTC wakealarm unavailable')
