@@ -163,7 +163,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             firmware:ready.firmware,weftSha256:ready.binary_sha256,source:'014f9dd2b2c3904c689807c647c2d4b37adbab07',
             workload:'748 pinned paths, 16 incremental 22-path clipboards, 748–1078 prior strokes',
             excluded:'stock editor painting and physical display response',
-            instrumentation:'detailed opt-in user timing markers in disposable exact Weft #665 checkout; diagnostic, not baseline A/B',
+            instrumentation:'detailed fixed-label WASM prepare and browser timing markers in disposable #665 checkout; diagnostic, not baseline A/B',
             hostClock:'same-host monotonic key dispatch to first callback HTTP header; upper bound including monitor, shell, guest Wi-Fi; not the exact D-Bus emit time',
             guestClock:'rmsyncd Instant aggregate deltas; stages can overlap, no physical interpretation',
             rows,
@@ -209,7 +209,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             },url)
             // A missing mark is a diagnostic failure, not evidence that the step was free.
             if (!browser || !('marks' in browser)) throw Error('Browser diagnostics missing')
-            for (const name of ['paste.begin','sdk.insert.begin','sdk.insert.end','flush.begin','journal.begin']) {
+            for (const name of ['paste.begin','sdk.insert.begin','sdk.insert.end','flush.begin','journal.begin','stream.prepare.call','stream.prepare.return','wasm.prepare.begin','wasm.prepare.end','wasm.follow.done','wasm.package.pack.done']) {
                 if (!browser.marks.some(m=>m.name===name)) throw Error('Missing browser marker: '+name)
             }
             // Verify native state after timing. UART file copies/serialization

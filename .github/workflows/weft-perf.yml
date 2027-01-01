@@ -2,7 +2,7 @@ name: Weft dense clipboard to D-Bus (QEMU)
 on:
   workflow_dispatch:
   push:
-    branches: [ci/native-weft-browser-trace-665]
+    branches: [ci/native-weft-wasm-trace-665]
 permissions:
   contents: read
   actions: read
@@ -73,6 +73,7 @@ jobs:
           PUBLIC_TLDRAW_LICENSE_KEY: ''
         run: |
           python3 ../ci/instrument-browser.py .
+          python3 ../ci/instrument-wasm.py .
           bun install --frozen-lockfile
           (cd apps/web && bun run build)
           bash scripts/install-ci-chromium.sh
@@ -94,7 +95,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: synthetic-native-weft-browser-trace-665
+          name: synthetic-native-weft-wasm-trace-665
           # Do not upload profiles, pairing keys, raw guest disks or vendor files.
           path: |
             ci-artifacts/paperpro-weft/performance.json
