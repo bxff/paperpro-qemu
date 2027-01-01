@@ -30,7 +30,7 @@ on:
         type: string
         default: ''
   push:
-    branches: [main, master]
+    branches: [ci/native-weft-perf-qualification]
 permissions:
   contents: read
   actions: read
@@ -53,9 +53,9 @@ jobs:
           LANE: ${{ inputs.lane || 'smoke' }}
           OFFSET: ${{ inputs.offset || 0 }}
           COUNT: ${{ inputs.count || 256 }}
-          KEYS: ${{ inputs.keys || '' }}
-          SUITE: ${{ inputs.suite || 'native-ui' }}
-          CASE_GROUPS: ${{ inputs.groups || '' }}
+          KEYS: ${{ inputs.keys || '["remarkable-ct-prototype-image-3.14.1.10-ferrari-public.swu","remarkable-production-image-3.29.1.0-ferrari-public.swu"]' }}
+          SUITE: ${{ inputs.suite || 'full' }}
+          CASE_GROUPS: ${{ inputs.groups || '["board-power"]' }}
         run: |
           python3 ci/firmware-matrix.py > /tmp/matrix.json
           # Keep exact beta and stable keys distinct, even for shared version strings.
