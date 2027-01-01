@@ -43,6 +43,28 @@ with tempfile.TemporaryDirectory(prefix='gpc-qtest-') as d:
     try:
         assert 'QMP' in json.loads(p.stdout.readline());qmp('qmp_capabilities')
         assert pending()==0
+        # Arm GIC-500 documents global Sleep (bit 0) and Quiescent (31)
+        # shared across every redistributor, but per-core ProcessorSleep.
+        redist=[0x38880014 + i*0x20000 for i in range(4)]
+        for addr in redist:
+            assert r(addr)==6
+        w(redist[1],0)
+        assert r(redist[1])==0 and r(redist[0])==6
+        w(redist[0],7)
+        assert r(redist[0])==6  # Another redistributor is awake.
+        w(redist[1],6)
+        w(redist[2],0x80000006)
+        assert r(redist[2])==6  # Quiescent is read only.
+        w(redist[2],7)
+        assert all(r(addr)==0x80000007 for addr in redist)
+        irq(4,1)
+        w(base+0x30,0xffffffef)
+        assert pending()==1  # SoC GPC remains independent of GIC sleep.
+        irq(4,0)
+        w(base+0x30,0xffffffff)
+        w(redist[3],6)
+        assert all(r(addr)==6 for addr in redist)
+        print('PASS: shared GIC-500 sleep/quiescence, read-only status, all-core precondition and independent wake')
         def power(name):
             return qmp('qom-get',{'path':'/machine/soc','property':name})
         assert power('gpc-sleeping-mask')==power('gpc-armed-mask')==0

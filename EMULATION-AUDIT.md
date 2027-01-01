@@ -656,3 +656,26 @@ The official catalog's 69 exact object keys (24 stable, 45 beta; 59 distinct ver
 [Original CI run](https://github.com/bxff/paperpro-qemu/actions/runs/53071217645) completed all 69 exact firmware objects: 52 passed and 17 failed, the latter during the same old empty-home fixture selector. Their native QML snapshots all contained the real control and independently resolved under the corrected geometry-based fixture selection. These are still recorded as failed until the corrected runtime tests complete. See [exact initial results](evidence/native-matrix-initial-2027-01-01.json). Full hardware qualification and actual Weft synchronization are separate tests.
 
 The corrected native-UI retries subsequently all passed: [13-object retry](https://github.com/bxff/paperpro-qemu/actions/runs/53079412352), [three-object retry](https://github.com/bxff/paperpro-qemu/actions/runs/53080653417) and the stable 3.27.1.0 native-ui job in the [full hardware smoke run](https://github.com/bxff/paperpro-qemu/actions/runs/53080048778). All **69/69 exact available objects** (24 stable and 45 beta, 59 distinct version strings) thus passed native UI qualification. [Exact qualification record](evidence/native-matrix-qualified-2027-01-01.json). This does not certify all hardware peripherals across all versions.
+
+### Launch firmware deep-power diagnosis (2027-01-01)
+
+The 3.14.1.10 native freeze/power-key path passes with the Linux SNVS
+power-key wake IRQ. The remaining deep-suspend timeout occurs earlier than
+CPU0 power gating. Four read-only register samples in the stock boot chain
+showed CPU0 polling the GIC redistributor wake register, waiting for
+Quiescent after requesting global Sleep; cores 1–3 had gated, core 0 was
+armed but not asleep, and an RTC interrupt actually reached its GPC wake
+mask. This identified the missing Arm GIC-500 global Sleep/Quiescent
+semantics, rather than a missing tablet power-key or RTC input.
+
+The opt-in i.MX8MM GIC model now implements the shared two-bit state and
+synchronous quiescence only when all redistributors are asleep. It preserves
+the per-core ProcessorSleep/ChildrenAsleep flags and suppresses GIC
+CPU-interface wake signals during global sleep; the independently modeled
+GPC can still receive the physical wake IRQ. This is a digital model, not
+a timing model of GIC internal caches or electrical power. See the
+[Arm GIC-500 TRM, register description](https://documentation-service.arm.com/static/5e9085b8c8052b1608761814?token=#page=52)
+and [Arm TF-A's save/restore sequence](https://github.com/ARM-software/arm-trusted-firmware/blob/master/drivers/arm/gic/v3/arm_gicv3_common.c).
+QTest verified the all-core precondition, shared cross-redistributor bits,
+read-only status, exit from sleep, and GPC wake independence; native
+deep power qualification remains pending and is not counted as passing.

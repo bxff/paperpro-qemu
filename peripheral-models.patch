@@ -1,5 +1,5 @@
 diff --git a/hw/arm/fsl-imx8mm.c b/hw/arm/fsl-imx8mm.c
-index 852cf25..46db653 100644
+index 852cf25..f6cd177 100644
 --- a/hw/arm/fsl-imx8mm.c
 +++ b/hw/arm/fsl-imx8mm.c
 @@ -12,6 +12,8 @@
@@ -162,7 +162,15 @@ index 852cf25..46db653 100644
      timer_init_ns(&s->power_timer, QEMU_CLOCK_VIRTUAL, imx8mm_power_tick, s);
      object_initialize_child(obj, "gic", &s->gic, gicv3_class_name());
      object_initialize_child(obj, "ccm", &s->ccm, TYPE_IMX8MP_CCM);
-@@ -348,39 +433,39 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+@@ -318,6 +403,7 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+     }
+     qdev_prop_set_uint32(gic, "num-cpu", ms->smp.cpus);
+     qdev_prop_set_bit(gic, "has-security-extensions", true);
++    qdev_prop_set_bit(gic, "gic500-powerdown", true);
+     qdev_prop_set_uint32(gic, "num-irq", IMX8MM_NUM_IRQS + GIC_INTERNAL);
+     qlist_append_int(redists, ms->smp.cpus);
+     qdev_prop_set_array(gic, "redist-region-count", redists);
+@@ -348,39 +434,39 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
          sysbus_connect_irq(gicsbd, i + 6 * ms->smp.cpus,
              qdev_get_gpio_in_named(dev, "cpu-wakeup", i));
      }
@@ -217,7 +225,7 @@ index 852cf25..46db653 100644
      }
      for (unsigned i = 0; i < IMX8MM_CONTROL_BANKS; i++) {
          IMX8MMControlRegion *r = &s->control[i];
-@@ -393,7 +478,7 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+@@ -393,7 +479,7 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
      }
      for (unsigned i = 0; i < 2; i++) {
          qdev_prop_set_bit(DEVICE(&s->usb[i]), "gadget", true);
@@ -226,7 +234,7 @@ index 852cf25..46db653 100644
      }
      s->phy_region.soc = s;
      memory_region_init_io(&s->phy_region.memory, OBJECT(s), &imx8mm_phy_ops,
-@@ -439,11 +524,17 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
+@@ -439,11 +525,17 @@ static void fsl_imx8mm_realize(DeviceState *dev, Error **errp)
          sysbus_mmio_map(SYS_BUS_DEVICE(counter), 0, 0x306c0000);
          sysbus_mmio_map(SYS_BUS_DEVICE(counter), 1, 0x306a0000);
          sysbus_mmio_map(SYS_BUS_DEVICE(counter), 2, 0x306b0000);
@@ -247,7 +255,7 @@ index 852cf25..46db653 100644
      };
      for (unsigned i = 0; i < ARRAY_SIZE(unimplemented); i++) {
          g_autofree char *name = g_strdup_printf("imx8mm.unimplemented.%x", (unsigned)unimplemented[i]);
-@@ -460,13 +551,28 @@ static void fsl_imx8mm_reset(DeviceState *dev)
+@@ -460,13 +552,28 @@ static void fsl_imx8mm_reset(DeviceState *dev)
      memset(s->sleeping, 0, sizeof(s->sleeping));
      s->cpu_irq_levels = 0;
      s->wake_levels = 0;
@@ -277,7 +285,7 @@ index 852cf25..46db653 100644
      .fields = (const VMStateField[]) {
          VMSTATE_UINT32_2DARRAY(registers, FslIMX8MMState, IMX8MM_CONTROL_BANKS, 0x10000 / 4),
          VMSTATE_UINT32_ARRAY(phy, FslIMX8MMState, 0x1000000 / 4),
-@@ -476,6 +582,7 @@ static const VMStateDescription fsl_imx8mm_vmstate = {
+@@ -476,6 +583,7 @@ static const VMStateDescription fsl_imx8mm_vmstate = {
          VMSTATE_BOOL_ARRAY(powerdown, FslIMX8MMState, 4),
          VMSTATE_BOOL_ARRAY(sleeping, FslIMX8MMState, 4),
          VMSTATE_TIMER(power_timer, FslIMX8MMState),
@@ -5835,3 +5843,142 @@ index e6d5158..e8868b4 100644
 +imx8mm_gpc_gate(unsigned core, uint64_t pc, uint32_t pending) "core=%u pc=0x%" PRIx64 " pending=0x%x"
 +imx8mm_gpc_wake(unsigned core, uint32_t pending, unsigned gic_wake, unsigned cpu_irqs) "core=%u pending=0x%x gic_wake=0x%x cpu_irqs=0x%x"
 +imx8mm_gpc_external_irq(int source, int level, uint32_t pending, uint32_t sleeping) "source=%d level=%d pending=0x%x sleeping=0x%x"
+diff --git a/hw/intc/arm_gicv3_common.c b/hw/intc/arm_gicv3_common.c
+index e4fe231..b70ab14 100644
+--- a/hw/intc/arm_gicv3_common.c
++++ b/hw/intc/arm_gicv3_common.c
+@@ -609,6 +609,7 @@ static const Property arm_gicv3_common_properties[] = {
+     DEFINE_PROP_BOOL("has-lpi", GICv3State, lpi_enable, 0),
+     DEFINE_PROP_BOOL("has-nmi", GICv3State, nmi_support, 0),
+     DEFINE_PROP_BOOL("has-security-extensions", GICv3State, security_extn, 0),
++    DEFINE_PROP_BOOL("gic500-powerdown", GICv3State, gic500_powerdown, false),
+     DEFINE_PROP_UINT32("maintenance-interrupt-id", GICv3State, maint_irq, 0),
+     /*
+      * Compatibility property: force 8 bits of physical priority, even
+diff --git a/hw/intc/arm_gicv3_cpuif.c b/hw/intc/arm_gicv3_cpuif.c
+index 74506d7..a3cd100 100644
+--- a/hw/intc/arm_gicv3_cpuif.c
++++ b/hw/intc/arm_gicv3_cpuif.c
+@@ -1052,6 +1052,9 @@ void gicv3_cpuif_update(GICv3CPUState *cs)
+     ARMCPU *cpu = ARM_CPU(cs->cpu);
+     CPUARMState *env = &cpu->env;
+ 
++    bool global_sleep = cs->gic->gic500_powerdown &&
++        (cs->gic->cpu[0].gicr_waker & GICR_WAKER_Sleep);
++
+     g_assert(bql_locked());
+ 
+     trace_gicv3_cpuif_update(gicv3_redist_affid(cs), cs->hppi.irq,
+@@ -1067,9 +1070,9 @@ void gicv3_cpuif_update(GICv3CPUState *cs)
+      * Linux deliberately disables the GIC CPU interface before PSCI
+      * power-down and only restores it after returning through cpu_resume.
+      */
+-    arm_cpu_psci_wakeup(cpu, cs->hppi.prio != 0xff);
++    arm_cpu_psci_wakeup(cpu, !global_sleep && cs->hppi.prio != 0xff);
+ #endif
+-    qemu_set_irq(cs->parent_wakeup, cs->hppi.prio != 0xff);
++    qemu_set_irq(cs->parent_wakeup, !global_sleep && cs->hppi.prio != 0xff);
+ 
+     if (cs->hppi.grp == GICV3_G1 && !arm_feature(env, ARM_FEATURE_EL3)) {
+         /* If a Security-enabled GIC sends a G1S interrupt to a
+@@ -1078,7 +1081,7 @@ void gicv3_cpuif_update(GICv3CPUState *cs)
+         cs->hppi.grp = GICV3_G0;
+     }
+ 
+-    if (icc_hppi_can_preempt(cs)) {
++    if (!global_sleep && icc_hppi_can_preempt(cs)) {
+         /* We have an interrupt: should we signal it as IRQ or FIQ?
+          * This is described in the GICv3 spec section 4.6.2.
+          */
+diff --git a/hw/intc/arm_gicv3_redist.c b/hw/intc/arm_gicv3_redist.c
+index 90b238f..b039d55 100644
+--- a/hw/intc/arm_gicv3_redist.c
++++ b/hw/intc/arm_gicv3_redist.c
+@@ -368,6 +368,18 @@ static MemTxResult gicr_readl(GICv3CPUState *cs, hwaddr offset,
+         return MEMTX_OK;
+     case GICR_WAKER:
+         *data = cs->gicr_waker;
++        if (cs->gic->gic500_powerdown) {
++            if (!attrs.secure && !attrs.unspecified &&
++                !(cs->gic->gicd_ctlr & GICD_CTLR_DS)) {
++                *data = 0;
++                return MEMTX_OK;
++            }
++            /* GIC-500 has one global Sleep/Quiescent pair accessible
++             * through any redistributor. CPU0's existing migrated WAKER
++             * field is storage for this shared state. */
++            *data = (cs->gicr_waker & ~GICR_WAKER_GLOBAL_MASK) |
++                    (cs->gic->cpu[0].gicr_waker & GICR_WAKER_GLOBAL_MASK);
++        }
+         return MEMTX_OK;
+     case GICR_PROPBASER:
+         *data = extract64(cs->gicr_propbaser, 0, 32);
+@@ -518,6 +530,42 @@ static MemTxResult gicr_writel(GICv3CPUState *cs, hwaddr offset,
+          * transitions instantaneously, so we set ChildrenAsleep to the
+          * same value as ProcessorSleep here.
+          */
++        if (cs->gic->gic500_powerdown) {
++            GICv3State *s = cs->gic;
++            uint32_t shared = s->cpu[0].gicr_waker & GICR_WAKER_GLOBAL_MASK;
++            uint32_t previous = shared;
++            uint32_t local = value & GICR_WAKER_ProcessorSleep;
++            bool all_asleep = true;
++
++            if (!attrs.secure && !attrs.unspecified &&
++                !(s->gicd_ctlr & GICD_CTLR_DS)) {
++                return MEMTX_OK;
++            }
++            if (local) {
++                local |= GICR_WAKER_ChildrenAsleep;
++            }
++            cs->gicr_waker = local;
++            for (unsigned i = 0; i < s->num_cpu; i++) {
++                if (!(s->cpu[i].gicr_waker & GICR_WAKER_ChildrenAsleep)) {
++                    all_asleep = false;
++                }
++            }
++            if (!(value & GICR_WAKER_Sleep)) {
++                shared = 0;
++            } else if (all_asleep) {
++                /* All interfaces are stopped; this synchronous model has
++                 * no outstanding redistributor cache transactions. */
++                shared = GICR_WAKER_GLOBAL_MASK;
++            }
++            s->cpu[0].gicr_waker =
++                (s->cpu[0].gicr_waker & ~GICR_WAKER_GLOBAL_MASK) | shared;
++            if (previous != shared) {
++                for (unsigned i = 0; i < s->num_cpu; i++) {
++                    gicv3_cpuif_update(&s->cpu[i]);
++                }
++            }
++            return MEMTX_OK;
++        }
+         value &= GICR_WAKER_ProcessorSleep;
+         if (value & GICR_WAKER_ProcessorSleep) {
+             value |= GICR_WAKER_ChildrenAsleep;
+diff --git a/hw/intc/gicv3_internal.h b/hw/intc/gicv3_internal.h
+index 880dbe5..f7ff075 100644
+--- a/hw/intc/gicv3_internal.h
++++ b/hw/intc/gicv3_internal.h
+@@ -136,6 +136,9 @@
+ #define GICR_TYPER_COMMONLPIAFF      (0x3 << 24)
+ #define GICR_TYPER_AFFINITYVALUE     (0xFFFFFFFFULL << 32)
+ 
++#define GICR_WAKER_Sleep             (1U << 0)
++#define GICR_WAKER_Quiescent         (1U << 31)
++#define GICR_WAKER_GLOBAL_MASK      (GICR_WAKER_Sleep | GICR_WAKER_Quiescent)
+ #define GICR_WAKER_ProcessorSleep    (1U << 1)
+ #define GICR_WAKER_ChildrenAsleep    (1U << 2)
+ 
+diff --git a/include/hw/intc/arm_gicv3_common.h b/include/hw/intc/arm_gicv3_common.h
+index f16188d..97b9012 100644
+--- a/include/hw/intc/arm_gicv3_common.h
++++ b/include/hw/intc/arm_gicv3_common.h
+@@ -242,6 +242,7 @@ struct GICv3State {
+     bool lpi_enable;
+     bool nmi_support;
+     bool security_extn;
++    bool gic500_powerdown;
+     bool force_8bit_prio;
+     bool irq_reset_nonsecure;
+     bool gicd_no_migration_shift_bug;
