@@ -779,3 +779,11 @@ are separate measurements. The host D-Bus upper bound includes
 emulated Wi-Fi, monitor and callback overhead, and cannot be used as
 a physical tablet latency; guest aggregate stages may overlap.
 No performance numbers are claimed before the actual benchmark runs.
+
+The launch-only [public board-power CI](https://github.com/bxff/paperpro-qemu/actions/runs/53093811735)
+passed all native explicit freeze/RTC, original stock autosleep and
+RPMB tests, with native poweroffs in all cases. All 24 representative
+hardware groups now have actual successful CI qualification at the
+recorded revisions. This is not a claim that every one of the 69
+firmware objects has passed every group or that later regressions are
+impossible; a 3.29 console-ordering assertion retest remains running.

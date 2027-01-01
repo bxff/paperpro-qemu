@@ -1,12 +1,10 @@
 {
   "date": "2027-01-01",
-  "observed_at_utc": "2027-01-01T04:25:36Z",
+  "observed_at_utc": "2027-01-01T05:42:00Z",
   "suite": "Representative stock Paper Pro hardware and UI qualification across three exact stable objects",
   "groups": 24,
-  "qualified": 23,
-  "not_yet_qualified": [
-    "3.14.1.10: board-power"
-  ],
+  "qualified": 24,
+  "not_yet_qualified": [],
   "limitations": "A group is qualified by at least one successful job at the recorded source commit. Later regressions are listed separately; this does not assert every firmware has passed every hardware group, real RF, optical, physical electrical behavior, or physical tablet compatibility.",
   "runs": {
     "53080048778": {
@@ -43,6 +41,16 @@
       "source_sha": "9bc7297d21e55985112dc7ef4c97cd10c4e75aa0",
       "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53087033807",
       "name": "Stock Paper Pro compatibility"
+    },
+    "53093069124": {
+      "source_sha": "426792892add23aa9e2f465e57b4ac8878816d48",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53093069124",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53093811735": {
+      "source_sha": "240f307c278c69b21b965b5e0779311ab102e1af",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53093811735",
+      "name": "Stock Paper Pro compatibility"
     }
   },
   "rows": [
@@ -60,12 +68,29 @@
         {
           "run_id": 53085291196,
           "job_id": 164386439622,
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53093069124,
+          "job_id": 164410827547,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53093811735,
+          "job_id": 164413619863,
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
-      "qualified": false,
-      "qualification": null
+      "qualified": true,
+      "qualification": {
+        "run_id": 53093811735,
+        "job_id": 164413619863,
+        "status": "completed",
+        "conclusion": "success"
+      }
     },
     {
       "version": "3.14.1.10",
@@ -239,12 +264,18 @@
           "job_id": 164389020622,
           "status": "completed",
           "conclusion": "success"
+        },
+        {
+          "run_id": 53093069124,
+          "job_id": 164410827528,
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
       "qualified": true,
       "qualification": {
-        "run_id": 53085995083,
-        "job_id": 164389020622,
+        "run_id": 53093069124,
+        "job_id": 164410827528,
         "status": "completed",
         "conclusion": "success"
       }
@@ -265,12 +296,18 @@
           "job_id": 164386439664,
           "status": "completed",
           "conclusion": "success"
+        },
+        {
+          "run_id": 53093069124,
+          "job_id": 164410827567,
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
       "qualified": true,
       "qualification": {
-        "run_id": 53085291196,
-        "job_id": 164386439664,
+        "run_id": 53093069124,
+        "job_id": 164410827567,
         "status": "completed",
         "conclusion": "success"
       }
@@ -423,12 +460,18 @@
           "job_id": 164380153071,
           "status": "completed",
           "conclusion": "success"
+        },
+        {
+          "run_id": 53093069124,
+          "job_id": 164410827538,
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
       "qualified": true,
       "qualification": {
-        "run_id": 53083485428,
-        "job_id": 164380153071,
+        "run_id": 53093069124,
+        "job_id": 164410827538,
         "status": "completed",
         "conclusion": "success"
       }
@@ -449,6 +492,12 @@
           "job_id": 164386439689,
           "status": "completed",
           "conclusion": "success"
+        },
+        {
+          "run_id": 53093069124,
+          "job_id": 164410828258,
+          "status": "completed",
+          "conclusion": "failure"
         }
       ],
       "qualified": true,
@@ -625,15 +674,22 @@
           "job_id": 164389020573,
           "status": "completed",
           "conclusion": "success"
+        },
+        {
+          "run_id": 53093069124,
+          "job_id": 164410827524,
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
       "qualified": true,
       "qualification": {
-        "run_id": 53085995083,
-        "job_id": 164389020573,
+        "run_id": 53093069124,
+        "job_id": 164410827524,
         "status": "completed",
         "conclusion": "success"
       }
     }
-  ]
+  ],
+  "known_later_regressions": "3.29.1.0 board-power retry 53093069124: native freeze sysfs return status 0 and genuine SNVS IRQ20, but the serial PM exit line arrived after the test marker. Earlier board-power group passed; updated independent serial assertions retest pending."
 }

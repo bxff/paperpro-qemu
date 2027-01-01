@@ -1,7 +1,7 @@
 {
   ".gitignore": "9f7ef55ec40bfde49ee302f7fe08ba817e2ace27d0890b2c20bda3a5644a7c52",
   "BUILD.md": "51c4140dffd798bb88c0ef40778eb12fb9ee24648182b08e2f88b63aa1b65b3a",
-  "EMULATION-AUDIT.md": "dbbc784924941fa7c633bcb6be265e4cd5726d5f69d8529297545f218f1bb01d",
+  "EMULATION-AUDIT.md": "f36fd80dc42f934284061e94200fd4fa6126402241617698b4fe8e4ec1125588",
   "LICENSE": "dd3ce02338c3a48abb6ba59b48809f7108a8bd242cb0cc8be90daafa30707c28",
   "LICENSES/GPL-2.0.txt": "dd3ce02338c3a48abb6ba59b48809f7108a8bd242cb0cc8be90daafa30707c28",
   "LICENSES/README.md": "349119e30575bf1c7ff0d93c3454b957f05f432ee37a6979335dd6fefa7d76d6",
@@ -90,7 +90,7 @@
   "evidence/qml-context-minimal.json": "1cadeae0fde9fcfc6005aa554811c9da5e03f30a8b570656214fceff4a5d45df",
   "evidence/qml-ui-after-raw.json": "31d2ddc906a0cd2126e4e05cdcbab383cf6d576a0c99cf3f8738743476238722",
   "evidence/qml-ui-raw.json": "5f8fd4efb23923a575d7985f80d65d9a73b4d036ca80f418e49d57503c7e6a32",
-  "evidence/representative-hardware-qualified-2027-01-01.json": "a616300b345a05376001beba5dc74964ce654bb944e0a6cade56668705cf9d5c",
+  "evidence/representative-hardware-qualified-2027-01-01.json": "078029f9f6f117e4f90d9e77b85d2711e591e12f0318e5ce5dcdca48927da3a8",
   "gallery_trace_match.py": "1c3b20937826ec35c0865f5dcad7fbe5d9d9f379fff04eafebf653f9e03e5560",
   "gallery_waveforms.py": "4abb621c5ca02155299043d09047b75db2be2bdd9e899c897704e00ea990e4d0",
   "peripheral-models.patch": "b7aa0edd8fe9bd0153deb4356d8e4b5771569a6ba9822c788e7f6caa7686d2f0",
