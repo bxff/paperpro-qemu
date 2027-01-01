@@ -714,3 +714,13 @@ native HTTP service scenario now keeps a real TCP response outstanding
 across Wi-Fi disconnection. Full reconnect and browser upload still
 require a successful native run; no raw packet captures or profile
 credentials are published by the Weft workflow.
+
+The first launch-specific autosleep check witnessed all four cores gated,
+the requested SNVS power-key triggering IRQ 19, kernel exit, and an
+original successful service. Its post-resume assertion ran before the
+launch-era stock sleep hook finished: the untouched 3.14.1.10 rootfs
+contains a pre-hook that saves /sys/power/autosleep then disables it,
+and a post-hook that restores the saved value. The revised check waits
+for the real “Restoring slumber” log and a saved and restored mem
+state. It does not write mem itself. Only then does the test disable
+autosleep for orderly cleanup.

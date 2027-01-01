@@ -482,6 +482,13 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
             if not (modern_monitor or launch_monitor):
                 raise RuntimeError('stock sleep monitor did not confirm deep autosleep')
             self._verify_reset_count()
+            if launch_monitor:
+                # The original launch sleep-00-slumber hook records the
+                # pre-suspend state, disables autosleep, then restores it
+                # asynchronously after kernel resume. Wait for that actual
+                # hook, not just PM suspend exit.
+                self.wait_serial(r'sleep-00-slumber\.sh: Restoring slumber',after=pos,timeout=180)
+                self.wait_guest_command('grep -Fx mem /tmp/autosleep.state && test "$(cat /sys/power/autosleep)" = mem && echo launch-slumber-restored',contains='launch-slumber-restored',timeout=180)
             wake=self.guest_run("a=$(cat /sys/power/autosleep); echo off > /sys/power/autosleep; "
                                 "echo stock-autosleep:$a; systemctl show -p Result remarkable-enable-slumber.service; "
                                 "i=$(cat /sys/power/pm_wakeup_irq); grep -E \"^[[:space:]]*$i:\" /proc/interrupts; "
