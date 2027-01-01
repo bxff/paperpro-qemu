@@ -3377,10 +3377,10 @@ index 0000000..c2ac0a4
 +type_init(fusb_register_types)
 diff --git a/hw/sd/nxp-w61x-sdio.c b/hw/sd/nxp-w61x-sdio.c
 new file mode 100644
-index 0000000..24a795a
+index 0000000..935de65
 --- /dev/null
 +++ b/hw/sd/nxp-w61x-sdio.c
-@@ -0,0 +1,1445 @@
+@@ -0,0 +1,1548 @@
 +/* NXP SD9177 (IW61x) SDIO transport/control model for reMarkable Paper Pro.
 + * Standard SDIO enumeration and firmware transfer comparison. Optional
 + * bounded host-command transport; no vendor firmware execution or RF model.
@@ -3425,6 +3425,8 @@ index 0000000..24a795a
 +#define W61X_CMD_GET_HW_SPEC 0x0003
 +#define W61X_CMD_CFG_DATA 0x008f
 +#define W61X_CAL_MAX (W61X_PACKET_MAX - 18)
++#define W61X_IE_SLOTS 26
++#define W61X_IE_MAX 256
 +#define W61X_CMD_RETURN 0x8000
 +#define W61X_HW_SPEC_BYTES 63
 +#define W61X_HEADER_BYTES 12
@@ -3453,6 +3455,8 @@ index 0000000..24a795a
 +    uint16_t tx_buffer, ps_bitmap, deep_sleep_timeout, rate_bitmap;
 +    uint32_t mac_filter, ps_mode, reject_addba, mgmt_subtype_mask;
 +    uint32_t sdio_slew;
++    uint16_t custom_ie_mask[W61X_IE_SLOTS], custom_ie_len[W61X_IE_SLOTS];
++    uint8_t custom_ie[W61X_IE_SLOTS][W61X_IE_MAX];
 +    uint16_t rssi_events;
 +    uint8_t rssi_low[2], rssi_high[2];
 +    uint8_t ps_params[14], wmm_params[16];
@@ -3784,6 +3788,91 @@ index 0000000..24a795a
 +    w61x_irq_update(s);
 +}
 +
++/* The stock launch-era iw61x driver uploads probe-request IEs before
++ * scanning via MGMT_IE_LIST (0x00f2). Store bounded indexed entries, not
++ * blanket ACKs. This is local configuration for a single virtual radio,
++ * not a claim to transmit arbitrary RF management frames. */
++static bool w61x_ie_valid(const uint8_t *data, unsigned len)
++{
++    for (unsigned off = 0; off < len;) {
++        if (len - off < 2 || data[off + 1] > len - off - 2) {
++            return false;
++        }
++        off += 2 + data[off + 1];
++    }
++    return true;
++}
++
++static unsigned w61x_custom_ie_cmd(NxpW61xState *s, unsigned action,
++                                  const uint8_t *p, unsigned len, uint8_t *r)
++{
++    unsigned index, n, mask, off;
++    uint32_t seen = 0;
++
++    if (len < 6 || action > 1 || lduw_le_p(p + 2) != 0x0169 ||
++        lduw_le_p(p + 4) != len - 6) {
++        return 0;
++    }
++    if (action == 1) {
++        if (len == 6) {
++            return 0;
++        }
++        /* Validate the whole batch before applying any entries. The driver
++         * resolves auto-index/partial-delete operations before sending SET. */
++        for (off = 6; off < len; off += 6 + n) {
++            if (len - off < 6) {
++                return 0;
++            }
++            index = lduw_le_p(p + off);
++            mask = lduw_le_p(p + off + 2);
++            n = lduw_le_p(p + off + 4);
++            if (index >= W61X_IE_SLOTS || (seen & BIT(index)) ||
++                n > W61X_IE_MAX || n > len - off - 6 ||
++                (!mask && n) || !w61x_ie_valid(p + off + 6, n)) {
++                return 0;
++            }
++            seen |= BIT(index);
++        }
++        for (off = 6; off < len; off += 6 + n) {
++            index = lduw_le_p(p + off);
++            mask = lduw_le_p(p + off + 2);
++            n = lduw_le_p(p + off + 4);
++            s->custom_ie_mask[index] = n ? mask : 0;
++            s->custom_ie_len[index] = n;
++            memset(s->custom_ie[index], 0, W61X_IE_MAX);
++            memcpy(s->custom_ie[index], p + off + 6, n);
++        }
++        memcpy(r, p, len);
++        return len;
++    }
++    if (len != 6 && len != 8) {
++        return 0;
++    }
++    unsigned first = len == 8 ? lduw_le_p(p + 6) : 0;
++    unsigned end = len == 8 ? first + 1 : W61X_IE_SLOTS;
++    if (first >= W61X_IE_SLOTS) {
++        return 0;
++    }
++    stw_le_p(r, 0);
++    stw_le_p(r + 2, 0x0169);
++    off = 6;
++    for (index = first; index < end; index++) {
++        n = s->custom_ie_len[index];
++        stw_le_p(r + off, index);
++        stw_le_p(r + off + 2, s->custom_ie_mask[index]);
++        stw_le_p(r + off + 4, n);
++        memcpy(r + off + 6, s->custom_ie[index], n);
++        off += 6 + n;
++    }
++    stw_le_p(r + 4, off - 6);
++    stw_le_p(r + off, 0x01aa); /* maximum management IE buffers */
++    stw_le_p(r + off + 2, 6);
++    stw_le_p(r + off + 4, 1);
++    stw_le_p(r + off + 6, W61X_IE_MAX);
++    stw_le_p(r + off + 8, W61X_IE_SLOTS);
++    return off + 10;
++}
++
 +static unsigned w61x_station_cmd(NxpW61xState *s, uint16_t cmd,
 +                                  const uint8_t *p, unsigned len, uint8_t *r)
 +{
@@ -4015,6 +4104,8 @@ index 0000000..24a795a
 +         * Do not advertise an independent firmware-controlled reset pin. */
 +        stw_le_p(r,action);r[2]=0;r[3]=0;
 +        return 4;
++    case 0x00f2: /* MGMT_IE_LIST: indexed probe/association IE storage */
++        return w61x_custom_ie_cmd(s, action, p, len, r);
 +    case 0x010c: /* RX_MGMT_IND: register interest in management subtypes */
 +        if (len != 6 || action > 1) { return 0; }
 +        if (action) {
@@ -4415,6 +4506,9 @@ index 0000000..24a795a
 +    s->tx_buffer = 4096; s->ps_bitmap = 0;
 +    s->deep_sleep_timeout = 0; s->rate_bitmap = 0xf;
 +    s->mac_filter = s->ps_mode = s->reject_addba = s->mgmt_subtype_mask = 0;
++    memset(s->custom_ie_mask, 0, sizeof(s->custom_ie_mask));
++    memset(s->custom_ie_len, 0, sizeof(s->custom_ie_len));
++    memset(s->custom_ie, 0, sizeof(s->custom_ie));
 +    s->sdio_slew=0;s->rssi_events=0;
 +    memset(s->rssi_low,0,2);memset(s->rssi_high,0,2);
 +    memset(s->ps_params,0,sizeof(s->ps_params));
@@ -4719,11 +4813,17 @@ index 0000000..24a795a
 +        (s->associated && !s->virtual_ap)) {
 +        return -EINVAL;
 +    }
++    for (unsigned i = 0; i < W61X_IE_SLOTS; i++) {
++        if (s->custom_ie_len[i] > W61X_IE_MAX ||
++            !w61x_ie_valid(s->custom_ie[i], s->custom_ie_len[i])) {
++            return -EINVAL;
++        }
++    }
 +    w61x_irq_update(s);
 +    return 0;
 +}
 +static const VMStateDescription w61x_vmstate = {
-+    .name = TYPE_NXP_W61X_SDIO, .version_id = 13, .minimum_version_id = 1,
++    .name = TYPE_NXP_W61X_SDIO, .version_id = 14, .minimum_version_id = 1,
 +    .post_load = w61x_post_load,
 +    .fields = (const VMStateField[]) {
 +        VMSTATE_UINT8_ARRAY(cccr, NxpW61xState, 0x200),
@@ -4795,6 +4895,9 @@ index 0000000..24a795a
 +        VMSTATE_UINT16_V(rssi_events,NxpW61xState,13),
 +        VMSTATE_UINT8_ARRAY_V(rssi_low,NxpW61xState,2,13),
 +        VMSTATE_UINT8_ARRAY_V(rssi_high,NxpW61xState,2,13),
++        VMSTATE_UINT16_ARRAY_V(custom_ie_mask,NxpW61xState,W61X_IE_SLOTS,14),
++        VMSTATE_UINT16_ARRAY_V(custom_ie_len,NxpW61xState,W61X_IE_SLOTS,14),
++        VMSTATE_UINT8_2DARRAY_V(custom_ie,NxpW61xState,W61X_IE_SLOTS,W61X_IE_MAX,14),
 +        VMSTATE_END_OF_LIST()
 +    }
 +};

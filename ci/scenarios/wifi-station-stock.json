@@ -61,7 +61,7 @@
     },
     {
       "op": "poweroff",
-      "timeout": 240
+      "timeout": 480
     }
   ]
 }

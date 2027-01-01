@@ -2,7 +2,7 @@
 """Stock Paper Pro/real Weft receiver test bridge, synthetic isolated guest only.
 Fixed JSON operations; no arbitrary guest commands. No real account or secrets.
 """
-import argparse,base64,hashlib,importlib.util,json,re,sys,threading,uuid
+import argparse,base64,hashlib,importlib.util,json,re,sys,threading,time,uuid
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -117,7 +117,25 @@ def main():
                                 snap=native.wait_ui(ctl,lambda s:len(target(s))==1,timeout=300,diagnostic=out/'native-library.json');ctl.click(snap,target(snap)[0]['id'])
                                 page=native.wait_ui(ctl,lambda s:any(n['label']=='Primary pen' for n in s['nodes']),timeout=300,diagnostic=out/'native-editor.json');result={'controls':len(page['nodes'])}
                             elif op=='stroke':
-                                vm.set_pen(pressure=3072);vm.drag([(320,1000),(360,1050),(400,990),(440,1040),(480,1000)],pen=True);result=True
+                                # The actual first-run stock writing tutorial
+                                # blocks ink; dismiss it using its native Qt
+                                # ancestor, just as the qualified native ink
+                                # case does. The notebook must still be open.
+                                is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
+                                page=native.wait_ui(ctl,is_editor,timeout=300,diagnostic=out/'native-before-stroke.json')
+                                if any(n['role']=='label' and n['label']=='Writing tools and styles' for n in page['nodes']):
+                                    ctl.click(page,native.related_icon(page,'Writing tools and styles')['id'])
+                                    page=native.wait_ui(ctl,lambda snap:is_editor(snap) and not any(n['label']=='Writing tools and styles' for n in snap['nodes']),timeout=300,diagnostic=out/'native-tooltip-dismissed.json')
+                                vm.tap(1100,1400)
+                                time.sleep(3)
+                                vm.set_pen(3072,0,0)
+                                vm.drag([(x,1050) for x in range(700,1301,20)],pen=True,interval=.08)
+                                page=native.wait_ui(ctl,lambda snap:any(n['role']=='control' and n['label']=='Undo' and n['enabled'] for n in snap['nodes']),timeout=300,diagnostic=out/'native-after-stroke.json')
+                                close=[n for n in page['nodes'] if n['role']=='control' and n['label']=='close-documentview-button' and n['enabled']]
+                                if len(close)!=1:raise ValueError('native document close control not unique')
+                                ctl.click(page,close[0]['id'])
+                                native.wait_ui(ctl,lambda snap:any(n['label']=='My files' and n['role']=='control' for n in snap['nodes']),timeout=300,diagnostic=out/'native-after-close.json')
+                                result=True
                             elif op=='offline':
                                 checked(vm,'nmcli --colors no -w 30 device disconnect wlan0',180);result=True
                             elif op=='online':

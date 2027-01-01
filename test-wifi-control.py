@@ -133,6 +133,22 @@ try:
             host_cmd(cmd,seq,request)
             assert read_reply()==(cmd|0x8000,seq,status,expected),(hex(cmd),seq)
         pair=lambda x,y:struct.pack("<HH",x,y)
+        # Legacy native scan setup: exact indexed custom management IE ABI.
+        ie=lambda index,mask,data:struct.pack("<HHH",index,mask,len(data))+data
+        mgmt=lambda action,data:struct.pack("<HHH",action,0x169,len(data))+data
+        cap=struct.pack("<5H",0x1aa,6,1,256,26)
+        value=ie(3,0x10,bytes([221,4,0,0x50,0xf2,4]))
+        check(0xf2,200,mgmt(1,value),mgmt(1,value))
+        check(0xf2,201,mgmt(0,struct.pack("<H",3)),mgmt(0,value)+cap)
+        # Malformed/truncated, out-of-range or duplicate records are rejected
+        # without modifying the previously stored IE.
+        check(0xf2,202,mgmt(1,ie(3,0x10,b"\xdd\x08")+value),b"",1)
+        check(0xf2,203,mgmt(1,value+value),b"",1)
+        check(0xf2,204,mgmt(1,ie(26,0x10,b"\x00\x00")),b"",1)
+        check(0xf2,205,mgmt(0,struct.pack("<H",3)),mgmt(0,value)+cap)
+        cleared=ie(3,0,b"")
+        check(0xf2,206,mgmt(1,cleared),mgmt(1,cleared))
+        check(0xf2,207,mgmt(0,struct.pack("<H",3)),mgmt(0,cleared)+cap)
         check(0x74,90,pair(0,0),pair(0,1))
         check(0xd9,91,struct.pack("<HHHH",1,4096,0,0),struct.pack("<HHHH",1,4096,1,0))
         check(0x16,92,struct.pack("<HHHI",1,37,4,42),struct.pack("<HHHI",1,37,4,42))

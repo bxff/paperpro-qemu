@@ -72,6 +72,10 @@ def exercise(vm,directory,key,known,ssh_port,host_binary,arm_binary,out,record):
                 if state in ('Normal','LightSleep','DeepSleep'):return state
                 time.sleep(2)
             raise RuntimeError('no real stock display-state event observed')
+        # Keep the observed stock supervised PID/name in the synthetic
+        # artifact so failures distinguish process discovery from UI state.
+        proc=vm.guest_run("p=$(systemctl show -p MainPID --value xochitl.service); echo MAINPID=$p; cat /proc/$p/comm; pidof xochitl || true")
+        (out/'editor-process.json').write_text(json.dumps(proc,indent=2)+'\n')
         state=display()
         if state not in ('Normal','LightSleep','DeepSleep'):
             vm.key('power')

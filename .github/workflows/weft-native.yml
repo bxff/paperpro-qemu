@@ -131,6 +131,11 @@ jobs:
           # Do not upload profiles, pairing keys, raw guest disks or vendor files.
           path: |
             ci-artifacts/paperpro-weft/summary.json
+            ci-artifacts/paperpro-weft/ingress-milestones.json
+            ci-artifacts/paperpro-weft/guest/native-before-stroke.json
+            ci-artifacts/paperpro-weft/guest/native-tooltip-dismissed.json
+            ci-artifacts/paperpro-weft/guest/native-after-stroke.json
+            ci-artifacts/paperpro-weft/guest/native-after-close.json
             ci-artifacts/paperpro-weft/firmware.json
             ci-artifacts/paperpro-weft/peripherals.json
             ci-artifacts/paperpro-weft/guest/startup-diagnostic.json
