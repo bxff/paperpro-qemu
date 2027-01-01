@@ -163,6 +163,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             firmware:ready.firmware,weftSha256:ready.binary_sha256,source:'397bd0004900847f7656fc4d646f463d8eda87a5',
             workload:'748 pinned paths, 16 incremental 22-path clipboards, 748–1078 prior strokes',
             excluded:'stock editor painting and physical display response',
+            instrumentation:'opt-in user timing markers in disposable exact Weft checkout; diagnostic, not baseline A/B',
             hostClock:'same-host monotonic key dispatch to first callback HTTP header; upper bound including monitor, shell, guest Wi-Fi; not the exact D-Bus emit time',
             guestClock:'rmsyncd Instant aggregate deltas; stages can overlap, no physical interpretation',
             rows,
@@ -200,11 +201,17 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
                 if(requests.length!==1 || requests[0].requestStart<key.ms || requests[0].responseEnd<requests[0].requestStart)return {keyToPasteMs:p.ms-key.ms,keyToRequestMs:null,keyToResponseMs:null}
                 const r=requests[0]
                 const longTasks=((window as any).weftLabLongTasks as {startTime:number,duration:number}[]).filter(e=>e.startTime<r.responseEnd && e.startTime+e.duration>key.ms)
-                return {keyToPasteMs:p.ms-key.ms,keyToRequestMs:r.requestStart-key.ms,keyToResponseMs:r.responseEnd-key.ms,
+                const marks=performance.getEntriesByType('mark').filter(e=>e.name.startsWith('weft-lab:')&&e.startTime>=key.ms&&e.startTime<=r.responseEnd).map(e=>({name:e.name.slice(9),offsetMs:e.startTime-key.ms}))
+                return {marks,keyToPasteMs:p.ms-key.ms,keyToRequestMs:r.requestStart-key.ms,keyToResponseMs:r.responseEnd-key.ms,
                     requestToFirstByteMs:r.responseStart-r.requestStart,receiveBodyMs:r.responseEnd-r.responseStart,
                     fetchToRequestMs:r.requestStart-r.fetchStart,transferSize:r.transferSize,
                     longTasks,serverTiming:r.serverTiming.map(h=>({name:h.name,duration:h.duration}))}
             },url)
+            // A missing mark is a diagnostic failure, not evidence that the step was free.
+            if (!browser || !('marks' in browser)) throw Error('Browser diagnostics missing')
+            for (const name of ['paste.begin','sdk.insert.begin','sdk.insert.end','flush.begin','journal.begin']) {
+                if (!browser.marks.some(m=>m.name===name)) throw Error('Missing browser marker: '+name)
+            }
             // Verify native state after timing. UART file copies/serialization
             // and browser export must not be counted as sync latency.
             const current=pens(await exported(page));expect(current).toHaveLength(previous.length+22)
