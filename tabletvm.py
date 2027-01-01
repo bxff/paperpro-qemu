@@ -45,6 +45,10 @@ def isolated_nic(usb=False,wifi_ap=False,service_forward=None,ssh_forward=None):
         nic+=f',guestfwd=tcp:{guest_ip}:{guest_port}-cmd:{command.replace(chr(44),chr(44)*2)}'
     return nic
 
+class NativeSuspendAborted(RuntimeError):
+    """Stock Linux explicitly aborted before a valid suspend/wake cycle."""
+
+
 class TabletVM:
     def __init__(self, name, *, repo='repo', clock='icount2', usb=False,
                  wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, power_trace=False, service_forward=None, ssh_forward=None):
@@ -265,6 +269,25 @@ class TabletVM:
         raise TimeoutError(f'guest condition not met: {command}')
 
     def suspend_resume(self, mode, wake, timeout=300):
+        # The stock power manager can abort a legal request while a native
+        # alarm or display PMIC transaction is active. Record each aborted
+        # attempt and retry only a completed native abort, not a hang,
+        # unexplained/spontaneous wake, wrong IRQ or reboot.
+        for attempt in range(1, 4):
+            try:
+                result = self._suspend_resume_once(mode, wake, timeout)
+                result['attempts'] = attempt
+                return result
+            except NativeSuspendAborted as exc:
+                with (self.artifacts/'native-suspend-aborts.jsonl').open('a') as f:
+                    f.write(json.dumps({'mode': mode, 'wake': wake,
+                                        'attempt': attempt, 'detail': str(exc)})+'\n')
+                if attempt == 3:
+                    raise
+                self._verify_reset_count()
+                self.guest_run('sleep 2', timeout=90)
+
+    def _suspend_resume_once(self, mode, wake, timeout=300):
         """Verify a real stock kernel suspend/exit sequence in a disposable VM.
         This explicitly tests the native sysfs path, not UI idle settings.
         """
@@ -295,9 +318,16 @@ class TabletVM:
                 with self._condition:
                     current=bytes(self._serial_bytes[pos:]).decode(errors='replace').replace('\r','')
                 if 'PM: suspend exit' in current or re.search(r'^'+marker+r'_END:',current,re.MULTILINE):
+                    if ('PM: suspend exit' in current and
+                        'Some devices failed to suspend, or early wake event detected' in current):
+                        abort_text, abort_status = self.wait_serial(r'^'+marker+r'_END:(\d+)$',after=pos,timeout=90)
+                        if int(abort_status.group(1)):
+                            raise NativeSuspendAborted(abort_text[-3000:])
                     raise RuntimeError('guest resumed before the requested wake')
                 self.key('power')
             text,match=self.wait_serial(r'^'+marker+r'_END:(\d+)$',after=pos,timeout=timeout)
+            if int(match.group(1)) and 'PM: suspend exit' in text and 'Some devices failed to suspend, or early wake event detected' in text:
+                raise NativeSuspendAborted(text[-3000:])
             if int(match.group(1)) or 'PM: suspend exit' not in text or re.search(r'failed to suspend|suspend abort|aborted suspend|Freezing of tasks failed',text,re.I):
                 raise RuntimeError('stock suspend/exit did not succeed: '+text[-1500:])
             self._verify_reset_count()
@@ -309,6 +339,10 @@ class TabletVM:
             if reason['returncode'] or required_irq not in reason['stdout']:
                 raise RuntimeError('wrong or unattributed kernel wake source: '+reason['stdout'])
             return {'mode':mode,'mem_sleep':mem_sleep,'requested_wake':wake,'native_suspend_entry':True,'native_suspend_exit':True,'kernel_wakeup_irq':reason['stdout'],'reboot':False}
+        except NativeSuspendAborted:
+            # A completed native abort needs no emergency power-key input.
+            self._verify_reset_count()
+            raise
         except BaseException:
             # Fail the scenario even if emergency wake restores the guest.
             if self.p and self.p.poll() is None:

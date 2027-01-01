@@ -679,3 +679,11 @@ and [Arm TF-A's save/restore sequence](https://github.com/ARM-software/arm-trust
 QTest verified the all-core precondition, shared cross-redistributor bits,
 read-only status, exit from sleep, and GPC wake independence; native
 deep power qualification remains pending and is not counted as passing.
+
+The direct suspend qualification also preserves up to three explicitly
+reported completed Linux aborts (e.g. a native alarmtimer or EPD PMIC
+transaction) in a separate JSONL diagnostic record, then retries. A
+timeout, reboot, spontaneous wake, wrong IRQ or exhausted aborts still
+fails the case. This avoids mistaking a transient kernel rejection for
+either successful sleep or an emulator hang; policy unit tests cover
+retry, no-retry and bounded failure.
