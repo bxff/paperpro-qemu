@@ -143,7 +143,7 @@ jobs:
           directory="$(dirname "$fixture")"
           python3 test-bt-boot.py ci-peripherals "$directory/uartspi_n61x_v1.bin.se"
           python3 test-panel-firmware.py ci-peripherals "$directory/cumulus_bridge.bit"
-      - name: USB and editor tests on independent synthetic devices
+      - name: USB transport and reconnect on independent synthetic devices
         if: steps.firmware.outcome == 'success' && matrix.group == 'usb'
         env:
           FIRMWARE: ${{ matrix.version }}
@@ -159,14 +159,10 @@ jobs:
           fi
           reconnect=$?
           if test "$reconnect" = 0; then python3 ci/check-network-pcap.py ci-artifacts/usb-reconnect/usb.pcap --icmp-roundtrips 6 > ci-artifacts/usb-reconnect/packet-summary.json || reconnect=$?; fi
-          editor=0
-          # This coordinate-based fixture is explicitly a 3.29 reference;
-          # every release still runs the separate native semantic UI test.
-          if test "$FIRMWARE" = "3.29.1.0"; then
-            python3 ci/run-case.py --scenario ci/scenarios/stock-editor.json --fresh --firmware "$FIRMWARE" --machine ci-edit --artifacts ci-artifacts/editor --timeout 2400
-            editor=$?
-          fi
-          test "$usb" = 0 && test "$reconnect" = 0 && test "$editor" = 0
+          # Stock editor ink persistence and reopen are separately tested
+          # through real native semantics in the native-ui group; the older
+          # coordinate-based visual fixture is not a USB qualification.
+          test "$usb" = 0 && test "$reconnect" = 0
       - name: Original stock digitizer and NFC driver verification
         if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'digitizer-nfc'
         env:

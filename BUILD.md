@@ -68,6 +68,8 @@ The full peripheral CI suite splits each exact firmware object into eight
 independent jobs. This bounds per-job runtime and allows failed hardware
 areas to be inspected independently. The three-release smoke lane schedules
 24 jobs; for larger full-suite batches select at most 32 exact objects.
+The USB group tests native transport; the separate native-ui group performs
+editor ink/reopen checks. The old coordinate-only reference is not a USB test.
 Each completed run produces an exact-object/group summary and a machine-
 readable report artifact; failed, skipped, cancelled and missing jobs never
 count as passes. Reports refer to the selected run attempt only.

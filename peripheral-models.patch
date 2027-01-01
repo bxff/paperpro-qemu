@@ -4301,9 +4301,9 @@ index 0000000..df171b6
 +        *readback = 0;
 +        return true;
 +    case 0xc8: /* A1 device revision matches the installed V1 image */
-+    case 0xf4: /* SD/UART strap for this opt-in board model */
++    case 0xf4: /* UART strap 3: launch masks 2 bits; later drivers mask 1. */
 +        if (write) { return false; }
-+        *readback = 1;
++        *readback = addr == 0xf4 ? 3 : 1;
 +        return true;
 +    case 0xf0: /* chip magic identifies the driver-supported variant */
 +        if (write) { return false; }
