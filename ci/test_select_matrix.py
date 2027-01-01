@@ -18,6 +18,14 @@ class MatrixBatchTests(unittest.TestCase):
             with self.assertRaises(ValueError):mod.select(self.rows,'all',keys=bad)
         with self.assertRaises(ValueError):mod.select(self.rows,'all',1,256,keys)
         with self.assertRaises(ValueError):mod.select(self.rows,'smoke',keys=keys)
+    def test_full_suite_partitions_every_exact_object(self):
+        rows=mod.select(self.rows,'smoke',suite='full')['include']
+        self.assertEqual(len(rows),3*len(mod.FULL_GROUPS))
+        self.assertEqual(len({(r['key'],r['group']) for r in rows}),len(rows))
+        for key in {r['key'] for r in rows}:
+            self.assertEqual({r['group'] for r in rows if r['key']==key},set(mod.FULL_GROUPS))
+        with self.assertRaises(ValueError):mod.select(self.rows,'all',suite='full')
+        with self.assertRaises(ValueError):mod.select(self.rows,'smoke',suite='unknown')
     def test_invalid(self):
         for args in [('all',-1,10),('all',0,0),('all',1000,20),('all',0,257)]:
             with self.assertRaises(ValueError):mod.select(self.rows,*args)

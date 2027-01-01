@@ -4,9 +4,12 @@ import argparse
 import json
 from pathlib import Path
 SMOKE = {'3.14.1.10', '3.27.1.0', '3.29.1.0'}
+FULL_GROUPS = ('native-ui', 'register', 'usb', 'digitizer-nfc', 'wifi', 'bt-panel', 'board-sensors', 'board-power')
 
 
-def select(catalogue, lane, offset=0, count=256, keys=None):
+def select(catalogue, lane, offset=0, count=256, keys=None, suite="native-ui"):
+    if suite not in {"native-ui", "full"}:
+        raise ValueError("invalid suite")
     if lane not in {'all', 'stable', 'beta', 'smoke'}:
         raise ValueError('invalid lane')
     if type(offset) is not int or type(count) is not int or offset < 0 or not 1 <= count <= 256:
@@ -26,7 +29,10 @@ def select(catalogue, lane, offset=0, count=256, keys=None):
     batch = selected[offset:offset+count]
     if not batch:
         raise ValueError('empty firmware batch')
-    return {'include': [{k:r[k] for k in ('version','channel','key')} for r in batch]}
+    groups = FULL_GROUPS if suite == 'full' else ('native-ui',)
+    if len(batch)*len(groups)>256:
+        raise ValueError('full suite exceeds GitHub matrix limit; use smaller explicit batches')
+    return {'include': [{**{k:r[k] for k in ('version','channel','key')}, 'group':group} for r in batch for group in groups]}
 
 
 def main():
@@ -34,7 +40,8 @@ def main():
     p.add_argument('catalog',type=Path); p.add_argument('--lane',choices=('all','stable','beta','smoke'),default='smoke')
     p.add_argument('--offset',type=int,default=0); p.add_argument('--count',type=int,default=256)
     p.add_argument('--keys',default='',help='JSON array of exact official object keys; optional targeted retries')
+    p.add_argument('--suite',choices=('native-ui','full'),default='native-ui')
     a=p.parse_args(); keys=json.loads(a.keys) if a.keys.strip() else None
-    print(json.dumps(select(json.loads(a.catalog.read_text()),a.lane,a.offset,a.count,keys),separators=(',',':')))
+    print(json.dumps(select(json.loads(a.catalog.read_text()),a.lane,a.offset,a.count,keys,a.suite),separators=(',',':')))
 
 if __name__=='__main__':main()

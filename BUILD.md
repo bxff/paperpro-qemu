@@ -64,6 +64,11 @@ verified on 3.29.1.0 with 11 steps and two HTTP responses, before and after
 detach/reattach. These are network prerequisites for, not proof of, actual
 paired Weft synchronization.
 
+The full peripheral CI suite splits each exact firmware object into eight
+independent jobs. This bounds per-job runtime and allows failed hardware
+areas to be inspected independently. The three-release smoke lane schedules
+24 jobs; for larger full-suite batches select at most 32 exact objects.
+
 ## Native Weft integration (experimental CI)
 
 The separately dispatched **Weft live stock Paper Pro integration** workflow

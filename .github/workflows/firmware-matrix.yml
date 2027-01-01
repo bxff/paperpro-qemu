@@ -49,10 +49,11 @@ jobs:
           OFFSET: ${{ inputs.offset || 0 }}
           COUNT: ${{ inputs.count || 256 }}
           KEYS: ${{ inputs.keys || '' }}
+          SUITE: ${{ inputs.suite || 'native-ui' }}
         run: |
           python3 ci/firmware-matrix.py > /tmp/matrix.json
           # Keep exact beta and stable keys distinct, even for shared version strings.
-          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT" --keys "$KEYS")" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT" --keys "$KEYS" --suite "$SUITE")" >> "$GITHUB_OUTPUT"
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -124,7 +125,7 @@ jobs:
           python3 ci/extract-peripheral-fixtures.py "$FIRMWARE" > ci-artifacts/peripheral-fixtures.json
           python3 ci/stock-peripheral-scenarios.py ci-artifacts/peripheral-fixtures.json ci-artifacts/stock-scenarios --board-metadata ci-artifacts/firmware.json
       - name: Peripheral register and IRQ tests
-        if: (github.event_name == 'push' || inputs.suite == 'full')
+        if: (github.event_name == 'push' || matrix.group == 'register')
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
@@ -136,7 +137,7 @@ jobs:
           python3 test-bt-boot.py ci-peripherals "$directory/uartspi_n61x_v1.bin.se"
           python3 test-panel-firmware.py ci-peripherals "$directory/cumulus_bridge.bit"
       - name: USB and editor tests on independent synthetic devices
-        if: always() && steps.firmware.outcome == 'success' && inputs.suite == 'full'
+        if: steps.firmware.outcome == 'success' && matrix.group == 'usb'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
@@ -144,7 +145,11 @@ jobs:
           python3 ci/run-case.py --scenario ci/scenarios/stock-boot-usb.json --fresh --firmware "$FIRMWARE" --machine ci-usb --artifacts ci-artifacts/usb --usb --timeout 2400
           usb=$?
           if test "$usb" = 0; then python3 ci/check-network-pcap.py ci-artifacts/usb/usb.pcap --icmp-roundtrips 3 > ci-artifacts/usb/packet-summary.json || usb=$?; fi
-          python3 ci/run-case.py --scenario ci/scenarios/stock-usb-reconnect.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-usb-reconnect --artifacts ci-artifacts/usb-reconnect --usb --timeout 2400
+          if test "$FIRMWARE" = 3.29.1.0; then
+            (cd repo && ./eink create ci-usb-reconnect --model remarkable-paper-pro --firmware "$FIRMWARE") && python3 ci/native-service-transport.py --machine ci-usb-reconnect --firmware "$FIRMWARE" --transport usb --artifacts ci-artifacts/usb-reconnect
+          else
+            python3 ci/run-case.py --scenario ci/scenarios/stock-usb-reconnect.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-usb-reconnect --artifacts ci-artifacts/usb-reconnect --usb --timeout 2400
+          fi
           reconnect=$?
           if test "$reconnect" = 0; then python3 ci/check-network-pcap.py ci-artifacts/usb-reconnect/usb.pcap --icmp-roundtrips 6 > ci-artifacts/usb-reconnect/packet-summary.json || reconnect=$?; fi
           editor=0
@@ -156,7 +161,7 @@ jobs:
           fi
           test "$usb" = 0 && test "$reconnect" = 0 && test "$editor" = 0
       - name: Original stock digitizer and NFC driver verification
-        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'digitizer-nfc'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
@@ -168,22 +173,27 @@ jobs:
           nfc=$?
           test "$digitizer" = 0 && test "$nfc" = 0
       - name: Stock Wi-Fi station initialization
-        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'wifi'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
           fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
           python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/wifi-station.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-wifi --wifi-probe --wifi-control --wifi-station --wifi-trace --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --artifacts ci-artifacts/wifi-station --timeout 2400
       - name: Original firmware associates with isolated virtual AP
-        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'wifi'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
           fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
-          python3 ci/run-case.py --scenario ci/scenarios/wifi-virtual-ap.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-wifi-ap --wifi-probe --wifi-control --wifi-station --wifi-ap --wifi-trace --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --nfc-update "$fixtures/ctn730.fw" --artifacts ci-artifacts/wifi-ap --timeout 2400
+          if test "$FIRMWARE" = 3.29.1.0; then
+            (cd repo && ./eink create ci-wifi-ap --model remarkable-paper-pro --firmware "$FIRMWARE")
+            python3 ci/native-service-transport.py --machine ci-wifi-ap --firmware "$FIRMWARE" --transport wifi --artifacts ci-artifacts/wifi-ap
+          else
+            python3 ci/run-case.py --scenario ci/scenarios/wifi-virtual-ap.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-wifi-ap --wifi-probe --wifi-control --wifi-station --wifi-ap --wifi-trace --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --nfc-update "$fixtures/ctn730.fw" --artifacts ci-artifacts/wifi-ap --timeout 2400
+          fi
           python3 ci/check-network-pcap.py ci-artifacts/wifi-ap/wifi.pcap --require-dhcp 10.11.98.0/24 --icmp-roundtrips 4 > ci-artifacts/wifi-ap/packet-summary.json
       - name: Original stock Bluetooth HCI and panel FPGA driver verification
-        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'bt-panel'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
@@ -194,8 +204,8 @@ jobs:
           python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/panel.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-panel --panel-firmware "$fixtures/cumulus_bridge.bit" --artifacts ci-artifacts/panel --timeout 2400
           panel=$?
           test "$bt" = 0 && test "$panel" = 0
-      - name: Native battery, Hall, system counters and suspend tests
-        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+      - name: Native battery, Hall, and system counters
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'board-sensors'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
@@ -204,15 +214,22 @@ jobs:
           board=$?
           python3 ci/run-case.py --scenario ci/scenarios/stock-sensors.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-sensors --artifacts ci-artifacts/sensors --timeout 2400
           sensors=$?
+          test "$board" = 0 && test "$sensors" = 0
+      - name: Native suspend, autosleep and RPMB tests
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && matrix.group == 'board-power'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          set +e
           python3 ci/run-case.py --scenario ci/scenarios/stock-suspend.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-suspend --artifacts ci-artifacts/suspend --timeout 2400
           suspend=$?
           python3 ci/run-case.py --scenario ci/scenarios/stock-slumber.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-slumber --artifacts ci-artifacts/slumber --timeout 2400
           slumber=$?
           python3 ci/run-case.py --scenario ci/scenarios/stock-rpmb.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-rpmb --artifacts ci-artifacts/rpmb --timeout 2400
           rpmb=$?
-          test "$board" = 0 && test "$sensors" = 0 && test "$suspend" = 0 && test "$slumber" = 0 && test "$rpmb" = 0
+          test "$suspend" = 0 && test "$slumber" = 0 && test "$rpmb" = 0
       - name: Native UI semantic controller
-        if: always() && steps.firmware.outcome == 'success'
+        if: always() && steps.firmware.outcome == 'success' && matrix.group == 'native-ui'
         env:
           FIRMWARE: ${{ matrix.version }}
         run: |
@@ -231,7 +248,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: synthetic-test-results-${{ matrix.channel }}-${{ matrix.version }}
+          name: synthetic-test-results-${{ matrix.channel }}-${{ matrix.version }}-${{ matrix.group }}
           path: |
             ci-artifacts/**/*.json
             ci-artifacts/**/*.xml
