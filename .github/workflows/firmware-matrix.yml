@@ -30,7 +30,7 @@ on:
         type: string
         default: ''
   push:
-    branches: [main, master]
+    branches: [ci/gic500-wifi-reconnect-qualification]
 permissions:
   contents: read
   actions: read
@@ -54,8 +54,8 @@ jobs:
           OFFSET: ${{ inputs.offset || 0 }}
           COUNT: ${{ inputs.count || 256 }}
           KEYS: ${{ inputs.keys || '' }}
-          SUITE: ${{ inputs.suite || 'native-ui' }}
-          CASE_GROUPS: ${{ inputs.groups || '' }}
+          SUITE: ${{ inputs.suite || 'full' }}
+          CASE_GROUPS: ${{ inputs.groups || '["board-power","wifi"]' }}
         run: |
           python3 ci/firmware-matrix.py > /tmp/matrix.json
           # Keep exact beta and stable keys distinct, even for shared version strings.

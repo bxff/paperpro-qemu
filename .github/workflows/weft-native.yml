@@ -1,6 +1,8 @@
 name: Weft live stock Paper Pro integration
 on:
   workflow_dispatch:
+  push:
+    branches: [ci/gic500-wifi-reconnect-qualification]
 permissions:
   contents: read
 jobs:
