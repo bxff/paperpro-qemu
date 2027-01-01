@@ -11,7 +11,7 @@
   "ci/export-source.py": "6afb534cd9ad85a3d8c875e8c3b1e24b214aba065e220d5b617a24be08c8a85e",
   "ci/extract-peripheral-fixtures.py": "7c6a271efd6aad3b824eb30329e49d5ccf47466a66ea406eecc765478804b1f6",
   "ci/firmware-matrix.py": "d0d1cedebc2a6938f01e58168aa1d4ea826cff65b54f4d960778d690733737ab",
-  ".github/workflows/firmware-matrix.yml": "fcc925e3b4a3057ee8e1e80d16f7d8549777d0d6390d318b2d45dfcfb4725bae",
+  ".github/workflows/firmware-matrix.yml": "283648f2007e148f92ae160bb1c0b4981291b7ee1b6fe5b397b6f7adffbc1dbd",
   ".github/workflows/weft-native.yml": "072793e5b74635bcc9797448ec1f217e8c32cc234851c4cdd51e067f77ece1a8",
   ".github/workflows/weft-tablet-ui.yml": "650561d6c14c9f19255a366442233d4493feedc967e68e6ab970c309e279abb2",
   "ci/guest-loopback-relay.c": "c58b3e59ed20d406280c6711d5aa80ce5598d8f215f4c2f9756a44fa242a7fd9",
