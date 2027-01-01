@@ -135,8 +135,10 @@ def exercise(vm,directory,key,known,ssh_port,host_binary,arm_binary,out,record):
         capture=run(['--rotate','0','screenshot',str(png)],180)
         data=png.read_bytes()
         assert len(data)>24 and data[:8]==b'\x89PNG\r\n\x1a\n' and data[12:16]==b'IHDR'
-        assert struct.unpack('>II',data[16:24])==(1620,2160)
-        (out/'summary.json').write_text(json.dumps({'native_controls':len(editor['nodes']),'screenshot_sha256':hashlib.sha256(data).hexdigest(),'stock_emulator':True,'physical_tablet_verified':False},indent=2)+'\n')
+        # Stock framebuffer capture is padded 1632×2154, not the native
+        # semantic 1620×2160 panel/control coordinate space.
+        assert struct.unpack('>II',data[16:24])==(1632,2154)
+        (out/'summary.json').write_text(json.dumps({'native_controls':len(editor['nodes']),'semantic_size':[1620,2160],'capture_size':[1632,2154],'screenshot_sha256':hashlib.sha256(data).hexdigest(),'stock_emulator':True,'physical_tablet_verified':False},indent=2)+'\n')
         record('actual native Weft screenshot produced')
     finally:
         if forward is not None:

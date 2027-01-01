@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: bxff/weft
-          ref: 6687e37c25632c516ba0d0a0e376682deb73e3ce
+          ref: 17c7cebcc31ac9ae6881d2b3d046cc670edb94a4
           path: weft
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
