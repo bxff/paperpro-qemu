@@ -59,8 +59,10 @@ stock machine and exact firmware version, choosing `--transport wifi` or
 to a locally created loopback HTTP server using QEMU guest forwarding, then
 repeats after a genuine native disconnect/reconnect. No public listener or
 internet access is introduced. The Wi-Fi case is verified on 3.29.1.0 with
-25 steps and two HTTP responses; this is the network prerequisite for, not
-proof of, actual paired Weft synchronization.
+25 steps and two HTTP responses. The USB-C gadget Ethernet case is also
+verified on 3.29.1.0 with 11 steps and two HTTP responses, before and after
+detach/reattach. These are network prerequisites for, not proof of, actual
+paired Weft synchronization.
 
 ## Native Weft integration (experimental CI)
 

@@ -1,0 +1,12 @@
+{
+  "firmware": "3.29.1.0",
+  "transport": "stock USB-C gadget Ethernet over emulated i.MX USB; restricted QEMU guest forwarding to host loopback",
+  "status": "pass",
+  "native_steps": 11,
+  "distinct_loopback_http_requests": 2,
+  "first_http": true,
+  "post_native_usb_detach_reattach_http": true,
+  "clean_shutdown": true,
+  "usb_pcap_sha256": "3319589ef108db732db187257b899485a34681114e03f4e03a53543cde435f9f",
+  "limitations": "Synthetic HTTP endpoint, not authenticated Weft sync or physical USB timing."
+}
