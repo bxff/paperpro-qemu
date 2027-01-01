@@ -30,3 +30,18 @@ The established Paper Pro real-Weft browser test defaults to its current
 `PAPERPRO_TEST_FIRMWARE` to the exact imported firmware version for historical
 qualification; a new version must pass actual stock identity, UI, transport,
 installation and native/browser parity checks before receiving credit.
+
+For private offline SWU preparation, the archive's verified object record may
+be explicitly supplied alongside the restored exact original:
+
+    python3 ci/firmware-matrix.py --model remarkable-paper-pro \
+      --version <version> --object-key <official-key> \
+      --local-package /private/restored.swu \
+      --private-archive-record /private/verified-object.json
+
+This opt-in path validates the exact archived original SHA and official key,
+model/version/channel/size. It identifies the provenance as a verified private
+archive, not an independently published vendor hash unless the archive says
+so. The normal hosted path continues to validate against public catalogue
+metadata. Different original SHA objects with the same version must use
+separate disposable preparation workspaces.

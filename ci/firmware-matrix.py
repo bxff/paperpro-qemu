@@ -175,11 +175,39 @@ def board_identity(rootfs):
                                       'hall_gpio_keys':compatible('/gpio-hall-sensors','gpio-keys')}}
 
 
-def prepare(model,version,local_package=None,object_key=None):
+def archived_metadata(model, version, object_key, record, package):
+    """Offline owner-supplied verified archive entry, not a public pin claim."""
+    if model not in DEVICES or object_key is None or package is None:
+        raise ValueError('private archive record requires exact model, object key and package')
+    pattern=re.compile(r'(beta/)?remarkable-(?:production-image|production-memfault-image|ct-prototype-image)-'+re.escape(version)+'-'+re.escape(DEVICES[model])+r'-public\.swu')
+    if not pattern.fullmatch(object_key):
+        raise ValueError('invalid exact archive SWU key')
+    if (record.get('status')!='verified' or record.get('format')!='swu' or record.get('key')!=object_key
+            or record.get('device')!=DEVICES[model] or record.get('version')!=version
+            or record.get('channel')!=('beta' if object_key.startswith('beta/') else 'stable')
+            or record.get('verification') not in ('pinned-sha256','vendor-https-size-etag-and-computed-sha256','exact-sha256-canonical-alias')):
+        raise ValueError('private archive identity or verification mismatch')
+    digest=record.get('sha256')
+    url=urllib.parse.urlsplit(record.get('url',''))
+    if (not isinstance(digest,str) or not SHA256.fullmatch(digest) or url.scheme!='https'
+            or url.netloc!='remarkable-software.s3.us-east-2.amazonaws.com'
+            or urllib.parse.unquote(url.path.lstrip('/'))!=object_key or url.query or url.fragment):
+        raise ValueError('invalid archived original identity')
+    package=Path(package)
+    if not package.is_file() or package.is_symlink() or package.stat().st_size!=record.get('size') or file_digest(package,'sha256')!=digest:
+        raise ValueError('local package does not match private archived original')
+    return {key:record.get(key) for key in ('version','channel','key','size','modified','etag','url','sha256')} | {
+        'model':model,'digest_source':'private-verified-archive','archive_verification':record['verification']}
+
+
+def prepare(model,version,local_package=None,object_key=None,private_archive_record=None):
     if not VERSION.fullmatch(version):raise ValueError('exact four-component version required')
-    selected=next((r for r in catalogue(model) if r['version']==version and (object_key is None or r['key']==object_key)),None)
-    if selected is None:raise ValueError('version not in official public inventory')
-    selected=metadata(selected)
+    if private_archive_record is not None:
+        selected=archived_metadata(model,version,object_key,private_archive_record,local_package)
+    else:
+        selected=next((r for r in catalogue(model) if r['version']==version and (object_key is None or r['key']==object_key)),None)
+        if selected is None:raise ValueError('version not in official public inventory')
+        selected=metadata(selected)
     definition=load_catalogue()[model]
     destination=firmware_directory(model,version)
     marker=destination/'ci-vendor.json'
@@ -229,10 +257,15 @@ def main():
     p.add_argument('--object-key',help='exact vendor object key to distinguish beta and stable')
     p.add_argument('--channel',choices=('all','stable','beta'),default='all')
     p.add_argument('--local-package',type=Path)
+    p.add_argument('--private-archive-record',type=Path,help='verified owner-only archive record; offline original SHA check')
     args=p.parse_args()
     if args.local_package and not args.version:p.error('--local-package requires --version')
     if args.object_key and not args.version:p.error('--object-key requires --version')
-    if args.version:print(json.dumps(prepare(args.model,args.version,args.local_package,args.object_key),indent=2))
+    record=None
+    if args.private_archive_record:
+        if not args.version or not args.object_key or not args.local_package:p.error('--private-archive-record requires exact --version, --object-key, --local-package')
+        record=json.loads(args.private_archive_record.read_text())
+    if args.version:print(json.dumps(prepare(args.model,args.version,args.local_package,args.object_key,record),indent=2))
     else:print(json.dumps({'include':catalogue(args.model,args.channel)},indent=2))
 
 if __name__=='__main__':main()
