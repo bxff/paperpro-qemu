@@ -615,3 +615,7 @@ remote backtest remain explicit limits. No hardware-perfect claim.
 ### Additional stock firmware backtest, 2027-01-01
 
 The official catalog's 69 exact object keys (24 stable, 45 beta; 59 distinct version numbers) all passed a fresh vendor HEAD/ETag/Content-Length check. Of these, 48 have vendor SHA metadata, 14 have independent pinned registry digests, and seven have only official object identity (the SHA is measured on actual download). HEAD qualification is not execution coverage. The historical 3.14.3.0 stable object additionally booted the exact stock editor, made a Quick sheet through the native UI, exposed 16 semantic controls, and shut down cleanly. Its original and prepared Xochitl SHA-256 match; screenshot and catalog provenance are recorded in the source-only evidence directory. The remaining cases are not claimed to pass.
+
+### First complete native-UI matrix, 2027-01-01
+
+[Original CI run](https://github.com/bxff/paperpro-qemu/actions/runs/53071217645) completed all 69 exact firmware objects: 52 passed and 17 failed, the latter during the same old empty-home fixture selector. Their native QML snapshots all contained the real control and independently resolved under the corrected geometry-based fixture selection. These are still recorded as failed until the corrected runtime tests complete. See [exact initial results](evidence/native-matrix-initial-2027-01-01.json). Full hardware qualification and actual Weft synchronization are separate tests.

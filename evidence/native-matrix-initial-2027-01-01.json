@@ -1,0 +1,494 @@
+{
+  "run_id": 53071217645,
+  "source_sha": "cc0486fa409e7e84d6dbd4da7f6f6605caa5431e",
+  "suite": "native-ui",
+  "date": "2027-01-01",
+  "objects": 69,
+  "initial_pass": 52,
+  "initial_fail": 17,
+  "note": "All original failed cases reached the actual native home UI and timed out on the old empty-home fixture selector. Corrected selector resolution verified against downloaded native snapshots; pending corrected runtime qualification. No full hardware or physical fidelity claims from this native-UI suite.",
+  "rows": [
+    {
+      "key": "remarkable-ct-prototype-image-3.14.1.10-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.14.1.10",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.14.3.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.14.3.0",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.14.4.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.14.4.0",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.15.4.2-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.15.4.2",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.16.1.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.16.1.0",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-ct-prototype-image-3.16.2.3-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.16.2.3",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.17.0.72-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.17.0.72",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.18.1.1-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.18.1.1",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.18.2.3-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.18.2.3",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.19.0.82-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.19.0.82",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.20.0.92-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.20.0.92",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.22.0.64-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.22.0.64",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.22.4.2-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.22.4.2",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.23.0.54-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.23.0.54",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.23.0.55-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.23.0.55",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.23.0.64-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.23.0.64",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.23.0.64-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.23.0.64",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.146-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.146",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.147-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.147",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.148-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.148",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.24.0.149-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.24.0.149",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.24.0.149-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.24.0.149",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.116-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.116",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.119-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.119",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.124-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.124",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.132-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.132",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.140-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.140",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.25.0.142-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.25.0.142",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.0.142-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.0.142",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.25.1.1-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.25.1.1",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.25.1.1-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.25.1.1",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.60-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.60",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341110584,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.62-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.62",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341110552,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.65-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.65",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341110657,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.66-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.66",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341111083,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "remarkable-production-image-3.26.0.68-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.26.0.68",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341111102,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.26.0.68-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.26.0.68",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341111755,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.85-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.85",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341111972,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.87-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.87",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341111896,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.91-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.91",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341111947,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.93-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.93",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341112115,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.95-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.95",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341112117,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "remarkable-production-image-3.27.0.97-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.27.0.97",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341112089,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.0.97-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.0.97",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341112103,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53079412352
+    },
+    {
+      "key": "remarkable-production-image-3.27.1.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.27.1.0",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341112710,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53080048778
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.1.0-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.1.0",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341112756,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53080653417
+    },
+    {
+      "key": "beta/remarkable-production-image-3.27.2.2-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.27.2.2",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341113368,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53080653417
+    },
+    {
+      "key": "remarkable-production-image-3.27.3.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.27.3.0",
+      "initial_native_ui_conclusion": "failure",
+      "job_id": 164341113458,
+      "observed_failure": "native-ui-case.py line 199, timeout waiting for empty-home control selector",
+      "corrected_selector_replay": "unique real native control",
+      "retry_run_id": 53080653417
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.157-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.157",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.162-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.162",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.163-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.163",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.164-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.164",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.166-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.166",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.169-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.169",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.28.0.172-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.28.0.172",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.28.0.172-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.28.0.172",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.148-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.148",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.149-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.149",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.152-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.152",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.29.0.153-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.29.0.153",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.0.153-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.0.153",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "remarkable-production-image-3.29.1.0-ferrari-public.swu",
+      "channel": "stable",
+      "version": "3.29.1.0",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.29.1.0-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.29.1.0",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.108-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.108",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.111-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.111",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.115-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.115",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.117-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.117",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.120-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.120",
+      "initial_native_ui_conclusion": "success"
+    },
+    {
+      "key": "beta/remarkable-production-image-3.30.0.121-ferrari-public.swu",
+      "channel": "beta",
+      "version": "3.30.0.121",
+      "initial_native_ui_conclusion": "success"
+    }
+  ]
+}

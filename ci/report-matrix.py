@@ -13,8 +13,11 @@ from pathlib import Path
 def name(row):
     return "compatible ({version}, {channel}, {group})".format(**row)
 
+def legacy_full_name(row):
+    return "compatible ({version}, {channel}, {key}, {group})".format(**row)
+
 def legacy_name(row):
-    full="compatible ({version}, {channel}, {key}, {group})".format(**row)
+    full=legacy_full_name(row)
     return full if len(full)<=100 else full[:97]+"..."
 
 def summarize(matrix,jobs):
@@ -27,7 +30,7 @@ def summarize(matrix,jobs):
     rows=[]
     consumed=set()
     for row in expected:
-        choices={name(row),legacy_name(row)}
+        choices={name(row),legacy_full_name(row),legacy_name(row)}
         matching=[job for title in choices for job in by_name.get(title,[])]
         if any(title in consumed for title in choices):
             raise ValueError("ambiguous legacy job mapping")

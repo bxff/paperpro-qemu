@@ -18,7 +18,8 @@ class Report(unittest.TestCase):
     def test_legacy_truncated_name_resolved(self):
         a=row("beta","beta/"+"x"*65,"native-ui")
         n=r.legacy_name(a);self.assertEqual(len(n),100)
-        self.assertTrue(r.summarize({"include":[a]},[dict(name=n,id=1,status="completed",conclusion="success")])["rows"][0]["pass"])
+        for title in [n,r.legacy_full_name(a)]:
+            self.assertTrue(r.summarize({"include":[a]},[dict(name=title,id=1,status="completed",conclusion="success")])["rows"][0]["pass"])
     def test_missing_and_cancelled_never_pass(self):
         a=row("stable","stable");b=row("beta","beta")
         x=r.summarize({"include":[a,b]},[dict(name=r.name(a),status="completed",conclusion="cancelled",id=1)])
