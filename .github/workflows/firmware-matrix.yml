@@ -50,6 +50,7 @@ jobs:
         run: |
           git clone https://github.com/katadelos/eink-emulator.git repo
           git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
           git -C repo submodule update --init qemu
           test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
           git -C repo apply "$PWD/cloud-lab-guest.patch"
@@ -79,6 +80,7 @@ jobs:
         run: |
           git clone https://github.com/katadelos/eink-emulator.git repo
           git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
           git -C repo submodule update --init qemu
           test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
           git -C repo apply "$PWD/cloud-lab-guest.patch"

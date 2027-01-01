@@ -11,6 +11,7 @@ On Ubuntu 24.04, install the dependencies listed in
 ```sh
 git clone https://github.com/katadelos/eink-emulator.git repo
 git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
 git -C repo submodule update --init qemu
 test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
 git -C repo apply "$PWD/cloud-lab-guest.patch"
@@ -49,5 +50,4 @@ peripheral register test is not a claim of physical hardware fidelity.
 The emulator and QEMU bases are pinned to the katadelos repositories above.
 QEMU changes retain their original per-file SPDX/license notices and the
 upstream QEMU licensing terms. The private development patch bundle contains
-no vendor firmware or private notebooks. Review upstream emulator licensing
-and vendor distribution terms before any separate public release.
+no vendor firmware or private notebooks. See [component licensing](LICENSES/README.md) for the current review and the public release blocker.

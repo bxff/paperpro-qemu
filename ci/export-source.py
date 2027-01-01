@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def files():
     fixed=['peripheral-models.patch','cloud-lab-guest.patch','tabletvm.py',
            'gallery_waveforms.py','gallery_trace_match.py','classify-dt.py',
-           'README.md','BUILD.md','EMULATION-AUDIT.md','evidence/codexctl-ferrari-registry.json',
+           'README.md','BUILD.md','EMULATION-AUDIT.md','LICENSES/GPL-2.0.txt','LICENSES/README.md','evidence/codexctl-ferrari-registry.json',
            'evidence/paperpro-firmware-catalog-all.json',
            'evidence/enabled-dt-nodes.tsv','evidence/enabled-dt-classified.tsv',
            'evidence/native-results-2026-12-31.json','evidence/launch-native-ui.json','evidence/modern-native-reopen.json',
