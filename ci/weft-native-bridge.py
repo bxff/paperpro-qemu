@@ -134,6 +134,7 @@ def main():
                 ctl=UIController(UartClient(vm),vm.tap,vm.drag)
                 is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
                 baseline=None
+                monitor_started=False
                 def open_notebook(label,diagnostic):
                     if not isinstance(label,str) or not 0<len(label)<=120:raise ValueError('expected synthetic notebook name')
                     target=lambda snap:[n for n in snap['nodes'] if n['label']==label and n['role']=='control' and n['enabled']]
@@ -174,7 +175,24 @@ def main():
                                     if sample==baseline:break
                                     baseline=sample
                                 else:raise TimeoutError('native canvas baseline not stable')
-                                result={'sha256':hashlib.sha256(baseline).hexdigest()}
+                                result={'sha256':hashlib.sha256(baseline).hexdigest(),'dark_pixels':sum(max(baseline[i:i+3])<160 for i in range(0,len(baseline),3))}
+                            elif op=='monitor-reload':
+                                if monitor_started:raise ValueError('reload monitor already started')
+                                # Filter to the exact native stock reload signal;
+                                # never capture auth or text messages.
+                                rule="type='signal',interface='no.remarkable.sync.Synchronizer',member='documentFinished'"
+                                import shlex
+                                command='dbus-monitor --system '+shlex.quote(rule)+' >/tmp/dot-lab-reload.log 2>&1'
+                                checked(vm,'systemd-run --unit=dot-weft-reload-monitor --property=Type=simple /bin/sh -c '+shlex.quote(command),120)
+                                vm.wait_guest_command('systemctl is-active dot-weft-reload-monitor.service | grep -Fx active',contains='active',timeout=60)
+                                monitor_started=True;result=True
+                            elif op=='reload-evidence':
+                                path=relative_page(cmd.get('relative'))
+                                if not monitor_started:raise ValueError('reload monitor not started')
+                                raw=checked(vm,'cat /tmp/dot-lab-reload.log',120)
+                                from weft_perf_metrics import matching_signals
+                                signals=matching_signals(raw,path)
+                                result={'document_finished_count':sum('member=documentFinished' in line for line in raw.splitlines() if line.startswith('signal ')),'exact_relative_path_count':len(signals)}
                             elif op=='visual-diff':
                                 if baseline is None:raise ValueError('native canvas baseline not captured')
                                 current=scanout_roi(vm,'native-second-canvas.ppm')
@@ -186,7 +204,9 @@ def main():
                                 closed=read_page(vm,path)
                                 page=open_notebook(cmd.get('label'),'native-offline-reopened.json')
                                 page=dismiss_tutorial(page)
-                                result={'closed':closed,'reopened':read_page(vm,path),'inventory':page_inventory(vm,path)}
+                                current=scanout_roi(vm,'native-reopened-canvas.ppm')
+                                visual={'changed_pixels':sum(baseline[i:i+3]!=current[i:i+3] for i in range(0,len(current),3)) if baseline is not None else None,'sha256':hashlib.sha256(current).hexdigest()}
+                                result={'closed':closed,'reopened':read_page(vm,path),'inventory':page_inventory(vm,path),'visual':visual}
                             elif op=='stroke':
                                 path=relative_page(cmd.get('relative'))
                                 page=native.wait_ui(ctl,is_editor,timeout=300,diagnostic=out/'native-before-stroke.json')
@@ -227,6 +247,8 @@ def main():
                             emit({'ok':True,'result':result})
                         except (ValueError,RuntimeError,TimeoutError,AssertionError) as exc:emit({'ok':False,'error':str(exc)})
                 finally:
+                    if monitor_started:
+                        checked(vm,'systemctl stop dot-weft-reload-monitor.service',120)
                     native.cleanup(vm)
                     checked(vm,'systemctl stop weft-qemu-test.service weft-qemu-relay.service',180)
                     vm.shutdown(240)

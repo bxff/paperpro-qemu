@@ -226,8 +226,14 @@ jobs:
           set +e
           python3 ci/run-case.py --scenario ci/scenarios/stock-suspend.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-suspend --artifacts ci-artifacts/suspend --power-trace --timeout 2400
           suspend=$?
-          python3 ci/run-case.py --scenario ci/scenarios/stock-slumber.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-slumber --artifacts ci-artifacts/slumber --power-trace --timeout 2400
-          slumber=$?
+          if test "$FIRMWARE" = 3.14.1.10; then
+            fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
+            python3 ci/run-case.py --scenario ci/scenarios/stock-slumber.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-slumber --panel-firmware "$fixtures/cumulus_bridge.bit" --elan-update "$fixtures/elants_spi.bin" --nfc-update "$fixtures/ctn730.fw" --wifi-probe --wifi-control --wifi-station --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --artifacts ci-artifacts/slumber --power-trace --timeout 2400
+            slumber=$?
+          else
+            python3 ci/run-case.py --scenario ci/scenarios/stock-slumber.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-slumber --artifacts ci-artifacts/slumber --power-trace --timeout 2400
+            slumber=$?
+          fi
           python3 ci/run-case.py --scenario ci/scenarios/stock-rpmb.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-rpmb --artifacts ci-artifacts/rpmb --timeout 2400
           rpmb=$?
           test "$suspend" = 0 && test "$slumber" = 0 && test "$rpmb" = 0

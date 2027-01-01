@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { once } from 'node:events'
-import { button, createLibrary, createItem, openNotebook, addText, test } from './notebook'
+import { button, createLibrary, createItem, openNotebook, addText, canvas, test } from './notebook'
 import { place } from '../apps/web/src/lib/library-link'
 import { RmDocument } from '../packages/rm-format/src/index'
 import { RefResolver } from '../packages/sync-engine/src/refs'
@@ -81,9 +81,22 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
     await expect.poll(()=>!!place(new URL(page.url()).hash)?.page).toBe(true)
     const spot=place(new URL(page.url()).hash);if(!spot?.scope||!spot.page||spot.kind!=='app')throw Error('Missing native page address')
     const relative=spot.id+'/'+spot.page+'.rm'
-    const save=async(text:string)=>{
+    const save=async(text:string,second=false)=>{
         const response=page.waitForResponse(r=>r.ok()&&notebookAppend(r.request(),spot.scope!),{timeout})
-        await addText(page,text);await response;await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
+        if(!second)await addText(page,text)
+        else {
+            // The shared helper always inserts at y=260. Put the second
+            // label on a different canvas row so the visual test is not
+            // comparing overlapping glyphs.
+            await expect(canvas(page)).toBeVisible()
+            await expect(page.locator('.wf-editor-opening').first()).toBeHidden()
+            const box=(await canvas(page).boundingBox())!
+            const y=Math.min(box.height-40,Math.max(330,box.height*.70))
+            await page.keyboard.press('t');await page.mouse.click(box.x+box.width/2,box.y+y)
+            await page.keyboard.type(text);await page.keyboard.press('Escape')
+            await expect(page.locator('.tl-shape[data-shape-type=text]').filter({hasText:text}).first()).toBeVisible()
+        }
+        await response;await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
     }
     await save('Browser first');const first=pens(await exported(page));expect(first.length).toBeGreaterThan(0)
     await button(page,'Close').click();await page.getByRole('link',{name:'Settings'}).click();await button(page,'Add tablet').click()
@@ -97,7 +110,8 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
         writeFileSync(join(artifacts,'ingress-milestones.json'),JSON.stringify({firmware:ready.firmware,binarySha256:ready.binary_sha256,firstStrokes:first.length,firstExact:true},null,2)+'\n')
         const opened=await bridge.request({op:'open',label:name},600_000);expect(opened.controls).toBeGreaterThan(0)
         const baseline=await bridge.request({op:'baseline'})
-        await page.goto('/library');await openNotebook(page,name);await save('Browser second')
+        await bridge.request({op:'monitor-reload'})
+        await page.goto('/library');await openNotebook(page,name);await save('Browser second',true)
         const second=pens(await exported(page));expect(second.length).toBeGreaterThan(first.length)
         await expect.poll(nativePens,{timeout}).toEqual(second)
         writeFileSync(join(artifacts,'ingress-milestones.json'),JSON.stringify({firmware:ready.firmware,binarySha256:ready.binary_sha256,firstStrokes:first.length,secondStrokes:second.length,firstExact:true,secondExact:true},null,2)+'\n')
@@ -111,10 +125,11 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
             if(visual.changed_pixels<100)await new Promise(r=>setTimeout(r,2000))
         }
         const summarize=(value:any)=>value?{count:pens(Buffer.from(value.base64,'base64')).length,sha256:value.sha256}:null
-        const diagnostics:any={visual,baseline,secondStrokes:second.length}
+        const reload=await bridge.request({op:'reload-evidence',relative})
+        const diagnostics:any={visual,baseline,reload,secondStrokes:second.length}
         const diag=()=>writeFileSync(join(artifacts,'offline-diagnostic.json'),JSON.stringify(diagnostics,null,2)+'\n')
         const reopen=await bridge.request({op:'reopen',relative,label:name},900_000)
-        diagnostics.reopen={closed:summarize(reopen.closed),reopened:summarize(reopen.reopened),inventory:reopen.inventory};diag()
+        diagnostics.reopen={closed:summarize(reopen.closed),reopened:summarize(reopen.reopened),inventory:reopen.inventory,visual:reopen.visual};diag()
         expect(pens(Buffer.from(reopen.closed.base64,'base64'))).toEqual(second)
         expect(pens(Buffer.from(reopen.reopened.base64,'base64'))).toEqual(second)
         await bridge.request({op:'offline'})

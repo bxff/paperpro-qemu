@@ -740,3 +740,28 @@ records both successful suspend/wake paths and a separate failed
 subsequent shutdown, rather than treating a monitor or poweroff failure
 as proof that waking did not occur. The full board-power CI test still
 requires all steps, including clean poweroff.
+
+The launch stock autosleep retest using actual panel/Elan/NFC/Wi-Fi
+firmware fixtures passed all five steps, including the original hook's
+restoration of mem, real power-key IRQ, active resumed editor,
+gracefully quiesced editor before shutdown, and native kernel poweroff.
+The earlier poweroff timeout is preserved as a historical attempt. The
+3.14 board-power CI run 53093069124 separately verified the other
+explicit freeze/RTC/RPMB tests. Its older autosleep harness failed the
+post-resume race described above. The 3.29 explicit freeze job in that
+run also exposed an unrelated console ordering race: the native sysfs
+write returned success before its kernel 'PM: suspend exit' print.
+The corrected test requires both observations in either order; still
+requires the requested wake IRQ and rejects genuine aborts or resets.
+
+The sixth [real browser/ARM native integration run](https://github.com/bxff/paperpro-qemu/actions/runs/53093069126)
+passed end-to-end. Stock NetworkManager reconnected; the synthetic
+offline native pen edit reached the browser with all 95 exact line
+records and all 94 preceding records preserved. [Sanitized evidence](evidence/native-weft-roundtrip-3291.json)
+records exact firmware and source identity. The test still observed
+zero changed pixels in the already-open editor region after the second
+browser edit, so visual refresh without reopen remains independently
+unqualified. The next test places the second edit away from the first,
+observes only the real documentFinished signal, records whether the
+exact synthetic page is named, and compares panel scanout both before
+and after reopen. It does not substitute a mock editor.

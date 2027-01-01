@@ -326,6 +326,11 @@ class TabletVM:
                     raise RuntimeError('guest resumed before the requested wake')
                 self.key('power')
             text,match=self.wait_serial(r'^'+marker+r'_END:(\d+)$',after=pos,timeout=timeout)
+            # The kernel console can flush its PM exit line after the
+            # synchronous sysfs write has already returned on the UART.
+            # Require both independent observations, in either order.
+            if 'PM: suspend exit' not in text:
+                text,_=self.wait_serial(r'PM: suspend exit',after=pos,timeout=90)
             if int(match.group(1)) and 'PM: suspend exit' in text and 'Some devices failed to suspend, or early wake event detected' in text:
                 raise NativeSuspendAborted(text[-3000:])
             if int(match.group(1)) or 'PM: suspend exit' not in text or re.search(r'failed to suspend|suspend abort|aborted suspend|Freezing of tasks failed',text,re.I):
@@ -495,6 +500,13 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
                                 "test \"$a\" = mem",timeout=180)
             if wake['returncode'] or 'snvs-powerkey' not in wake['stdout'] or 'Result=success' not in wake['stdout']:
                 raise RuntimeError('stock slumber/wake not verified: '+wake['stdout'])
+            if launch_monitor:
+                # The launch release starts asynchronous stock resume hooks
+                # (including restoring the power button and WLAN). Do not
+                # request shutdown while those are still running.
+                self.wait_serial(r'sleep-button\.sh: De-inhibit power button',after=pos,timeout=180)
+                self.wait_guest_command('systemctl is-active xochitl | grep -Fx active', timeout=180)
+                self.guest_run('sleep 8',timeout=180)
             return {'native_autosleep':True,'native_suspend_entry':True,'native_suspend_exit':True,
                     'monitor':'legacy stock hooks and all-core gating' if launch_monitor else 'stock sleep monitor',
                     'wake':wake['stdout'],'reboot':False}

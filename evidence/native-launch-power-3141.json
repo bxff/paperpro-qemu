@@ -29,7 +29,7 @@
     "native_suspend_entry": true,
     "native_suspend_exit": true,
     "monitor": "legacy stock hooks and all-core gating",
-    "wake": "stock-autosleep:mem\n[  140.716840] sleep-wifi.sh: Restoring Wifi\nsystemd-suspend-then-hibernate.service: Deactivated successfully.\nResult=success\n 19:          2          0          0          0     GICv3  36 Level     30370000.snvs:snvs-powerkey",
+    "wake": "stock-autosleep:mem\n[  139.540260] sleep-wifi.sh: Restoring Wifi\nsystemd-suspend-then-hibernate.service: Deactivated successfully.\n[  139.728225] iw61x: wlan: Loading MWLAN driver\nResult=success\n 19:          2          0          0          0     GICv3  36 Level     30370000.snvs:snvs-powerkey",
     "reboot": false
   },
   "gpc_milestones": [
@@ -53,9 +53,18 @@
     }
   ],
   "autosleep_cleanup": {
-    "state": "failed",
-    "error": "guest did not power off"
+    "state": "pass",
+    "steps": [
+      "00-wait_guest",
+      "01-wait_guest_command",
+      "original-stock-autosleep-service",
+      "quiesce-resumed-stock-editor-before-shutdown",
+      "04-poweroff"
+    ],
+    "actual_stock_powerdown": true,
+    "earlier_failed_cleanup": "Timed out before waiting for launch-era asynchronous stock resume hooks."
   },
   "source_commit": "02a4d9b31970bc3cad3e02f3b18612c76f907eeb",
-  "scope": "Native explicit and original stock autosleep demonstrated. Post-autosleep poweroff still unqualified; no physical timing or battery physics claim."
+  "scope": "Native explicit suspend, original stock autosleep, post-wake editor quiescence and clean poweroff demonstrated, with exact panel/Elan/NFC/Wi-Fi firmware in the autosleep local case. Full representative CI group separately tracked; no physical timing or battery physics claim.",
+  "autosleep_harness_revision": "See current source manifest: waits for native post-resume hooks, quiesces editor, and then requests actual poweroff."
 }

@@ -1,0 +1,24 @@
+{
+  "firstStrokes": 44,
+  "secondStrokes": 94,
+  "offlineStrokes": 95,
+  "openEditorVisualChangedPixels": 0,
+  "actualStockEditor": true,
+  "firmware": "3.29.1.0",
+  "binarySha256": "cc9085cf18f2dabbc9a30e5d5155d5301393da8273098963a06e1cc72fd4f5d2",
+  "ci_run": 53093069126,
+  "ci_conclusion": "success",
+  "source_commit": "426792892add23aa9e2f465e57b4ac8878816d48",
+  "weft_source_commit": "397bd0004900847f7656fc4d646f463d8eda87a5",
+  "ci_url": "https://github.com/bxff/paperpro-qemu/actions/runs/53093069126",
+  "previous_native_strokes_unchanged": 94,
+  "stock_pen_save_after_close": true,
+  "browser_exact_after_native_reconnect": true,
+  "connection_state": [
+    "100 (connected)",
+    "0 (No reason given)"
+  ],
+  "icmp_roundtrips": 4,
+  "open_editor_visual_reload_qualified": false,
+  "scope": "Synthetic isolated real browser, ARM companion, native stock tablet editor. Browser-host and relay outside QEMU; stock firmware plus companion inside. No physical tablet or production account."
+}
