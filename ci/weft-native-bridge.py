@@ -237,7 +237,7 @@ def main():
                                 checked(vm,launch,120)
                                 vm.wait_guest_command("test -s /tmp/dot-weft-page-observer.log && grep -E '^(READY|UNAVAILABLE)' /tmp/dot-weft-page-observer.log",timeout=90)
                                 observer_started=True
-                                result={'state':checked(vm,"head -1 /tmp/dot-weft-page-observer.log",90)}
+                                result={'state':checked(vm,"head -n 1 /tmp/dot-weft-page-observer.log",90)}
                             elif op=='observe-page-status':
                                 if not observer_started:raise ValueError('page observer not started')
                                 path=LIBRARY+'/'+relative_page(cmd.get('relative'))
