@@ -55,3 +55,27 @@ current snapshot; the controller rechecks live semantics before native touch.
 The token is invalidated after every action, so take another snapshot before
 the next one. This permits one long-lived guest and optional visual checking
 of genuinely unnamed native controls without a fixed page map.
+
+### Physical adapter parity (not yet hardware-qualified)
+
+The same declarative and interactive protocols are available through the
+existing `weft-tablet` CLI. After establishing the verified loopback SSH
+forward, with an awake portrait Paper Pro and explicitly enabled native Qt
+debug endpoint, use:
+
+```sh
+python3 ui-inspector/weft_backend.py --host VERIFIED_ALIAS --local-port PORT \
+  actions --spec actions.json --artifacts new-run-directory
+python3 ui-inspector/weft_backend.py --host VERIFIED_ALIAS --local-port PORT \
+  interactive --artifacts new-interactive-directory
+```
+
+`scroll --snapshot snapshot.json --id ID --direction down` also works through
+native `weft-tablet swipe`. Clicks and scrolls revalidate the live UI node;
+input and screenshots refuse non-normal display state or non-portrait
+orientation and use explicit native rotation 0. Optional screenshot evidence is
+saved as PNG, and JSON/text snapshots use the same schema as the emulator.
+The adapter never enables Developer Mode or changes the Qt profile by itself.
+Physical SSH input, Qt debug lifecycle and coordinate calibration still require
+hardware validation before claiming supported operation. The snapshots and
+screenshots may contain private content; keep the artifacts locally.

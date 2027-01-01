@@ -81,7 +81,7 @@
   "test-snvs-hp-rtc.py": "45c497bbd64e1ba3b87f8461af7f6a68bdfa10cb53ad4e898aeba9b0b846bd64",
   "test-wifi-control.py": "302096e1a354a7587dabf75494aaa5361383f8e49a6b6aca87dcd812c4eb5326",
   "test-wifi-probe.py": "444edbc4223b0a126cd55680286733d759815cb11ea34ebfdb6048f652f8b588",
-  "ui-inspector/README.md": "9f09c0149de74cfc411650ef3c26a64f9bdf464221f5b4c08fe1a20e39aa8bb4",
+  "ui-inspector/README.md": "d45a3103a65017948d8bd8d860daac23887c5c8e4663680955c87992674a2e52",
   "ui-inspector/actions.py": "5f6e641685b8b14bd99cf7f54f22123554932d18646b186b6f235d2f84b46f1f",
   "ui-inspector/build.sh": "71d1534cf55e999e71e1dbf55b1a64d89e3088c20ef0272883b4ccf76278c69e",
   "ui-inspector/controller.py": "c8a9f96ca4f1a236fa268a9ef8d1dfd9c437ff340e652bea8baad6bb528066bd",
@@ -92,8 +92,8 @@
   "ui-inspector/test_controller.py": "87849e38b6eeb40ceb55a95dc1ccf4136a08a08e621abeba001f06fce661d7d6",
   "ui-inspector/test_interactive.py": "9750cf0c46853d09ca0e5c495dcc89685ccfefecbb8ea85a3aa691c53208c5bd",
   "ui-inspector/test_uart_capture.py": "36c40de127aed1c2183c16e0ea2b97ea9491fb4eab7954389428248cc1cf2917",
-  "ui-inspector/test_weft_backend.py": "d272ce03f1afb9c407b807eb958265f75cba7532bee0f476dcc88af82ba5e6bf",
+  "ui-inspector/test_weft_backend.py": "03d8b13655b3060b6fac7520c855f3be230c6b1277fad5cf205abd47c74424a4",
   "ui-inspector/uart_client.py": "0e0025e2ad42eccefe295ecdb33c00e6008f271ffe28b6f71115d76d62ff46e5",
   "ui-inspector/ui_tree.py": "bf2a26622ef1bd89ed17dd7ff972169d6a063e05b5ed7534b2e97e0fd9b31af9",
-  "ui-inspector/weft_backend.py": "c12e22699c6bbc03fb65dd206163a97e041af5fe8ba5b1a5c17cf13d7a6a7ba6"
+  "ui-inspector/weft_backend.py": "d3fc8d2c8cf592efaaa36401477ae9b301c847dede13df05125157eb2315b60a"
 }
