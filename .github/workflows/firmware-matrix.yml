@@ -29,6 +29,7 @@ on:
     branches: [main, master]
 permissions:
   contents: read
+  actions: read
 jobs:
   discover:
     runs-on: ubuntu-24.04
@@ -80,6 +81,7 @@ jobs:
       - name: Build emulator
         run: sh ci/build-emulator.sh
   compatible:
+    name: compatible (${{ matrix.version }}, ${{ matrix.channel }}, ${{ matrix.key }}, ${{ matrix.group }})
     needs: [discover, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 240
@@ -255,3 +257,22 @@ jobs:
             ci-artifacts/**/*.log
             ci-artifacts/**/*.ppm
           retention-days: 7
+  report:
+    if: always() && needs.discover.result == 'success'
+    needs: [discover, build, compatible]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Report all exact firmware objects and groups
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_MATRIX: ${{ needs.discover.outputs.matrix }}
+        run: |
+          printf '%s\n' "$EXPECTED_MATRIX" > /tmp/expected.json
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" --jq '.jobs[]' | jq -s . > /tmp/jobs.json
+          python3 ci/report-matrix.py /tmp/expected.json /tmp/jobs.json --output matrix-report.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matrix-report-${{ github.run_attempt }}
+          path: matrix-report.json
+          retention-days: 30

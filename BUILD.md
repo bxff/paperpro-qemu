@@ -68,6 +68,9 @@ The full peripheral CI suite splits each exact firmware object into eight
 independent jobs. This bounds per-job runtime and allows failed hardware
 areas to be inspected independently. The three-release smoke lane schedules
 24 jobs; for larger full-suite batches select at most 32 exact objects.
+Each completed run produces an exact-object/group summary and a machine-
+readable report artifact; failed, skipped, cancelled and missing jobs never
+count as passes. Reports refer to the selected run attempt only.
 
 ## Native Weft integration (experimental CI)
 
