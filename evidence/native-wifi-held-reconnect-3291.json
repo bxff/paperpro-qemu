@@ -1,0 +1,59 @@
+{
+  "source_commit": "179ad53114339886fb715ddbeaee813e40cfc52f",
+  "firmware": "3.29.1.0",
+  "transport": "native stock NetworkManager through emulated SDIO Wi-Fi and isolated slirp",
+  "tested_at_ist": "2027-01-01T10:48:00+05:30",
+  "qemu_sha256": "93c7563dcd611221ff6be43fcc2d4027290d7f286ec2a31aea4458d9a726b280",
+  "result": "pass",
+  "steps": [
+    "00-wait_guest",
+    "01-wait_guest_command",
+    "restore-stock-supplicant-if-emulator-masked",
+    "stock-supplicant-running",
+    "enable-native-radio",
+    "native-radio-diagnostics",
+    "wait-for-stock-wifi-available",
+    "request-native-wifi-scan",
+    "scan-visible-virtual-ap",
+    "associate-and-dhcp",
+    "actual-association",
+    "legacy-dhcp",
+    "data-tx-before-ip-check",
+    "data-rx-before-ip-check",
+    "verify-lab-ip-and-gateway",
+    "native-http-after-verify-lab-ip-and-gateway",
+    "actual-tx-frame-count",
+    "actual-rx-frame-count",
+    "disconnect-native-wifi",
+    "offline-held-tcp-traffic",
+    "reconnect-native-wifi",
+    "actual-reassociation",
+    "reconnect-gateway",
+    "native-http-after-reconnect-gateway",
+    "disconnect-reconnected-wifi",
+    "22-poweroff"
+  ],
+  "offline_tcp_response_bytes_offered": 64512,
+  "native_dhcp_message_types": [
+    [
+      1,
+      2,
+      3,
+      5
+    ],
+    [
+      1,
+      2,
+      3,
+      5
+    ],
+    [
+      3,
+      5
+    ]
+  ],
+  "icmp_roundtrips": 4,
+  "native_http_requests": 2,
+  "native_shutdown": true,
+  "scope": "Synthetic loopback-only transport; not a claim of verified Weft egress or RF fidelity. Offline TCP response bytes were offered by the local service, not delivered to the disconnected station."
+}

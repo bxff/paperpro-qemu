@@ -724,3 +724,11 @@ and a post-hook that restores the saved value. The revised check waits
 for the real “Restoring slumber” log and a saved and restored mem
 state. It does not write mem itself. Only then does the test disable
 autosleep for orderly cleanup.
+
+The local stock 3.29.1.0 [held TCP reconnect test](evidence/native-wifi-held-reconnect-3291.json)
+passed all 26 steps. An isolated real HTTP connection remained open while
+the stock radio disconnected; the loopback service offered 64,512 bytes
+during that gap. Native NetworkManager reacquired its DHCP lease,
+completed two gateway pings and a new real HTTP request, and the tablet
+shut down cleanly. This directly validates the stronger Wi-Fi reconnect
+path, distinct from the still-running browser/ARM Weft integration.
