@@ -6,7 +6,7 @@
   "LICENSES/GPL-2.0.txt": "dd3ce02338c3a48abb6ba59b48809f7108a8bd242cb0cc8be90daafa30707c28",
   "LICENSES/README.md": "349119e30575bf1c7ff0d93c3454b957f05f432ee37a6979335dd6fefa7d76d6",
   "README.md": "f791f981c84b5c8fd1389597f3e5672391a5e06214e1af33d9ef9ae0c3d7cbb9",
-  "ci/WEFT-PERFORMANCE.md": "21063c9991610f2d25fb7369e1e2f580ad721cb4ca8f38d572144d75a556c4b4",
+  "ci/WEFT-PERFORMANCE.md": "7687b996768be9ee57030ef87590f172e2bd081c31f89e2caaa844aa0170c671",
   "ci/build-emulator.sh": "e2c60eb52791b7c5282e883755b0eac4ab6d5b932106f7a9b2ae825a66c02152",
   "ci/check-network-pcap.py": "262ddb5412420e289c23d6840329ff397ee89b8de8bd73f4bb488396854aaa18",
   "ci/export-source.py": "a77fe628e025ef7a5ccad272ded8ca4ae3a6014efeb81c1569856e1b7e27a400",
@@ -135,5 +135,6 @@
   "evidence/weft-dense-perf-665-3291-2027-01-01.json": "abb138366f9d2a1a33b3f3e1b045fd650eca3464cead86e3fb7716251f6c7249",
   "evidence/weft-browser-trace-665-3291-2027-01-01.json": "aa621f2759ed4507b5899b7f7d0a3fe2d66096d6140715bac490496f001acddc",
   "evidence/weft-stock-editor-observer-665-3291-2027-01-01.json": "0a12fa3b465ac1de7363d0289f89dcdb323fad62835b5662739f283d0dc695fb",
-  "evidence/weft-receiver-trace-665-3291-2027-01-01.json": "27c7818ad18214570c3c9ff9e8b34b447526c899433c3a3ee766b9a457a15174"
+  "evidence/weft-receiver-trace-665-3291-2027-01-01.json": "27c7818ad18214570c3c9ff9e8b34b447526c899433c3a3ee766b9a457a15174",
+  "evidence/weft-wasm-trace-665-3291-2027-01-01.json": "85769997d6a297786c214ed48e24d452e88571537ee26aeab9130702c552e6d1"
 }
