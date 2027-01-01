@@ -125,6 +125,7 @@ def main():
     import shlex
     collector=SignalCollector()
     signal_path=f'/{nonce}/perf-signal'
+    payloads[f'/{nonce}/perf-probe']=b'weft-perf-probe-ok'
     class Payload(BaseHTTPRequestHandler):
         def do_GET(self):
             arrival=time.monotonic_ns()
@@ -135,7 +136,7 @@ def main():
                     if set(q)!={'serial','stamp'} or any(len(v)!=1 for v in q.values()):raise ValueError('invalid signal query')
                     collector.arrive(q['serial'][0],q['stamp'][0],arrival)
                 except ValueError:self.send_error(400);return
-                self.send_response(204);self.end_headers();return
+                self.send_response(200);self.send_header("Content-Length","0");self.end_headers();return
             data=payloads.get(self.path)
             if data is None:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
@@ -244,13 +245,15 @@ def main():
                                 # Reuse the exact D-Bus monitor as the evidence
                                 # source. A line-buffered awk stream forwards
                                 # matching native signals directly to host.
+                                checked(vm,f'wget -T 30 -q -O - http://10.11.98.100:8081/{nonce}/perf-probe | grep -Fx weft-perf-probe-ok',120)
+                                json.loads(checked(vm,'wget -T 30 -q -O - http://127.0.0.1:18765/api/health',120))
                                 rule="type='signal',interface='no.remarkable.sync.Synchronizer',member='documentFinished'"
                                 monitor='dbus-monitor --system '+shlex.quote(rule)
                                 awk='awk -v '+shlex.quote('target='+path)+' -v '+shlex.quote('targethex='+path.encode().hex())+' '+shlex.quote(awk_monitor())
                                 target=f'http://10.11.98.100:8081{signal_path}'
                                 # HTTP GET delivers only serial/stamp from the
                                 # matching synthetic signal, no document bytes.
-                                notify='while read -r serial stamp; do curl -fsS --max-time 30 -o /dev/null "'+target+'?serial=$serial&stamp=$stamp" || exit 1; done'
+                                notify='while read -r serial stamp; do wget -T 30 -q -O /dev/null "'+target+'?serial=$serial&stamp=$stamp" || exit 1; done'
                                 command=monitor+' | tee /tmp/dot-lab-reload.log | '+awk+' | '+notify
                                 # The native UART requires one physical shell
                                 # line; preserve the AWK program exactly via
@@ -276,7 +279,7 @@ def main():
                                 cpu=checked(vm,'pid=$(systemctl show weft-qemu-test.service -p MainPID --value); getconf CLK_TCK 2>/dev/null && cat /proc/$pid/stat || true',120)
                                 result={'signals':matching_signals(raw,path),'callbacks':collector.snapshot(),
                                         'cpu':process_cpu(cpu),
-                                        'health':json.loads(checked(vm,'curl -fsS --max-time 30 http://127.0.0.1:18765/api/health')),
+                                        'health':json.loads(checked(vm,'wget -T 30 -q -O - http://127.0.0.1:18765/api/health')),
                                         'hostNowMs':time.monotonic_ns()/1e6}
                             elif op=='perf-fast-page':
                                 result=read_dense_page(vm,cmd.get('relative'))
@@ -328,7 +331,7 @@ def main():
                                     (out/'network-diagnostic.json').write_text(json.dumps(report,indent=2)+'\n')
                             elif op=='health':
                                 # Diagnostics are emitted only on guest loopback.
-                                result=json.loads(checked(vm,'curl -fsS --max-time 30 http://127.0.0.1:18765/api/health'))
+                                result=json.loads(checked(vm,'wget -T 30 -q -O - http://127.0.0.1:18765/api/health'))
                             elif op=='quit':emit({'ok':True,'result':True});break
                             else:raise ValueError('unsupported native operation')
                             emit({'ok':True,'result':result})

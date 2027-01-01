@@ -5,50 +5,9 @@ on:
     branches: [ci/native-weft-perf-uart]
 permissions:
   contents: read
+  actions: read
 jobs:
-  arm:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: bxff/weft
-          ref: 397bd0004900847f7656fc4d646f463d8eda87a5
-          persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          path: lab
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: 1.97.1
-          targets: aarch64-unknown-linux-musl
-      - uses: mlugg/setup-zig@v2
-        with:
-          version: 0.15.2
-      - name: Build exact source ARM companion without publishing a release
-        working-directory: device
-        run: |
-          set -euo pipefail
-          cargo +1.97.1 install --locked cargo-zigbuild --version 0.20.1
-          cargo +1.97.1 zigbuild --locked --no-default-features --release --target aarch64-unknown-linux-musl
-          mkdir "$RUNNER_TEMP/arm"
-          cp target/aarch64-unknown-linux-musl/release/rmsyncd "$RUNNER_TEMP/arm/rmsyncd-aarch64"
-          zig cc -target aarch64-linux-musl -static -O2 -pthread "$GITHUB_WORKSPACE/lab/ci/guest-loopback-relay.c" -o "$RUNNER_TEMP/arm/relay-proxy-aarch64"
-          cd "$RUNNER_TEMP/arm"
-          readelf -h rmsyncd-aarch64 | grep -E 'Machine:.*AArch64'
-          if readelf -l rmsyncd-aarch64 | grep -q INTERP; then exit 1; fi
-          readelf -h relay-proxy-aarch64 | grep -E 'Machine:.*AArch64'
-          if readelf -l relay-proxy-aarch64 | grep -q INTERP; then exit 1; fi
-          sha256sum rmsyncd-aarch64 relay-proxy-aarch64 > SHA256SUMS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: weft-test-arm
-          path: ${{ runner.temp }}/arm
-          if-no-files-found: error
-          retention-days: 3
   native-sync:
-    needs: arm
     runs-on: ubuntu-24.04
     timeout-minutes: 110
     steps:
@@ -86,6 +45,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: weft-test-arm
+          github-token: ${{ github.token }}
+          run-id: 53099065757
           path: ${{ runner.temp }}/arm
       - name: Verify test binary
         run: cd "$RUNNER_TEMP/arm" && sha256sum -c SHA256SUMS
