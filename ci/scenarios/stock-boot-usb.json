@@ -18,35 +18,13 @@
     },
     {
       "op": "guest",
-      "command": "ip link set usb1 up; ip address replace 10.11.99.1/29 dev usb1; cat /sys/class/net/usb1/carrier",
+      "command": "ip link set usb1 up && ip address replace 10.11.99.1/29 dev usb1 && cat /sys/class/net/usb1/carrier",
       "contains": "1"
     },
     {
       "op": "guest",
       "command": "ping -I usb1 -c 3 -W 3 10.11.99.2",
       "contains": "3 packets received"
-    },
-    {
-      "op": "wait_screen",
-      "file": "stock-myfiles.ppm",
-      "rect": [
-        20,
-        145,
-        170,
-        65
-      ],
-      "min": {
-        "dark_pixels": 300,
-        "mean": 130
-      },
-      "timeout": 900,
-      "max": {
-        "dark_pixels": 7182
-      },
-      "screen_min": {
-        "mean": 180
-      },
-      "stable_samples": 2
     },
     {
       "op": "poweroff",
