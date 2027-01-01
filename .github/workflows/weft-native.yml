@@ -2,7 +2,7 @@ name: Weft live stock Paper Pro integration
 on:
   workflow_dispatch:
   push:
-    branches: [ci/native-editor-observer]
+    branches: [ci/native-editor-observer-665]
 permissions:
   contents: read
   actions: read
@@ -44,13 +44,21 @@ jobs:
           name: weft-test-arm
           github-token: ${{ github.token }}
           run-id: 53100687347
+          path: ${{ runner.temp }}/observer-arm
+      - uses: actions/download-artifact@v4
+        with:
+          name: weft-test-arm
+          github-token: ${{ github.token }}
+          run-id: 53107804507
           path: ${{ runner.temp }}/arm
-      - name: Verify test binary
-        run: cd "$RUNNER_TEMP/arm" && sha256sum -c SHA256SUMS
+      - name: Verify both exact test binaries
+        run: |
+          (cd "$RUNNER_TEMP/observer-arm" && sha256sum -c SHA256SUMS)
+          (cd "$RUNNER_TEMP/arm" && sha256sum -c SHA256SUMS)
       - uses: actions/checkout@v4
         with:
           repository: bxff/weft
-          ref: 397bd0004900847f7656fc4d646f463d8eda87a5
+          ref: 014f9dd2b2c3904c689807c647c2d4b37adbab07
           path: weft
           persist-credentials: false
       - uses: ./weft/.github/actions/postgres
@@ -79,7 +87,7 @@ jobs:
           PAPERPRO_TEST_ARTIFACTS: ${{ github.workspace }}/ci-artifacts/paperpro-weft
           PAPERPRO_TEST_MACHINE: weft-ci-synthetic
           PAPERPRO_TEST_BINARY: ${{ runner.temp }}/arm/rmsyncd-aarch64
-          PAPERPRO_TEST_PAGE_OBSERVER: ${{ runner.temp }}/arm/page-observer-aarch64
+          PAPERPRO_TEST_PAGE_OBSERVER: ${{ runner.temp }}/observer-arm/page-observer-aarch64
           PAPERPRO_TEST_RELAY_PROXY: ${{ runner.temp }}/arm/relay-proxy-aarch64
         run: |
           cp ../ci/weft-native.e2e.ts e2e/paperpro-native.e2e.ts
@@ -91,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: synthetic-native-weft-evidence
+          name: synthetic-native-weft-editor-665
           # Do not upload profiles, pairing keys, raw guest disks or vendor files.
           path: |
             ci-artifacts/paperpro-weft/summary.json

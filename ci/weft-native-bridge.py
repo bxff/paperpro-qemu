@@ -172,6 +172,13 @@ def main():
                     classes=[value for token,value in known.items() if token.lower() in diagnostic['stdout'].lower()]
                     (out/'startup-diagnostic.json').write_text(json.dumps({'state':lines,'error_classes':classes},indent=2)+'\n')
                     raise RuntimeError(f'actual receiver failed startup: {lines}, {classes}') from None
+                # Track only bus-daemon match rules, not application data.
+                if observer is not None:
+                    match_rules=["type='method_call',interface='org.freedesktop.DBus',member='AddMatch'",
+                                 "type='method_call',interface='org.freedesktop.DBus',member='RemoveMatch'"]
+                    monitor='dbus-monitor --system '+' '.join(shlex.quote(r) for r in match_rules)
+                    checked(vm,'systemd-run --unit=dot-weft-match-monitor --property=Type=simple /bin/sh -c '+shlex.quote(monitor+' >/tmp/dot-weft-match.log 2>&1'),120)
+                    vm.wait_guest_command('systemctl is-active dot-weft-match-monitor.service | grep -Fx active',timeout=60)
                 native.enable_synthetic(vm,ROOT/'ui-inspector/enable-qml.so')
                 ctl=UIController(UartClient(vm),vm.tap,vm.drag)
                 is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
@@ -246,6 +253,31 @@ def main():
                                 stat=checked(vm,f"stat -c 'PAGE_INODE %i' {path}",90)
                                 match=re.search(r'^PAGE_INODE ([0-9]+)$',stat,re.MULTILINE)
                                 result={'events':lines,'pageInode':int(match.group(1)) if match else None}
+                                # Identify only the current editor's unique bus connections.
+                                pid=checked(vm,'systemctl show xochitl.service -p MainPID --value',90).strip()
+                                listing=vm.guest_run('busctl --system --no-pager --no-legend list',timeout=90)
+                                owners=[]
+                                for line in listing['stdout'].splitlines():
+                                    fields=line.split()
+                                    if len(fields)>=2 and re.fullmatch(r':[0-9]+\.[0-9]+',fields[0]) and fields[1]==pid:
+                                        owners.append(fields[0])
+                                rules=vm.guest_run('cat /tmp/dot-weft-match.log',timeout=120)
+                                active=None; edits=[]
+                                for line in rules['stdout'].splitlines():
+                                    if line.startswith('method call '):
+                                        sender=re.search(r'sender=(:[0-9]+\.[0-9]+)',line)
+                                        member=re.search(r'member=(AddMatch|RemoveMatch)',line)
+                                        active=(sender.group(1),member.group(1)) if sender and member and sender.group(1) in owners else None
+                                    elif active and re.match(r'^\s+string "',line):
+                                        rule=re.match(r'^\s+string "(.*)"$',line)
+                                        if rule:
+                                            # Synthetic guest only; retain relevant subscription rules.
+                                            value=rule.group(1)
+                                            if any(x in value.lower() for x in ('sync','documentfinished',"type='signal'")):
+                                                edits.append({'connection':active[0],'operation':active[1],'rule':value})
+                                        active=None
+                                result['editorMatchEvidence']={'editorPid':pid if pid.isdigit() else None,'connections':owners,'events':edits,'listStatus':listing.get('returncode'), 'monitorStatus':rules.get('returncode')}
+
                             elif op=='reload-evidence':
                                 path=relative_page(cmd.get('relative'))
                                 if not monitor_started:raise ValueError('reload monitor not started')
@@ -253,6 +285,11 @@ def main():
                                 from weft_perf_metrics import matching_signals
                                 signals=matching_signals(raw,path)
                                 result={'document_finished_count':sum('member=documentFinished' in line for line in raw.splitlines() if line.startswith('signal ')),'exact_relative_path_count':len(signals)}
+                                owner=vm.guest_run('busctl --system --no-pager call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s no.remarkable.sync',timeout=90)
+                                member_owner=re.search(r'"(:[0-9]+\.[0-9]+)"',owner['stdout'])
+                                result['serviceOwner']=member_owner.group(1) if member_owner else None
+                                result['documentFinishedSenders']=[m.group(1) for line in raw.splitlines() if line.startswith('signal ') and 'member=documentFinished' in line for m in [re.search(r'sender=(:[0-9]+\.[0-9]+)',line)] if m]
+
                             elif op=='perf-monitor':
                                 path=relative_page(cmd.get('relative'))
                                 if monitor_started:raise ValueError('reload monitor already started')
