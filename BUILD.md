@@ -61,3 +61,17 @@ repeats after a genuine native disconnect/reconnect. No public listener or
 internet access is introduced. The Wi-Fi case is verified on 3.29.1.0 with
 25 steps and two HTTP responses; this is the network prerequisite for, not
 proof of, actual paired Weft synchronization.
+
+## Native Weft integration (experimental CI)
+
+The separately dispatched **Weft live stock Paper Pro integration** workflow
+builds the pinned Weft ARM receiver and real browser against a synthetic
+private relay. The actual stock guest loads the binary/profile through the
+isolated loopback service, uses its original Xochitl and system D-Bus, and
+receives two browser edits. The test then disconnects native Wi-Fi, writes a
+real pen stroke and requires convergence after reconnect. The disposable
+snapshot runtime-masks original rm-sync while Weft owns its D-Bus name; it does
+not modify any stock executable or contact reMarkable Cloud. This is an
+experimental test case until the workflow passes; it is not proof of paired
+reMarkable Cloud co-existence. It never uploads profiles, keys, binaries from
+vendor firmware, or guest images.

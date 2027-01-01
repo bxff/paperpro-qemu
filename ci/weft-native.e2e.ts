@@ -1,0 +1,109 @@
+// Copied into a clean pinned Weft checkout for the integration workflow.
+// Real browser, private test relay, ARM companion and stock QEMU editor.
+import { expect, type Page } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { once } from 'node:events'
+import { button, createLibrary, createItem, openNotebook, addText, test } from './notebook'
+import { place } from '../apps/web/src/lib/library-link'
+import { RmDocument } from '../packages/rm-format/src/index'
+import { RefResolver } from '../packages/sync-engine/src/refs'
+import { notebookAppend } from './v3'
+
+test.use({ serviceWorkers: 'block', trace: 'off', screenshot: 'off', video: 'off' })
+const timeout = 180_000
+function pens(bytes: Buffer) {
+    const doc = RmDocument.parse(bytes)
+    const refs = new RefResolver(doc)
+    return [...doc.tree().walk()].flatMap(([id, item]) => {
+        if (item.kind !== 'line') return []
+        const ref=refs.toRef(id)
+        if (!ref) throw Error('Line without author')
+        return [{id:ref, color:item.color, tool:item.tool, width:item.thicknessScale, points:item.points}]
+    })
+}
+async function exported(page: Page) {
+    await page.getByTestId('main-menu.button').click()
+    await page.getByRole('menuitem', { name:'File', exact:true }).hover()
+    const download=page.waitForEvent('download')
+    await page.getByText('Download .rm (reMarkable)').click()
+    return readFileSync(await (await download).path())
+}
+function required(name: string) {
+    const value=process.env[name]; if (!value) throw Error(`Missing ${name}`);return value
+}
+class Bridge {
+    child: ReturnType<typeof spawn>
+    response: {resolve:(v:any)=>void,reject:(e:Error)=>void}|undefined
+    queued: any[]=[]
+    ended=false
+    constructor(args: string[]) {
+        this.child=spawn('python3',args,{stdio:['pipe','pipe','inherit']})
+        createInterface({input:this.child.stdout!}).on('line',line=>{
+            try {
+                const data=JSON.parse(line);if(this.response){const active=this.response;this.response=undefined;active.resolve(data)}else this.queued.push(data)
+            } catch {if(this.response){this.response.reject(Error('Invalid bridge JSON'));this.response=undefined}}
+        })
+        this.child.on('exit',(code,signal)=>{this.ended=true;if(this.response){this.response.reject(Error(`Native bridge exited ${code??signal}`));this.response=undefined}})
+        this.child.on('error',error=>{this.ended=true;if(this.response){this.response.reject(error);this.response=undefined}})
+    }
+    receive(ms:number) {
+        if(this.queued.length)return Promise.resolve(this.queued.shift())
+        if(this.ended)return Promise.reject(Error('Native bridge ended'))
+        if(this.response)throw Error('Concurrent bridge requests are not supported')
+        return new Promise<any>((resolve,reject)=>{
+            const timer=setTimeout(()=>{this.response=undefined;reject(Error('Native QEMU bridge timed out'))},ms)
+            this.response={resolve:v=>{clearTimeout(timer);resolve(v)},reject:e=>{clearTimeout(timer);reject(e)}}
+        })
+    }
+    async request(command: object,ms=timeout) {
+        this.child.stdin!.write(JSON.stringify(command)+'\n')
+        const r=await this.receive(ms);if(!r.ok)throw Error(r.error??'Native action failed');return r.result
+    }
+    async close() {
+        if(this.ended)return
+        try{await this.request({op:'quit'},10_000)}catch{}
+        if(this.ended)return
+        const exited=once(this.child,'exit');const timer=setTimeout(()=>this.child.kill('SIGKILL'),300_000)
+        try{const [code]=await exited;if(code!==0)throw Error(`Native bridge did not shut down cleanly: ${code}`)}finally{clearTimeout(timer)}
+    }
+}
+
+test('stock Paper Pro downloads browser ink and publishes real offline pen ink after Wi-Fi reconnect',async({page,baseURL})=>{
+    test.setTimeout(2_400_000)
+    if(!baseURL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL))throw Error('Private relay required')
+    const root=required('PAPERPRO_REPO'),artifacts=required('PAPERPRO_TEST_ARTIFACTS')
+    const profilePath=join(artifacts,'private-fixture-profile.json');mkdirSync(artifacts,{recursive:true})
+    await createLibrary(page)
+    const name='Paper Pro live scratch';await createItem(page,name);await openNotebook(page,name)
+    await expect.poll(()=>!!place(new URL(page.url()).hash)?.page).toBe(true)
+    const spot=place(new URL(page.url()).hash);if(!spot?.scope||!spot.page||spot.kind!=='app')throw Error('Missing native page address')
+    const relative=spot.id+'/'+spot.page+'.rm'
+    const save=async(text:string)=>{
+        const response=page.waitForResponse(r=>r.ok()&&notebookAppend(r.request(),spot.scope!),{timeout})
+        await addText(page,text);await response;await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
+    }
+    await save('Browser first');const first=pens(await exported(page));expect(first.length).toBeGreaterThan(0)
+    await button(page,'Close').click();await page.getByRole('link',{name:'Settings'}).click();await button(page,'Add tablet').click()
+    const profile=page.waitForEvent('download');await button(page,'Save tablet profile').click()
+    writeFileSync(profilePath,readFileSync((await(await profile).path())!),{mode:0o600,flag:'wx'})
+    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--artifacts',join(artifacts,'guest')])
+    const nativePens=async()=>{const r=await bridge.request({op:'page',relative});return r?pens(Buffer.from(r.base64,'base64')):[]}
+    try {
+        const ready=await bridge.receive(900_000);expect(ready.ready).toBe(true);expect(ready.actual_stock_editor).toBe(true)
+        await expect.poll(nativePens,{timeout}).toEqual(first)
+        const opened=await bridge.request({op:'open',label:name},600_000);expect(opened.controls).toBeGreaterThan(0)
+        await page.goto('/library');await openNotebook(page,name);await save('Browser second')
+        const second=pens(await exported(page));expect(second.length).toBeGreaterThan(first.length)
+        await expect.poll(nativePens,{timeout}).toEqual(second)
+        await bridge.request({op:'offline'});await bridge.request({op:'stroke'})
+        await expect.poll(async()=> (await nativePens()).length,{timeout}).toBeGreaterThan(second.length)
+        const offline=await nativePens();expect(pens(await exported(page))).toEqual(second)
+        await bridge.request({op:'online'},600_000)
+        await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
+        await expect.poll(async()=>pens(await exported(page)),{timeout}).toEqual(offline)
+        writeFileSync(join(artifacts,'summary.json'),JSON.stringify({firstStrokes:first.length,secondStrokes:second.length,offlineStrokes:offline.length,actualStockEditor:true,firmware:ready.firmware,binarySha256:ready.binary_sha256},null,2)+'\n')
+    } finally {await bridge.close()}
+})

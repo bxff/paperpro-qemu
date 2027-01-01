@@ -22,13 +22,15 @@ def files():
            'evidence/qml-context-minimal.json','evidence/qml-ui-raw.json',
            'evidence/qml-ui-after-raw.json']
     fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('test-*.py'))
-    for pattern in ('ci/*.py','ci/*.sh','ci/scenarios/*.json',
+    for pattern in ('ci/*.py','ci/*.sh','ci/*.ts','ci/scenarios/*.json',
                     'ui-inspector/*.py','ui-inspector/*.S','ui-inspector/*.sh',
                     'ui-inspector/README.md'):
         fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob(pattern))
     result={name:name for name in fixed}
     source='ci/github-firmware-matrix.yml' if (ROOT/'ci/github-firmware-matrix.yml').is_file() else '.github/workflows/firmware-matrix.yml'
     result[source]='.github/workflows/firmware-matrix.yml'
+    integration='ci/github-weft-native.yml' if (ROOT/'ci/github-weft-native.yml').is_file() else '.github/workflows/weft-native.yml'
+    if (ROOT/integration).is_file():result[integration]='.github/workflows/weft-native.yml'
     return result
 
 def export(out):
