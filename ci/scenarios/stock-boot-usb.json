@@ -13,7 +13,7 @@
     },
     {
       "op": "wait_guest_command",
-      "command": "test \"$(cat /sys/class/usb_role/ci_hdrc.0-role-switch/role)\" = device && test \"$(cat /sys/class/udc/ci_hdrc.0/state)\" = configured",
+      "command": "r=$(cat /sys/class/usb_role/ci_hdrc.0-role-switch/role); s=$(cat /sys/class/udc/ci_hdrc.0/state); echo \"role=$r udc=$s\"; test \"$r\" = device && test \"$s\" = configured",
       "timeout": 300
     },
     {

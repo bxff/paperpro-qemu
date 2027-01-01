@@ -149,7 +149,7 @@ jobs:
           FIRMWARE: ${{ matrix.version }}
         run: |
           set +e
-          python3 ci/run-case.py --scenario ci/scenarios/stock-boot-usb.json --fresh --firmware "$FIRMWARE" --machine ci-usb --artifacts ci-artifacts/usb --usb --timeout 2400
+          python3 ci/run-case.py --scenario ci/scenarios/stock-boot-usb.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-usb --artifacts ci-artifacts/usb --usb --timeout 2400
           usb=$?
           if test "$usb" = 0; then python3 ci/check-network-pcap.py ci-artifacts/usb/usb.pcap --icmp-roundtrips 3 > ci-artifacts/usb/packet-summary.json || usb=$?; fi
           if test "$FIRMWARE" = 3.29.1.0; then
