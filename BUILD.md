@@ -49,5 +49,4 @@ peripheral register test is not a claim of physical hardware fidelity.
 
 The emulator and QEMU bases are pinned to the katadelos repositories above.
 QEMU changes retain their original per-file SPDX/license notices and the
-upstream QEMU licensing terms. The private development patch bundle contains
-no vendor firmware or private notebooks. See [component licensing](LICENSES/README.md) for the current review and the public release blocker.
+upstream QEMU licensing terms. This source-only patch bundle contains no vendor firmware or private notebooks. See [component licensing](LICENSES/README.md) for original contributions and the upstream wrapper distinction.

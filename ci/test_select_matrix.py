@@ -1,0 +1,16 @@
+import importlib.util,json,unittest
+from pathlib import Path
+spec=importlib.util.spec_from_file_location('select_matrix',Path(__file__).with_name('select-matrix.py')); mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+class MatrixBatchTests(unittest.TestCase):
+    def setUp(self):self.rows=json.loads((Path(__file__).resolve().parents[1]/'evidence/paperpro-firmware-catalog-all.json').read_text())
+    def test_full_matrix_and_batches(self):
+        full=mod.select(self.rows,'all')['include']; batches=[]
+        for start in range(0,len(full),16):batches.extend(mod.select(self.rows,'all',start,16)['include'])
+        self.assertEqual(full,batches);self.assertEqual(len(full),69);self.assertEqual(len({x['key'] for x in full}),69)
+    def test_smoke_and_lanes(self):
+        self.assertEqual(len(mod.select(self.rows,'smoke')['include']),3)
+        self.assertEqual(len(mod.select(self.rows,'stable')['include']),24);self.assertEqual(len(mod.select(self.rows,'beta')['include']),45)
+    def test_invalid(self):
+        for args in [('all',-1,10),('all',0,0),('all',1000,20),('all',0,257)]:
+            with self.assertRaises(ValueError):mod.select(self.rows,*args)
+if __name__=='__main__':unittest.main()

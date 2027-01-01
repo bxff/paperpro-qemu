@@ -1,5 +1,4 @@
-# Draft for .github/workflows/firmware-matrix.yml in the eventual separate repo.
-# Not yet installed or run by GitHub Actions. No vendor binaries are committed.
+# Exact-object native compatibility CI. No vendor binaries are committed.
 name: Stock Paper Pro compatibility
 on:
   workflow_dispatch:
@@ -14,6 +13,14 @@ on:
         type: choice
         options: [native-ui, full]
         default: native-ui
+      offset:
+        description: Start index within the selected lane (zero-based)
+        type: number
+        default: 0
+      count:
+        description: Maximum number of objects to test in this batch
+        type: number
+        default: 256
   push:
     branches: [main, master]
 permissions:
@@ -33,10 +40,12 @@ jobs:
       - id: catalog
         env:
           LANE: ${{ inputs.lane || 'smoke' }}
+          OFFSET: ${{ inputs.offset || 0 }}
+          COUNT: ${{ inputs.count || 256 }}
         run: |
           python3 ci/firmware-matrix.py > /tmp/matrix.json
           # Keep exact beta and stable keys distinct, even for shared version strings.
-          echo "matrix=$(jq -c --arg lane "$LANE" '{include:[.include[]|select($lane=="all" or .channel==$lane or ($lane=="smoke" and .channel=="stable" and (.version=="3.14.1.10" or .version=="3.27.1.0" or .version=="3.29.1.0")))|{version,channel,key}]}' /tmp/matrix.json)" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(python3 ci/select-matrix.py /tmp/matrix.json --lane "$LANE" --offset "$OFFSET" --count "$COUNT")" >> "$GITHUB_OUTPUT"
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -68,7 +77,7 @@ jobs:
     timeout-minutes: 240
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 16
       matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
@@ -210,7 +219,7 @@ jobs:
           if test -s "$fixtures/sd_w61x_v1.bin.se"; then args+=(--wifi-firmware "$fixtures/sd_w61x_v1.bin.se"); fi
           if test -s "$fixtures/uartspi_n61x_v1.bin.se"; then args+=(--bt-firmware "$fixtures/uartspi_n61x_v1.bin.se"); fi
           if test "$FIRMWARE" = "3.29.1.0"; then args+=(--trace-reopen); fi
-          if test "$FIRMWARE" = "3.14.1.10"; then args+=(--clock icount2 --minimum-uptime 120 --dismiss-label Close --dismiss-tooltip "Quick settings"); fi
+          if [[ "$FIRMWARE" == 3.14.* ]]; then args+=(--clock icount2 --minimum-uptime 120 --dismiss-label Close --dismiss-tooltip "Quick settings"); fi
           python3 ci/native-ui-case.py "${args[@]}"
       - uses: actions/upload-artifact@v4
         if: always()

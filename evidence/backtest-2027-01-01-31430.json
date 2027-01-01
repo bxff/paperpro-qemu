@@ -1,0 +1,12 @@
+{
+  "key": "remarkable-ct-prototype-image-3.14.3.0-ferrari-public.swu",
+  "version": "3.14.3.0",
+  "channel": "stable",
+  "status": "pass",
+  "xochitl_sha256": "52d7eba45ee360cef279bdc42d9025f1a3acac4679ba957c6bab5eb3bfbaf6f2",
+  "firmware_sha256": "ad1c28c9031f0b14a6a897b50ccfd402e6c0711d5d129edd8cfa03879d473073",
+  "semantic_nodes": 16,
+  "editor_screenshot_sha256": "48bf99c2872c1fc8accce56f373b366c7c55e8ee3aaa98776a574c9304755bb1",
+  "clean_shutdown": true,
+  "finished": 1798766901.5582976
+}

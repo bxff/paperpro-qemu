@@ -1,0 +1,11 @@
+# Independently fetched vendor firmware, synthetic guest images and build output.
+/repo/
+/ci-artifacts/
+*.swu
+*.img
+*.qcow2
+*.raw
+*.bin
+*.pcap
+*.so
+__pycache__/

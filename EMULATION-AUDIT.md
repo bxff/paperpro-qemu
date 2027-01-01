@@ -611,3 +611,7 @@ and Wi-Fi initialization verified. Historical optical/physical
 calibration, actual real-tablet adapter use, protected Bluetooth/NFC
 application peer, upgrade/secure provisioning, and complete 69-object
 remote backtest remain explicit limits. No hardware-perfect claim.
+
+### Additional stock firmware backtest, 2027-01-01
+
+The official catalog's 69 exact object keys (24 stable, 45 beta; 59 distinct version numbers) all passed a fresh vendor HEAD/ETag/Content-Length check. Of these, 48 have vendor SHA metadata, 14 have independent pinned registry digests, and seven have only official object identity (the SHA is measured on actual download). HEAD qualification is not execution coverage. The historical 3.14.3.0 stable object additionally booted the exact stock editor, made a Quick sheet through the native UI, exposed 16 semantic controls, and shut down cleanly. Its original and prepared Xochitl SHA-256 match; screenshot and catalog provenance are recorded in the source-only evidence directory. The remaining cases are not claimed to pass.

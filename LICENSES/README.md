@@ -1,8 +1,5 @@
-# Component licensing (release candidate)
+# Component licensing
 
-- The QEMU hardware-model changes in `peripheral-models.patch` are intended for the pinned QEMU fork and retain its per-file notices. The new hardware-model source files carry `GPL-2.0-or-later`; see `GPL-2.0.txt` and the upstream [QEMU source license](https://www.qemu.org/docs/master/about/license.html).
-- The separate [eink-emulator wrapper](https://github.com/katadelos/eink-emulator) is fetched from its pinned upstream revision. The wrapper has no declared repository-level license at that revision. Do not infer its license from QEMU or redistribute the wrapper checkout. `cloud-lab-guest.patch` is a private development patch pending a redistribution review. It must not be included in a public release until this is resolved.
-- Original harness and test code will receive an explicit open-source license at release. No third-party copyright or license is changed by this notice.
-- Vendor firmware, Xochitl, bootloader binaries, radio/pen/NFC/panel images, guest disks and physical device credentials are not included. CI requests official vendor objects at runtime, checks exact identities, and publishes only test metadata/logs/synthetic captures. These images retain their original terms.
-
-This is a record of the source inspection, not a legal determination or permission to redistribute third-party code.
+- Original Paper Pro hardware-model changes, harness, tests, and documentation in this repository are released under **GPL-2.0-or-later**. The QEMU patch retains upstream per-file notices. See `GPL-2.0.txt` and the upstream [QEMU source license](https://www.qemu.org/docs/master/about/license.html).
+- The [eink-emulator Python wrapper](https://github.com/katadelos/eink-emulator) is fetched separately from its pinned upstream revision. Its upstream repository has no declared top-level license at that revision. Our integration patch contains modifications for local application to that checkout; our license covers our original contributions only, and does not grant rights to the upstream wrapper or its original code. No upstream wrapper checkout is redistributed here.
+- Vendor firmware, Xochitl, bootloader binaries, radio/pen/NFC/panel images, guest disks and physical-device credentials are not included. CI requests official vendor objects at runtime, checks exact identities, and publishes only synthetic test evidence and logs. Vendor images retain their original terms.
