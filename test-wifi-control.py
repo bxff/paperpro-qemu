@@ -102,6 +102,8 @@ try:
     # GET_HW_SPEC before function init cannot magically work.
     host_cmd(3,7,b"\0"*63)
     assert read_reply()==(0x8003,7,1,b"")
+    host_cmd(0xa9,79,b"")  # actual launch stock header-only FUNC_INIT
+    assert read_reply()==(0x80a9,79,0,b"")
     init_tlvs=struct.pack("<HHB3xHHHH",0x0263,4,1,0x026f,4,4096,0)
     # Legacy stock sends only BootTimeCfg: no host RX capacity TLV.
     host_cmd(0xa9,80,init_tlvs[:8])

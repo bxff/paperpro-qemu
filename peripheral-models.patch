@@ -3181,10 +3181,10 @@ index 0000000..c2ac0a4
 +type_init(fusb_register_types)
 diff --git a/hw/sd/nxp-w61x-sdio.c b/hw/sd/nxp-w61x-sdio.c
 new file mode 100644
-index 0000000..df171b6
+index 0000000..24a795a
 --- /dev/null
 +++ b/hw/sd/nxp-w61x-sdio.c
-@@ -0,0 +1,1443 @@
+@@ -0,0 +1,1445 @@
 +/* NXP SD9177 (IW61x) SDIO transport/control model for reMarkable Paper Pro.
 + * Standard SDIO enumeration and firmware transfer comparison. Optional
 + * bounded host-command transport; no vendor firmware execution or RF model.
@@ -3996,16 +3996,18 @@ index 0000000..df171b6
 +    /* These are the model's command capabilities, not a claim to have
 +     * executed the downloaded vendor firmware. RF and data commands
 +     * deliberately return a normal firmware error until implemented. */
-+    if (cmd == W61X_CMD_FUNC_INIT && (cmd_len == 16 || cmd_len == 24) &&
-+        lduw_le_p(p + 12) == 0x0263 && lduw_le_p(p + 14) == 4 &&
-+        p[16] <= 1 &&
-+        (cmd_len == 16 ||
-+         (lduw_le_p(p + 20) == 0x026f && lduw_le_p(p + 22) == 4 &&
-+          lduw_le_p(p + 24) >= W61X_HEADER_BYTES && !lduw_le_p(p + 26)))) {
-+        /* Older stock (3.27) sends only BootTimeCfg, while current stock
-+         * adds host RX capacity. The optional later TLV is validated,
-+         * not required in the older protocol. Zero means unspecified. */
-+        s->boot_optimization = p[16];
++    if (cmd == W61X_CMD_FUNC_INIT &&
++        (cmd_len == 8 ||
++         ((cmd_len == 16 || cmd_len == 24) &&
++          lduw_le_p(p + 12) == 0x0263 && lduw_le_p(p + 14) == 4 &&
++          p[16] <= 1 &&
++          (cmd_len == 16 ||
++           (lduw_le_p(p + 20) == 0x026f && lduw_le_p(p + 22) == 4 &&
++            lduw_le_p(p + 24) >= W61X_HEADER_BYTES && !lduw_le_p(p + 26)))))) {
++        /* Launch stock sends the header-only FUNC_INIT. 3.27 adds
++         * BootTimeCfg and current stock adds host RX capacity. These
++         * exact wire shapes are validated; absent options are unspecified. */
++        s->boot_optimization = cmd_len != 8 ? p[16] : 0;
 +        s->host_rx_size = cmd_len == 24 ? lduw_le_p(p + 24) : 0;
 +        s->initialized = true;
 +        result = 0;

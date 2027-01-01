@@ -57,6 +57,36 @@ def exercise(vm,directory,key,known,ssh_port,host_binary,arm_binary,out,record):
     forward=None
     try:
         case.enable_synthetic(vm,helper)
+        # The physical adapter refuses input without a current PID's native
+        # display-state event. A fresh editor may not have emitted one yet.
+        # In the disposable emulator, exercise the stock power button to
+        # establish a genuine state transition; never manufacture journal data.
+        def display():
+            r=subprocess.run([*prefix,'display-state'],capture_output=True,text=True,env=env,timeout=60)
+            (out/'display-state-last.json').write_text(json.dumps({'returncode':r.returncode,'state':r.stdout.strip(),'diagnostic':r.stderr[-500:]},indent=2)+'\n')
+            return r.stdout.strip() if r.returncode==0 else None
+        def wait_display(timeout=180):
+            end=time.monotonic()+timeout
+            while time.monotonic()<end:
+                state=display()
+                if state in ('Normal','LightSleep','DeepSleep'):return state
+                time.sleep(2)
+            raise RuntimeError('no real stock display-state event observed')
+        state=display()
+        if state not in ('Normal','LightSleep','DeepSleep'):
+            vm.key('power')
+            state=wait_display()
+        if state in ('LightSleep','DeepSleep'):
+            time.sleep(3)
+            vm.key('power')
+            state=wait_display()
+            if state!='Normal':
+                end=time.monotonic()+180
+                while state!='Normal' and time.monotonic()<end:
+                    time.sleep(2);state=display()
+        assert state=='Normal','stock display is not Normal'
+        assert run(['orientation']).strip()=='0','nonportrait guest'
+        record('actual stock display state Normal and portrait verified')
         local=new_port()
         forward=subprocess.Popen([real_ssh,'-F',str(cfg),'-N','-T','-o','ExitOnForwardFailure=yes','-L',f'127.0.0.1:{local}:127.0.0.1:3768','paperpro-ci'],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
         ui=['ui',str(ROOT/'ui-inspector'/'weft_backend.py'),str(local)]
