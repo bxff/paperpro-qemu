@@ -163,6 +163,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             firmware:ready.firmware,weftSha256:ready.binary_sha256,source:'014f9dd2b2c3904c689807c647c2d4b37adbab07',
             workload:'748 pinned paths, 16 incremental 22-path clipboards, 748–1078 prior strokes',
             excluded:'stock editor painting and physical display response',
+            instrumentation:'opt-in receiver substage counters in disposable exact #665 checkout; nested aggregate observations, not A/B',
             hostClock:'same-host monotonic key dispatch to first callback HTTP header; upper bound including monitor, shell, guest Wi-Fi; not the exact D-Bus emit time',
             guestClock:'rmsyncd Instant aggregate deltas; stages can overlap, no physical interpretation',
             rows,
@@ -217,6 +218,9 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             expect(after.signals.at(-1)?.serial).toBe(signal.serial)
             expect(after.signals.at(-1)?.guestRealtimeSeconds).toBe(signal.guestRealtimeSeconds)
             expect(after.health.reloadReceipts-before.health.reloadReceipts).toBeGreaterThanOrEqual(1)
+            for (const name of ['labSnapshotHttp','labSnapshotDecode','labPull','labReceivePage','labJournalWrite','labJournalDiskCommit','labCaptureScan']) {
+                if (!(name in observed.health.syncTimings)) throw Error('missing detailed receiver counter: '+name)
+            }
             rows.push({iteration:i+1,priorStrokes:previous.length,strokes:current.length,exactNative:true,
                 browser,hostDbusUpperMs:upper,callbackToBridgeResponseMs:observedAt-signal.hostArrivalMs,
                 guestSignalRealtimeSeconds:signal.guestRealtimeSeconds,matchingSignalCount:after.signals.length-before.signals.length,

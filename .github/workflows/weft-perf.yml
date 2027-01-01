@@ -2,7 +2,7 @@ name: Weft dense clipboard to D-Bus (QEMU)
 on:
   workflow_dispatch:
   push:
-    branches: [ci/native-weft-optimized-665]
+    branches: [ci/native-weft-receiver-trace-665]
 permissions:
   contents: read
 jobs:
@@ -30,6 +30,7 @@ jobs:
         working-directory: device
         run: |
           set -euo pipefail
+          python3 "$GITHUB_WORKSPACE/lab/ci/instrument-receiver.py" "$GITHUB_WORKSPACE"
           cargo +1.97.1 install --locked cargo-zigbuild --version 0.20.1
           cargo +1.97.1 zigbuild --locked --no-default-features --release --target aarch64-unknown-linux-musl
           mkdir "$RUNNER_TEMP/arm"
@@ -132,7 +133,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: synthetic-native-weft-optimized-665
+          name: synthetic-native-weft-receiver-trace-665
           # Do not upload profiles, pairing keys, raw guest disks or vendor files.
           path: |
             ci-artifacts/paperpro-weft/performance.json
