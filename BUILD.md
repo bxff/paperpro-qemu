@@ -50,3 +50,14 @@ peripheral register test is not a claim of physical hardware fidelity.
 The emulator and QEMU bases are pinned to the katadelos repositories above.
 QEMU changes retain their original per-file SPDX/license notices and the
 upstream QEMU licensing terms. This source-only patch bundle contains no vendor firmware or private notebooks. See [component licensing](LICENSES/README.md) for original contributions and the upstream wrapper distinction.
+
+## Isolated native service transport
+
+Run the synthetic `ci/native-service-transport.py` case with a prepared disposable
+stock machine and exact firmware version, choosing `--transport wifi` or
+`--transport usb`. It exercises the native stock network setup, sends requests
+to a locally created loopback HTTP server using QEMU guest forwarding, then
+repeats after a genuine native disconnect/reconnect. No public listener or
+internet access is introduced. The Wi-Fi case is verified on 3.29.1.0 with
+25 steps and two HTTP responses; this is the network prerequisite for, not
+proof of, actual paired Weft synchronization.

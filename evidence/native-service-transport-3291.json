@@ -1,0 +1,12 @@
+{
+  "firmware": "3.29.1.0",
+  "transport": "stock Wi-Fi over emulated SDIO NIC, restricted QEMU guest forwarding to host loopback",
+  "status": "pass",
+  "native_steps": 25,
+  "distinct_loopback_http_requests": 2,
+  "first_http": true,
+  "post_wifi_reassociation_http": true,
+  "clean_shutdown": true,
+  "wifi_pcap_sha256": "6fcbc00cab849cfd76c416cca196bece5a40f46fd137a3e8a7cacc38da9457df",
+  "limitations": "Synthetic HTTP endpoint, not authenticated Weft sync; no optical timing or physical RF qualification."
+}

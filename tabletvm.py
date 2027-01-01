@@ -10,6 +10,7 @@ import re
 import select
 import shlex
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -18,9 +19,30 @@ import uuid
 ROOT = Path(__file__).resolve().parent
 WIDTH, HEIGHT = 1620, 2160
 
+def isolated_nic(usb=False,wifi_ap=False,service_forward=None):
+    nic=('user,model=paperpro-usb,id=usb-lab,restrict=on,'
+         'net=10.11.99.0/29,host=10.11.99.2,dhcpstart=10.11.99.4') if usb else (
+         'user,model=paperpro-wifi,id=wifi-lab,restrict=on,net=10.11.98.0/24,host=10.11.98.2,dhcpstart=10.11.98.4' if wifi_ap else 'none')
+    if service_forward is None:return nic
+    if not (usb or wifi_ap):raise ValueError('a native isolated NIC is required for service forwarding')
+    def valid_pair(value):
+        return isinstance(value,(list,tuple)) and len(value)==2 and all(type(p) is int and 1<=p<=65535 for p in value)
+    if valid_pair(service_forward):pairs=[service_forward]
+    elif isinstance(service_forward,(list,tuple)) and 1<=len(service_forward)<=8 and all(valid_pair(p) for p in service_forward):pairs=service_forward
+    else:raise ValueError('service_forward must contain valid guest/host TCP port pairs')
+    if len({p[0] for p in pairs})!=len(pairs):raise ValueError('duplicate guest service port')
+    guest_ip='10.11.99.6' if usb else '10.11.98.100'
+    script=ROOT/'ci'/'loopback-forward.py'
+    # QEMU executes one fixed local helper per connection; only numeric ports
+    # are configurable. The guest still uses the original stock TCP stack.
+    for guest_port,host_port in pairs:
+        command=' '.join(shlex.quote(a) for a in (sys.executable,str(script),str(host_port)))
+        nic+=f',guestfwd=tcp:{guest_ip}:{guest_port}-cmd:{command.replace(chr(44),chr(44)*2)}'
+    return nic
+
 class TabletVM:
     def __init__(self, name, *, repo='repo', clock='icount2', usb=False,
-                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False):
+                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, service_forward=None):
         self.name = name
         self.repo = ROOT / repo
         self.artifacts = Path(artifacts or ROOT / 'ci-artifacts' / name).resolve()
@@ -32,6 +54,8 @@ class TabletVM:
         self.wifi_control = wifi_control
         self.wifi_station = wifi_station
         self.wifi_ap = wifi_ap
+        if service_forward is not None and not snapshot:raise ValueError("service forwarding requires a disposable snapshot")
+        self.service_forward = service_forward
         if self.wifi_ap and (not self.wifi_station or self.usb): raise ValueError("Wi-Fi AP requires station mode and separate Wi-Fi-only NIC")
         if self.wifi_station and not self.wifi_control: raise ValueError("station control requires command engine")
         self.panel_firmware = Path(panel_firmware).resolve() if panel_firmware else None
@@ -71,8 +95,7 @@ class TabletVM:
         self.close()
 
     def start(self):
-        nic = ('user,model=paperpro-usb,id=usb-lab,restrict=on,'
-               'net=10.11.99.0/29,host=10.11.99.2,dhcpstart=10.11.99.4') if self.usb else ('user,model=paperpro-wifi,id=wifi-lab,restrict=on,net=10.11.98.0/24,host=10.11.98.2,dhcpstart=10.11.98.4' if self.wifi_ap else 'none')
+        nic = isolated_nic(self.usb,self.wifi_ap,self.service_forward)
         argv = shlex.split(subprocess.check_output(
             ['./eink','run',self.name,'--headless','--dry-run','--','-nic',nic],
             cwd=self.repo, text=True).strip())

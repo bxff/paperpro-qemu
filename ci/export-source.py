@@ -18,7 +18,7 @@ def files():
            '.gitignore','README.md','BUILD.md','EMULATION-AUDIT.md','LICENSE','LICENSES/GPL-2.0.txt','LICENSES/README.md','evidence/codexctl-ferrari-registry.json',
            'evidence/paperpro-firmware-catalog-all.json','evidence/firmware-catalog-head-2027-01-01.json','evidence/backtest-2027-01-01-31430.json',
            'evidence/enabled-dt-nodes.tsv','evidence/enabled-dt-classified.tsv',
-           'evidence/native-results-2026-12-31.json','evidence/launch-native-ui.json','evidence/modern-native-reopen.json',
+           'evidence/native-results-2026-12-31.json','evidence/launch-native-ui.json','evidence/native-service-transport-3291.json','evidence/modern-native-reopen.json',
            'evidence/qml-context-minimal.json','evidence/qml-ui-raw.json',
            'evidence/qml-ui-after-raw.json']
     fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('test-*.py'))
