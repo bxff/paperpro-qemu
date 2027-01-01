@@ -52,3 +52,28 @@ Host observation decreased 64% across the same fixture; all 16 optimized observa
 The instrumented exact #665 [run 53109920028](https://github.com/bxff/paperpro-qemu/actions/runs/53109920028) verified all 16 native edits and exact D-Bus signals. [Trace data](../evidence/weft-browser-trace-665-3291-2027-01-01.json) show 199.8 ms median input to request, 935.29 ms median host observation upper bound, and 123.7 ms median local journal commit. Independent browser spans: tldraw insertion 16.3 ms; placement/frame 22.5 ms; page preparation to built batch 32.5 ms; native serialize span 15.05 ms; native reparse 6.75 ms; batch build completion through WASM `log.prepare` return 51.4 ms (including argument construction); seal return to IndexedDB completion 3.75 ms. The journal is primarily compute, not just waiting on IndexedDB. These are nested diagnostic spans; the lower overall measurement compared with the previous uninstrumented run is not a speedup claim. Further Rust/WASM tracing isolates reservation, native diff/replay, overlay reconciliation and record capture, body encoding/digest, packaging/compression and signing, on the unchanged exact #665 browser source. The receiver substage run 53111682397 builds an instrumented ARM binary separately.
 
 [Optimized editor diagnostic run 53110318802](https://github.com/bxff/paperpro-qemu/actions/runs/53110318802) passed exact 44 → 94 → 95 records with the 94 prior records unchanged. The [relevant synthetic file and match-registration evidence](../evidence/weft-stock-editor-observer-665-3291-2027-01-01.json) shows original inode 354 replaced with 357. Actual xochitl MainPID 978's four bus connections registered 23 AddMatch/RemoveMatch operations during the captured window (positive control, busctl and monitor both successful), none naming `no.remarkable.sync` or `documentFinished`. The actual sender `:1.34` matched the current well-known service owner. No xochitl read of the new inode occurred prior to manual reopen, and live ROI changed zero pixels; on reopen xochitl opened/read/closed inode 357, with 59,838 changed ROI pixels. This supports a subscription/activation difference in the unpaired synthetic editor session. It does **not** prove stock software lacks a reload callback, and must not be asserted as a physical tablet defect. A real paired device can have different account/service state; verify against a real tablet when authorized. Do not fabricate account status, inject a synthetic D-Bus signal, or modify the stock editor just to make the metric pass.
+
+## Optimized ARM receiver substage trace
+
+[Run 53111682397](https://github.com/bxff/paperpro-qemu/actions/runs/53111682397) passed all 16 exact native record and signal checks, final 1,100 strokes. Instrumented ARM binary SHA-256 `c2e61896ef93d5ca69325d0088c6661f106cf56d31916bf778f9fa3730cf1ca3`, disposable source based on #665. [Raw timing observations](../evidence/weft-receiver-trace-665-3291-2027-01-01.json) preserve the nested counters. Browser input→request 231.10 ms, host key dispatch→matching callback 1,089.81 ms.
+
+| Independent guest median (ms) | Time | Observations per paste |
+| --- | ---: | ---: |
+| Exchange | 158.76 | 2 |
+| HTTP inventory | 60.69 | 2 |
+| Inventory parse/validate | 0.54 | 2 |
+| Receive page including journal | 82.98 | 1 |
+| Verify/write incoming save | 17.17 | 1 |
+| Journal warm projection | 64.20 | 1 |
+| Disk commit | 35.60 | 3 |
+| Confirm inventory | 0.44 | 2 |
+| Local capture | 67.55 | 1 |
+| Capture file inventory | 0.062 | 1 |
+| Capture journal lock | 0 | 1 |
+| Capture preparation | 1.62 | 1 |
+| Capture journal | 66.22 | 1 |
+| Native install | 40.12 | 1 |
+| Replay (delivery path) | 4.71 | 1 |
+| D-Bus | 1.21 | 1 |
+
+First warm projection was 742.45 ms (real observed outlier). Warm projection and durable journal commit run in parallel in the existing branch, and capture journal includes more than the scanner. The counters are process aggregates and overlap; they are not an additive end-to-end duration or proof that disk writes can be removed. The direct optimization opportunity is avoiding repeated historical native page reconstruction/verification when the unchanged physical input is *already* certified by an exact prior proof, plus preserving the expensive current projection. No production changes or new speedup are claimed for diagnostics.
