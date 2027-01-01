@@ -1,0 +1,546 @@
+{
+  "firmware": "3.14.1.10",
+  "scope": "synthetic stock home, create menu and editor; not a personal tablet",
+  "snapshots": [
+    {
+      "snapshot": "d7faa0cad41190b3",
+      "source_sha256": "b14d5d15ad54f8207c8ec077610c3d010bd6d9cf965e6c7004744ddcd0f87c98",
+      "nodes": [
+        {
+          "id": 1,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            0,
+            0,
+            1620,
+            120
+          ]
+        },
+        {
+          "id": 2,
+          "label": "",
+          "role": "control",
+          "type": "IconButton_QMLTYPE_1789",
+          "enabled": true,
+          "bounds": [
+            0,
+            0,
+            121,
+            120
+          ]
+        },
+        {
+          "id": 3,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            652,
+            0,
+            316,
+            126
+          ]
+        },
+        {
+          "id": 4,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            1372,
+            28,
+            248,
+            64
+          ]
+        },
+        {
+          "id": 5,
+          "label": "",
+          "role": "control",
+          "type": "WifiIndicator_QMLTYPE_2343",
+          "enabled": true,
+          "bounds": [
+            1370,
+            45,
+            30,
+            30
+          ]
+        },
+        {
+          "id": 6,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            18,
+            120,
+            1602,
+            120
+          ]
+        },
+        {
+          "id": 7,
+          "label": "My files",
+          "role": "control",
+          "type": "QQuickMouseArea_QML_2287",
+          "enabled": true,
+          "bounds": [
+            28,
+            130,
+            205,
+            100
+          ]
+        },
+        {
+          "id": 8,
+          "label": "",
+          "role": "control",
+          "type": "Action",
+          "enabled": true,
+          "bounds": [
+            697,
+            1928,
+            112,
+            112
+          ]
+        },
+        {
+          "id": 9,
+          "label": "",
+          "role": "control",
+          "type": "Action",
+          "enabled": true,
+          "bounds": [
+            811,
+            1928,
+            112,
+            112
+          ]
+        }
+      ]
+    },
+    {
+      "snapshot": "7af43b46b041bab1",
+      "source_sha256": "c4eafd632867d052cb98a2f6d25a9cd7e93b6838e282fce2239c28378ca5a985",
+      "nodes": [
+        {
+          "id": 1,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": false,
+          "bounds": [
+            0,
+            0,
+            1620,
+            120
+          ]
+        },
+        {
+          "id": 2,
+          "label": "",
+          "role": "control",
+          "type": "IconButton_QMLTYPE_1789",
+          "enabled": false,
+          "bounds": [
+            0,
+            0,
+            121,
+            120
+          ]
+        },
+        {
+          "id": 3,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": false,
+          "bounds": [
+            652,
+            0,
+            316,
+            126
+          ]
+        },
+        {
+          "id": 4,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": false,
+          "bounds": [
+            1372,
+            28,
+            248,
+            64
+          ]
+        },
+        {
+          "id": 5,
+          "label": "",
+          "role": "control",
+          "type": "WifiIndicator_QMLTYPE_2343",
+          "enabled": false,
+          "bounds": [
+            1370,
+            45,
+            30,
+            30
+          ]
+        },
+        {
+          "id": 6,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            18,
+            120,
+            1602,
+            120
+          ]
+        },
+        {
+          "id": 7,
+          "label": "My files",
+          "role": "control",
+          "type": "QQuickMouseArea_QML_2287",
+          "enabled": true,
+          "bounds": [
+            28,
+            130,
+            205,
+            100
+          ]
+        },
+        {
+          "id": 8,
+          "label": "",
+          "role": "control",
+          "type": "Action",
+          "enabled": false,
+          "bounds": [
+            697,
+            1928,
+            112,
+            112
+          ]
+        },
+        {
+          "id": 9,
+          "label": "",
+          "role": "control",
+          "type": "Action",
+          "enabled": false,
+          "bounds": [
+            811,
+            1928,
+            112,
+            112
+          ]
+        },
+        {
+          "id": 10,
+          "label": "Create new",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            585,
+            1436,
+            449,
+            468
+          ]
+        },
+        {
+          "id": 11,
+          "label": "Notebook",
+          "role": "control",
+          "type": "CreateAction",
+          "enabled": true,
+          "bounds": [
+            625,
+            1556,
+            369,
+            76
+          ]
+        },
+        {
+          "id": 12,
+          "label": "Folder",
+          "role": "control",
+          "type": "CreateAction",
+          "enabled": true,
+          "bounds": [
+            625,
+            1672,
+            369,
+            76
+          ]
+        },
+        {
+          "id": 13,
+          "label": "Quick sheet",
+          "role": "control",
+          "type": "CreateAction",
+          "enabled": true,
+          "bounds": [
+            625,
+            1788,
+            369,
+            76
+          ]
+        },
+        {
+          "id": 14,
+          "label": "Record ideas, write, and sketch",
+          "role": "label",
+          "type": "Caption_QMLTYPE_2005",
+          "enabled": true,
+          "bounds": [
+            685,
+            1600,
+            309,
+            32
+          ]
+        },
+        {
+          "id": 15,
+          "label": "Organize your content",
+          "role": "label",
+          "type": "Caption_QMLTYPE_2005",
+          "enabled": true,
+          "bounds": [
+            685,
+            1716,
+            220,
+            32
+          ]
+        },
+        {
+          "id": 16,
+          "label": "Jot down your thoughts",
+          "role": "label",
+          "type": "Caption_QMLTYPE_2005",
+          "enabled": true,
+          "bounds": [
+            685,
+            1832,
+            235,
+            32
+          ]
+        }
+      ]
+    },
+    {
+      "snapshot": "972625a03b2a8340",
+      "source_sha256": "ec49f94242ae00f32526d58067e4f899bc9cdadc327586c68222062464dc6bc6",
+      "nodes": [
+        {
+          "id": 1,
+          "label": "",
+          "role": "control",
+          "type": "QQuickMouseArea",
+          "enabled": true,
+          "bounds": [
+            0,
+            104,
+            104,
+            2056
+          ]
+        },
+        {
+          "id": 2,
+          "label": "",
+          "role": "control",
+          "type": "PenMenu_QMLTYPE_2119",
+          "enabled": true,
+          "bounds": [
+            0,
+            104,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 3,
+          "label": "",
+          "role": "control",
+          "type": "PenMenu_QMLTYPE_2119",
+          "enabled": true,
+          "bounds": [
+            0,
+            208,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 4,
+          "label": "",
+          "role": "control",
+          "type": "TypingMenu_QMLTYPE_2131",
+          "enabled": true,
+          "bounds": [
+            0,
+            312,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 5,
+          "label": "",
+          "role": "control",
+          "type": "EraserMenu_QMLTYPE_2084",
+          "enabled": true,
+          "bounds": [
+            0,
+            416,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 6,
+          "label": "",
+          "role": "control",
+          "type": "ToolbarButton_QMLTYPE_2083",
+          "enabled": true,
+          "bounds": [
+            0,
+            520,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 7,
+          "label": "",
+          "role": "control",
+          "type": "ToolbarButton_QMLTYPE_2083",
+          "enabled": false,
+          "bounds": [
+            0,
+            624,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 8,
+          "label": "",
+          "role": "control",
+          "type": "ToolbarButton_QMLTYPE_2083",
+          "enabled": false,
+          "bounds": [
+            0,
+            728,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 9,
+          "label": "",
+          "role": "control",
+          "type": "ToolbarButton_QMLTYPE_2083",
+          "enabled": true,
+          "bounds": [
+            0,
+            1640,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 10,
+          "label": "",
+          "role": "control",
+          "type": "TagsMenu_QMLTYPE_2129",
+          "enabled": true,
+          "bounds": [
+            0,
+            1744,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 11,
+          "label": "",
+          "role": "control",
+          "type": "LayersMenu_QMLTYPE_2102",
+          "enabled": true,
+          "bounds": [
+            0,
+            1848,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 12,
+          "label": "",
+          "role": "control",
+          "type": "ShareMenu_QMLTYPE_2136",
+          "enabled": true,
+          "bounds": [
+            0,
+            1952,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 13,
+          "label": "Quick sheets",
+          "role": "control",
+          "type": "SettingsMenu_QMLTYPE_2090",
+          "enabled": true,
+          "bounds": [
+            0,
+            2056,
+            104,
+            104
+          ]
+        },
+        {
+          "id": 14,
+          "label": "",
+          "role": "control",
+          "type": "ButtonBase_QMLTYPE_1784",
+          "enabled": true,
+          "bounds": [
+            0,
+            20,
+            104,
+            84
+          ]
+        },
+        {
+          "id": 15,
+          "label": "",
+          "role": "control",
+          "type": "DrawingAreaButton_QMLTYPE_2019",
+          "enabled": true,
+          "bounds": [
+            1516,
+            20,
+            104,
+            84
+          ]
+        }
+      ]
+    }
+  ],
+  "framebuffer_sha256": "210cc8ebf7c10405ccd5a41d4e65a59b7a53ec3c7631cb4a109865968b377301",
+  "result": "actual native Add and Quick sheet clicks, stock editor; no old native ink serialization asserted"
+}

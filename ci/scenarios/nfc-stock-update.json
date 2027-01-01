@@ -1,0 +1,155 @@
+{
+  "name": "Original stock CTN730 I2C firmware transfer and CRC commit",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "guest",
+      "name": "stock-nfc-probe-diagnostics",
+      "command": "dmesg | grep -Ei 'ctn730|nfc-marker|FW update|download session|firmware sync' | tail -n 100; ls -l /dev/ctn730 /sys/bus/i2c/devices/5-0028 || :",
+      "timeout": 300
+    },
+    {
+      "op": "qom",
+      "name": "nfc-pages-at-guest-ready",
+      "path": "/machine/nfc",
+      "property": "update-pages"
+    },
+    {
+      "op": "wait_qom",
+      "name": "nfc-stock-transfer",
+      "path": "/machine/nfc",
+      "property": "update-pages",
+      "equals": 899,
+      "timeout": 600
+    },
+    {
+      "op": "qom",
+      "name": "nfc-committed-major",
+      "path": "/machine/nfc",
+      "property": "firmware-major",
+      "equals": 11
+    },
+    {
+      "op": "qom",
+      "name": "nfc-committed-minor",
+      "path": "/machine/nfc",
+      "property": "firmware-minor",
+      "equals": 4
+    },
+    {
+      "op": "guest",
+      "name": "stock-driver-nfc-success",
+      "command": "dmesg | grep -E 'FW update to 11.04 succeeded|FW already up-to-date: 11.04'"
+    },
+    {
+      "op": "guest",
+      "command": "ls /sys/class/power_supply; for p in /sys/class/power_supply/nfc-marker-battery/*; do case \"$p\" in */present|*/status|*/capacity|*/online) printf '%s: ' \"$p\"; cat \"$p\" ;; esac; done"
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "original-native-marker-absent",
+      "command": "p=/sys/class/power_supply/nfc-marker-battery; test \"$(cat $p/present)\" = 0",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-battery-percent",
+      "value": 42
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-present",
+      "value": true
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/hall-sensors",
+      "property": "marker-hall-active",
+      "value": true
+    },
+    {
+      "op": "guest",
+      "name": "enable-stock-nfc-radio-for-docked-marker",
+      "command": "rfkill list nfc; rfkill unblock nfc && rfkill list nfc",
+      "timeout": 180
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-nfc-online",
+      "command": "cat /sys/class/power_supply/nfc-marker-battery/online | grep -Fx 1",
+      "timeout": 180
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-marker-discovered-with-battery",
+      "command": "p=/sys/class/power_supply/nfc-marker-battery; a=$(cat $p/present); c=$(cat $p/capacity); u=$(tr -d \" \" <$p/serial_number); echo \"$a $c $u\"; test \"$a\" = 1 && test \"$c\" = 42 && test \"$u\" = 02524d00000001",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-charging",
+      "value": true
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-marker-charging",
+      "command": "p=/sys/class/power_supply/nfc-marker-battery; cat $p/status | grep -Fx Charging",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-battery-percent",
+      "value": 73
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-marker-battery-event",
+      "command": "p=/sys/class/power_supply/nfc-marker-battery; cat $p/capacity | grep -Fx 73",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-charging",
+      "value": false,
+      "always": true
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-marker-charging-stopped",
+      "command": "p=/sys/class/power_supply/nfc-marker-battery; cat $p/status | grep -Fx \"Not charging\"",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-present",
+      "value": false,
+      "always": true
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/hall-sensors",
+      "property": "marker-hall-active",
+      "value": false,
+      "always": true
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-marker-detached",
+      "command": "p=/sys/class/power_supply/nfc-marker-battery; test \"$(cat $p/present)\" = 0 && test \"$(cat $p/capacity)\" = 0",
+      "timeout": 300
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

@@ -1,0 +1,263 @@
+{
+  "name": "Fresh 3.29 stock editor creates and saves a native stroke",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "systemctl is-active xochitl rm-sync dbus",
+      "contains": "active",
+      "timeout": 1200
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "test -d /home/root/.local/share/remarkable/xochitl",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "command": "test -z \"$(find /home/root/.local/share/remarkable/xochitl -name '*.rm' -print)\""
+    },
+    {
+      "op": "wait_screen",
+      "file": "myfiles.ppm",
+      "rect": [
+        20,
+        145,
+        170,
+        65
+      ],
+      "min": {
+        "dark_pixels": 300,
+        "mean": 130
+      },
+      "timeout": 900,
+      "max": {
+        "dark_pixels": 7182
+      },
+      "screen_min": {
+        "mean": 180
+      },
+      "stable_samples": 2
+    },
+    {
+      "op": "tap",
+      "x": 810,
+      "y": 2000
+    },
+    {
+      "op": "wait_screen",
+      "file": "create-menu.ppm",
+      "rect": [
+        640,
+        1770,
+        300,
+        130
+      ],
+      "min": {
+        "nonwhite_pixels": 200,
+        "mean": 130
+      },
+      "timeout": 180,
+      "max": {
+        "dark_pixels": 25350
+      },
+      "screen_min": {
+        "mean": 180
+      },
+      "stable_samples": 2
+    },
+    {
+      "op": "tap",
+      "x": 760,
+      "y": 1840
+    },
+    {
+      "op": "wait_screen",
+      "file": "editor-before.ppm",
+      "rect": [
+        0,
+        100,
+        110,
+        125
+      ],
+      "min": {
+        "nonwhite_pixels": 2000,
+        "mean": 130
+      },
+      "timeout": 300,
+      "max": {
+        "dark_pixels": 8937
+      },
+      "screen_min": {
+        "mean": 180
+      },
+      "stable_samples": 2
+    },
+    {
+      "op": "sleep",
+      "seconds": 10
+    },
+    {
+      "op": "tap",
+      "x": 1216,
+      "y": 560
+    },
+    {
+      "op": "pen",
+      "pressure": 3072,
+      "tilt_x": 0,
+      "tilt_y": 0
+    },
+    {
+      "op": "trace",
+      "points": [
+        [
+          850,
+          1050
+        ],
+        [
+          900,
+          1025
+        ],
+        [
+          950,
+          1050
+        ],
+        [
+          1000,
+          1075
+        ],
+        [
+          1050,
+          1050
+        ],
+        [
+          1100,
+          1020
+        ],
+        [
+          1150,
+          1050
+        ],
+        [
+          1200,
+          1080
+        ],
+        [
+          1250,
+          1050
+        ],
+        [
+          1300,
+          1020
+        ],
+        [
+          1500,
+          1200
+        ],
+        [
+          55,
+          180
+        ]
+      ]
+    },
+    {
+      "op": "stroke",
+      "points": [
+        [
+          850,
+          1050
+        ],
+        [
+          900,
+          1000
+        ],
+        [
+          950,
+          1050
+        ],
+        [
+          1000,
+          1100
+        ],
+        [
+          1050,
+          1050
+        ],
+        [
+          1100,
+          1000
+        ],
+        [
+          1150,
+          1050
+        ],
+        [
+          1200,
+          1100
+        ],
+        [
+          1250,
+          1050
+        ],
+        [
+          1300,
+          1000
+        ]
+      ],
+      "interval": 0.15
+    },
+    {
+      "op": "wait_screen",
+      "file": "stroke.ppm",
+      "rect": [
+        830,
+        980,
+        590,
+        140
+      ],
+      "min": {
+        "nonwhite_pixels": 300,
+        "mean": 130
+      },
+      "timeout": 300,
+      "max": {
+        "dark_pixels": 53690
+      },
+      "screen_min": {
+        "mean": 180
+      },
+      "stable_samples": 2
+    },
+    {
+      "op": "trace_dump",
+      "file": "pen-waveform.json"
+    },
+    {
+      "op": "tap",
+      "x": 1564,
+      "y": 56
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "find /home/root/.local/share/remarkable/xochitl -name '*.rm' -size +0c -print | grep -q .",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "command": "sync; find /home/root/.local/share/remarkable/xochitl -name '*.rm' -exec sha256sum {} \\;",
+      "contains": ".rm"
+    },
+    {
+      "op": "screen",
+      "file": "saved.ppm"
+    },
+    {
+      "op": "poweroff",
+      "timeout": 180
+    }
+  ]
+}

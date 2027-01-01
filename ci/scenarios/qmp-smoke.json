@@ -1,0 +1,84 @@
+{
+  "name": "Headless QMP control smoke",
+  "steps": [
+    {
+      "op": "status"
+    },
+    {
+      "op": "pen",
+      "pressure": 1200,
+      "tilt_x": -1900,
+      "tilt_y": 4700
+    },
+    {
+      "op": "qom",
+      "path": "/machine/digitizer",
+      "property": "pen-pressure",
+      "equals": 1200
+    },
+    {
+      "op": "qom",
+      "path": "/machine/digitizer",
+      "property": "pen-tilt-x",
+      "equals": -1900
+    },
+    {
+      "op": "screen",
+      "file": "native-panel.ppm"
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/tcpc",
+      "property": "cable-attached",
+      "value": true
+    },
+    {
+      "op": "qom",
+      "path": "/machine/tcpc",
+      "property": "cable-attached",
+      "equals": true
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/tcpc",
+      "property": "cable-attached",
+      "value": false
+    },
+    {
+      "op": "qom",
+      "path": "/machine/tcpc",
+      "property": "cable-attached",
+      "equals": false
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-battery-percent",
+      "value": 42
+    },
+    {
+      "op": "qom",
+      "path": "/machine/nfc",
+      "property": "marker-battery-percent",
+      "equals": 42
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-present",
+      "value": true
+    },
+    {
+      "op": "qom",
+      "path": "/machine/nfc",
+      "property": "marker-present",
+      "equals": true
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/nfc",
+      "property": "marker-present",
+      "value": false
+    }
+  ]
+}

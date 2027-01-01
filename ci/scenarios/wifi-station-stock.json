@@ -1,0 +1,67 @@
+{
+  "name": "Stock NXP station initialization (disconnected; no RF or AP)",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "test -e /sys/bus/sdio/devices/mmc1:0001:1/uevent",
+      "timeout": 300
+    },
+    {
+      "op": "sleep",
+      "seconds": 60
+    },
+    {
+      "op": "qom",
+      "path": "/machine/wifi-card",
+      "property": "firmware-received"
+    },
+    {
+      "op": "qom",
+      "path": "/machine/wifi-card",
+      "property": "transport-matched",
+      "equals": true
+    },
+    {
+      "op": "qom",
+      "path": "/machine/wifi-card",
+      "property": "command-count"
+    },
+    {
+      "op": "qom",
+      "path": "/machine/wifi-card",
+      "property": "rejected-count"
+    },
+    {
+      "op": "qom",
+      "path": "/machine/wifi-card",
+      "property": "last-command"
+    },
+    {
+      "op": "qom",
+      "path": "/machine/wifi-card",
+      "property": "last-result"
+    },
+    {
+      "op": "guest",
+      "command": "dmesg | grep -Ei 'mmc1|sdio|wlan|mlan|moal|iw61' | tail -n 80"
+    },
+    {
+      "op": "guest",
+      "command": "ip link show"
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "stock-wireless-interface",
+      "command": "ls /sys/class/net | grep -E '^(wlan|mlan)[0-9]+$'",
+      "timeout": 300
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

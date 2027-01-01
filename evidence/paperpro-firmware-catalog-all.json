@@ -1,0 +1,625 @@
+{
+  "include": [
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "key": "remarkable-ct-prototype-image-3.14.1.10-ferrari-public.swu",
+      "size": 148580352,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"6aa5bd3ff885b103f5eb9da4b1bbe8df-9\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.14.3.0",
+      "channel": "stable",
+      "key": "remarkable-ct-prototype-image-3.14.3.0-ferrari-public.swu",
+      "size": 151880704,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"fb4ad9c63b09711e57736eb8cff3ad93-9\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.14.4.0",
+      "channel": "stable",
+      "key": "remarkable-ct-prototype-image-3.14.4.0-ferrari-public.swu",
+      "size": 151880192,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"0176bdead515a98579a77f904367b6f2-9\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.15.4.2",
+      "channel": "stable",
+      "key": "remarkable-ct-prototype-image-3.15.4.2-ferrari-public.swu",
+      "size": 178781184,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"4078c5f7d7d7cf75a060389179e18123-11\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.16.1.0",
+      "channel": "stable",
+      "key": "remarkable-ct-prototype-image-3.16.1.0-ferrari-public.swu",
+      "size": 181658624,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"7c691f7b340f532f0906467f79af4683-11\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.16.2.3",
+      "channel": "stable",
+      "key": "remarkable-ct-prototype-image-3.16.2.3-ferrari-public.swu",
+      "size": 181829120,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"31218548c97856c89afad91e620f59a7-11\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.17.0.72",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.17.0.72-ferrari-public.swu",
+      "size": 184541696,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"582403f8d62f52a4a90ddaee2c4c6e95-11\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.18.1.1",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.18.1.1-ferrari-public.swu",
+      "size": 188353024,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"86caa4dc13c9f6c4b7c2f79cc75d8273-11\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.18.2.3",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.18.2.3-ferrari-public.swu",
+      "size": 189755904,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"8c60102df6aa6be86d1925d4d7a6c82b-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.19.0.82",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.19.0.82-ferrari-public.swu",
+      "size": 192884736,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"2736510828f3dc9e4bed8757db84836d-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.20.0.92",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.20.0.92-ferrari-public.swu",
+      "size": 207329792,
+      "modified": "2025-11-21T21:13:47.000Z",
+      "etag": "\"f2c6a2430aa3ea222f19c1dba317cdbd-13\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.22.0.64",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.22.0.64-ferrari-public.swu",
+      "size": 201317888,
+      "modified": "2025-11-21T20:20:47.000Z",
+      "etag": "\"b542ce0c47b1a3637fc1d0984e29ff01-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.22.4.2",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.22.4.2-ferrari-public.swu",
+      "size": 202165760,
+      "modified": "2025-11-21T20:20:47.000Z",
+      "etag": "\"674f1cd08bec4c4fed0f90af8f9dfddd-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.23.0.54",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.23.0.54-ferrari-public.swu",
+      "size": 201536000,
+      "modified": "2025-12-16T19:45:47.000Z",
+      "etag": "\"e478d1d0c2163d2dbf360b9f66507583-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.23.0.55",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.23.0.55-ferrari-public.swu",
+      "size": 201545728,
+      "modified": "2025-12-16T19:45:47.000Z",
+      "etag": "\"84cd88556b6421c2190c8a9c120e9b4f-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.23.0.64",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.23.0.64-ferrari-public.swu",
+      "size": 202935296,
+      "modified": "2025-11-21T20:20:47.000Z",
+      "etag": "\"8447e6bd61945f52cf0e66693a47feab-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.23.0.64",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.23.0.64-ferrari-public.swu",
+      "size": 202935296,
+      "modified": "2025-12-16T19:45:48.000Z",
+      "etag": "\"8447e6bd61945f52cf0e66693a47feab-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.24.0.146",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.24.0.146-ferrari-public.swu",
+      "size": 203256320,
+      "modified": "2025-12-16T19:45:47.000Z",
+      "etag": "\"cc61ec54645f39ad280a41455399c390-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.24.0.147",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.24.0.147-ferrari-public.swu",
+      "size": 203244032,
+      "modified": "2025-12-16T19:45:47.000Z",
+      "etag": "\"faf7b556330cf96ad85fe6f6f7f27a47-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.24.0.148",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.24.0.148-ferrari-public.swu",
+      "size": 203290624,
+      "modified": "2025-12-16T19:45:47.000Z",
+      "etag": "\"a40e556a76c696fbf7170ed43491f93b-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.24.0.149",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.24.0.149-ferrari-public.swu",
+      "size": 204786176,
+      "modified": "2025-12-03T17:10:51.000Z",
+      "etag": "\"eb2015e3730fe919b7423c249490d7a9-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.24.0.149",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.24.0.149-ferrari-public.swu",
+      "size": 204786176,
+      "modified": "2025-12-16T19:45:48.000Z",
+      "etag": "\"34959074bdaab4bd2c6cc15fe0610099-12\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.116",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.0.116-ferrari-public.swu",
+      "size": 205137408,
+      "modified": "2025-12-16T19:43:27.000Z",
+      "etag": "\"d2a5b5862f3484942c3af497dccb91fc-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.119",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.0.119-ferrari-public.swu",
+      "size": 205131264,
+      "modified": "2025-12-18T19:01:05.000Z",
+      "etag": "\"f9127e355b6c3ca4318f39efce18bacc-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.124",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.0.124-ferrari-public.swu",
+      "size": 206031872,
+      "modified": "2026-01-13T20:16:31.000Z",
+      "etag": "\"fc93d7c7bb7404ba45474a6fbe987b64-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.132",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.0.132-ferrari-public.swu",
+      "size": 205770240,
+      "modified": "2026-01-23T01:01:06.000Z",
+      "etag": "\"9c94bc380154c259e81ba198f7839f01-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.140",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.0.140-ferrari-public.swu",
+      "size": 206402560,
+      "modified": "2026-01-29T13:01:17.000Z",
+      "etag": "\"c9d4eadd5d4358f597f658507c57836d-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.142",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.25.0.142-ferrari-public.swu",
+      "size": 206400512,
+      "modified": "2026-02-02T11:01:08.000Z",
+      "etag": "\"95cf1f21ae27b4e5348bfb891db3a2ec-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.0.142",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.0.142-ferrari-public.swu",
+      "size": 206400512,
+      "modified": "2026-02-02T15:01:06.000Z",
+      "etag": "\"95cf1f21ae27b4e5348bfb891db3a2ec-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.1.1",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.25.1.1-ferrari-public.swu",
+      "size": 206801920,
+      "modified": "2026-02-11T11:00:59.000Z",
+      "etag": "\"4391c7c596b8f015553fc3455debc4bf-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.25.1.1",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.25.1.1-ferrari-public.swu",
+      "size": 206801920,
+      "modified": "2026-02-11T15:01:05.000Z",
+      "etag": "\"4391c7c596b8f015553fc3455debc4bf-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.26.0.60",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.26.0.60-ferrari-public.swu",
+      "size": 210478080,
+      "modified": "2026-02-05T15:01:05.000Z",
+      "etag": "\"8a2644501641cee4a86579ce7bd0e2aa-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.26.0.62",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.26.0.62-ferrari-public.swu",
+      "size": 210885632,
+      "modified": "2026-02-12T15:01:04.000Z",
+      "etag": "\"1885c297e2fb1c6e7ac1d124e54aa7f1-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.26.0.65",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.26.0.65-ferrari-public.swu",
+      "size": 211312128,
+      "modified": "2026-03-03T15:01:39.000Z",
+      "etag": "\"2d54526c91f18fe924ab5b92a1e39b9a-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.26.0.66",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.26.0.66-ferrari-public.swu",
+      "size": 211313664,
+      "modified": "2026-03-10T14:01:47.000Z",
+      "etag": "\"1f6e47b962620b0787170102bd1fad40-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.26.0.68",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.26.0.68-ferrari-public.swu",
+      "size": 212098048,
+      "modified": "2026-03-19T13:02:32.000Z",
+      "etag": "\"c5a298dce7f88a90e3f2c4744f235b0e-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.26.0.68",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.26.0.68-ferrari-public.swu",
+      "size": 212098048,
+      "modified": "2026-03-18T14:01:07.000Z",
+      "etag": "\"c5a298dce7f88a90e3f2c4744f235b0e-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.85",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.0.85-ferrari-public.swu",
+      "size": 208084992,
+      "modified": "2026-03-25T14:01:12.000Z",
+      "etag": "\"f4d18b43a62e9bfc2dd9fa35637ae321-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.87",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.0.87-ferrari-public.swu",
+      "size": 208090112,
+      "modified": "2026-03-28T14:01:05.000Z",
+      "etag": "\"3c734364b0c0c471ccb2c5331cf3f393-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.91",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.0.91-ferrari-public.swu",
+      "size": 208109056,
+      "modified": "2026-04-17T14:01:00.000Z",
+      "etag": "\"fd764c70a8a66bf229a16236ed8a7400-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.93",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.0.93-ferrari-public.swu",
+      "size": 208114688,
+      "modified": "2026-04-27T14:01:05.000Z",
+      "etag": "\"784af28e19843a1397a8a88b32124af7-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.95",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.0.95-ferrari-public.swu",
+      "size": 208124416,
+      "modified": "2026-04-29T14:00:54.000Z",
+      "etag": "\"ca0ca46fd9fa5fe1018dcd5f69d73bdb-25\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.97",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.27.0.97-ferrari-public.swu",
+      "size": 209924608,
+      "modified": "2026-05-06T10:01:10.000Z",
+      "etag": "\"4a91e113f2ecec5c32a609655a133654-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.0.97",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.0.97-ferrari-public.swu",
+      "size": 209924608,
+      "modified": "2026-05-06T14:01:11.000Z",
+      "etag": "\"4a91e113f2ecec5c32a609655a133654-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.27.1.0-ferrari-public.swu",
+      "size": 209917952,
+      "modified": "2026-05-07T12:02:11.000Z",
+      "etag": "\"56832771e845f4b96abf4956439400d0-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.1.0",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.1.0-ferrari-public.swu",
+      "size": 209917952,
+      "modified": "2026-05-07T14:01:24.000Z",
+      "etag": "\"56832771e845f4b96abf4956439400d0-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.2.2",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.27.2.2-ferrari-public.swu",
+      "size": 210953216,
+      "modified": "2026-05-22T18:17:13.000Z",
+      "etag": "\"233f6f59f61b0d57c8e56334fa4a71ab-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.27.3.0",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.27.3.0-ferrari-public.swu",
+      "size": 211971584,
+      "modified": "2026-06-30T10:01:07.000Z",
+      "etag": "\"4d777eb05827d5a5916a80ee25e6105f-26\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.157",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.157-ferrari-public.swu",
+      "size": 232201216,
+      "modified": "2026-06-23T14:25:04.000Z",
+      "etag": "\"4298c0b6c4b979547d40bf5159038d07-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.162",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.162-ferrari-public.swu",
+      "size": 231934976,
+      "modified": "2026-07-01T14:01:08.000Z",
+      "etag": "\"c88fbca391385ba8b8395eb977e3232d-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.163",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.163-ferrari-public.swu",
+      "size": 231941120,
+      "modified": "2026-07-21T14:01:23.000Z",
+      "etag": "\"d4caf9b816473d77888e923cbe792936-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.164",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.164-ferrari-public.swu",
+      "size": 231963136,
+      "modified": "2026-07-29T14:01:06.000Z",
+      "etag": "\"09908745b572cc73cc8833d6d001605d-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.166",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.166-ferrari-public.swu",
+      "size": 232833536,
+      "modified": "2026-08-10T14:01:16.000Z",
+      "etag": "\"0027d77ec7a77a38948784fcc93feae3-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.169",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.169-ferrari-public.swu",
+      "size": 232836608,
+      "modified": "2026-08-14T14:01:17.000Z",
+      "etag": "\"1e9fe052ae77341fef6933db7c65c001-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.172",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.28.0.172-ferrari-public.swu",
+      "size": 234246144,
+      "modified": "2026-09-03T08:00:49.000Z",
+      "etag": "\"a3bfae77fee621eb549193532f37fb12-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.28.0.172",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.28.0.172-ferrari-public.swu",
+      "size": 234246144,
+      "modified": "2026-09-17T14:01:05.000Z",
+      "etag": "\"a3bfae77fee621eb549193532f37fb12-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.0.148",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.29.0.148-ferrari-public.swu",
+      "size": 230155264,
+      "modified": "2026-09-21T14:01:23.000Z",
+      "etag": "\"b432098587b32ad8514f118084172c86-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.0.149",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.29.0.149-ferrari-public.swu",
+      "size": 232020992,
+      "modified": "2026-09-24T14:01:12.000Z",
+      "etag": "\"634065457ee981035ec13e8ecb1e6f4a-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.0.152",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.29.0.152-ferrari-public.swu",
+      "size": 232022016,
+      "modified": "2026-10-09T14:01:26.000Z",
+      "etag": "\"99cb7b0d73c6eb41426cc040d2b353cd-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.0.153",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.29.0.153-ferrari-public.swu",
+      "size": 232535040,
+      "modified": "2026-10-19T12:00:54.000Z",
+      "etag": "\"8ad315474620f03f2ac543c9b4c88c15-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.0.153",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.29.0.153-ferrari-public.swu",
+      "size": 232535040,
+      "modified": "2026-10-15T14:01:13.000Z",
+      "etag": "\"8ad315474620f03f2ac543c9b4c88c15-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.29.1.0-ferrari-public.swu",
+      "size": 233610240,
+      "modified": "2026-10-29T06:00:45.000Z",
+      "etag": "\"5e997c450c8053d1650c08eab586c674-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.29.1.0",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.29.1.0-ferrari-public.swu",
+      "size": 233610240,
+      "modified": "2026-10-29T14:01:16.000Z",
+      "etag": "\"5e997c450c8053d1650c08eab586c674-28\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.30.0.108",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.30.0.108-ferrari-public.swu",
+      "size": 234970112,
+      "modified": "2026-10-29T14:01:36.000Z",
+      "etag": "\"5d131875633eb8923f2113bf980a3ac1-29\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.30.0.111",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.30.0.111-ferrari-public.swu",
+      "size": 237451264,
+      "modified": "2026-11-16T15:12:28.000Z",
+      "etag": "\"1651bd1d41a9bf87dbe58f2797e7f75a-29\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.30.0.115",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.30.0.115-ferrari-public.swu",
+      "size": 236920320,
+      "modified": "2026-11-26T15:02:51.000Z",
+      "etag": "\"47e8f84619e01b4d0790ab020c396c93-29\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.30.0.117",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.30.0.117-ferrari-public.swu",
+      "size": 237120512,
+      "modified": "2026-12-03T15:02:43.000Z",
+      "etag": "\"45b7c7bd4da4085104a5aadb08fd75c0-29\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.30.0.120",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.30.0.120-ferrari-public.swu",
+      "size": 237041664,
+      "modified": "2026-12-16T15:00:50.000Z",
+      "etag": "\"2477d2866e2a611acf3fc0ba94415427-29\""
+    },
+    {
+      "model": "remarkable-paper-pro",
+      "version": "3.30.0.121",
+      "channel": "beta",
+      "key": "beta/remarkable-production-image-3.30.0.121-ferrari-public.swu",
+      "size": 237048320,
+      "modified": "2026-12-22T15:00:56.000Z",
+      "etag": "\"b0a02aa369adeee299a80338110d4b2a-29\""
+    }
+  ]
+}

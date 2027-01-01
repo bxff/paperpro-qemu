@@ -1,0 +1,975 @@
+{
+  "scope": "synthetic functional guest, not physical timing",
+  "runs": [
+    {
+      "run": "matrix-3141-elan-v8",
+      "source_results_sha256": "1de9a6f8eb59116293be8c0b6aec5bfcb3bfbb607becc86b31fd8084392d5ce3",
+      "counts": {
+        "pass": 17,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 166.59
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 12.647
+        },
+        {
+          "name": "02-wait_guest_command",
+          "status": "pass",
+          "seconds": 0.442
+        },
+        {
+          "name": "03-wait_guest_command",
+          "status": "pass",
+          "seconds": 0.524
+        },
+        {
+          "name": "actual-stock-digitizer-update",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "updated-controller-version",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "digitizer-enumeration",
+          "status": "pass",
+          "seconds": 0.258
+        },
+        {
+          "name": "power-supply-readings",
+          "status": "pass",
+          "seconds": 1.535
+        },
+        {
+          "name": "start-input-captures",
+          "status": "pass",
+          "seconds": 1.394
+        },
+        {
+          "name": "09-sleep",
+          "status": "pass",
+          "seconds": 2.002
+        },
+        {
+          "name": "capture-process-verification",
+          "status": "pass",
+          "seconds": 2.521
+        },
+        {
+          "name": "11-tap",
+          "status": "pass",
+          "seconds": 0.31
+        },
+        {
+          "name": "12-stroke",
+          "status": "pass",
+          "seconds": 0.262
+        },
+        {
+          "name": "actual-kernel-input-events",
+          "status": "pass",
+          "seconds": 7.914
+        },
+        {
+          "name": "stop-captures",
+          "status": "pass",
+          "seconds": 2.452
+        },
+        {
+          "name": "15-screen",
+          "status": "pass",
+          "seconds": 0.233
+        },
+        {
+          "name": "16-poweroff",
+          "status": "pass",
+          "seconds": 25.901
+        }
+      ]
+    },
+    {
+      "run": "nfc-stock-update-v2",
+      "source_results_sha256": "893e1b3227f2601aa706c0c0a5ecf83e78dcdf5bbd65aeba55b86f7db23b26f5",
+      "counts": {
+        "pass": 8,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 278.219
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 81.641
+        },
+        {
+          "name": "nfc-stock-transfer",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "nfc-committed-major",
+          "status": "pass",
+          "seconds": 0.0
+        },
+        {
+          "name": "nfc-committed-minor",
+          "status": "pass",
+          "seconds": 0.0
+        },
+        {
+          "name": "stock-driver-nfc-success",
+          "status": "pass",
+          "seconds": 4.399
+        },
+        {
+          "name": "06-guest",
+          "status": "pass",
+          "seconds": 2.72
+        },
+        {
+          "name": "07-poweroff",
+          "status": "pass",
+          "seconds": 54.242
+        }
+      ]
+    },
+    {
+      "run": "wifi-ap-stock-v8b",
+      "source_results_sha256": "b1ffe3051a63e8f5d071f3c373d40c0501992d099936087fa0cb91c468b4c89d",
+      "counts": {
+        "pass": 24,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 317.605
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 95.51
+        },
+        {
+          "name": "02-wait_guest_command",
+          "status": "pass",
+          "seconds": 0.883
+        },
+        {
+          "name": "restore-stock-supplicant-if-emulator-masked",
+          "status": "pass",
+          "seconds": 41.875
+        },
+        {
+          "name": "stock-supplicant-running",
+          "status": "pass",
+          "seconds": 11.546
+        },
+        {
+          "name": "enable-native-radio",
+          "status": "pass",
+          "seconds": 3.865
+        },
+        {
+          "name": "native-radio-diagnostics",
+          "status": "pass",
+          "seconds": 18.615
+        },
+        {
+          "name": "wait-for-stock-wifi-available",
+          "status": "pass",
+          "seconds": 5.454
+        },
+        {
+          "name": "request-native-wifi-scan",
+          "status": "pass",
+          "seconds": 5.26
+        },
+        {
+          "name": "scan-visible-virtual-ap",
+          "status": "pass",
+          "seconds": 6.039
+        },
+        {
+          "name": "associate-and-dhcp",
+          "status": "pass",
+          "seconds": 48.656
+        },
+        {
+          "name": "actual-association",
+          "status": "pass",
+          "seconds": 3.402
+        },
+        {
+          "name": "legacy-dhcp",
+          "status": "pass",
+          "seconds": 0.708
+        },
+        {
+          "name": "data-tx-before-ip-check",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "data-rx-before-ip-check",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "verify-lab-ip-and-gateway",
+          "status": "pass",
+          "seconds": 7.281
+        },
+        {
+          "name": "actual-tx-frame-count",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "actual-rx-frame-count",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "disconnect-native-wifi",
+          "status": "pass",
+          "seconds": 11.841
+        },
+        {
+          "name": "reconnect-native-wifi",
+          "status": "pass",
+          "seconds": 23.363
+        },
+        {
+          "name": "actual-reassociation",
+          "status": "pass",
+          "seconds": 4.43
+        },
+        {
+          "name": "reconnect-gateway",
+          "status": "pass",
+          "seconds": 6.966
+        },
+        {
+          "name": "disconnect-reconnected-wifi",
+          "status": "pass",
+          "seconds": 13.352
+        },
+        {
+          "name": "23-poweroff",
+          "status": "pass",
+          "seconds": 47.399
+        }
+      ]
+    },
+    {
+      "run": "bt-panel-stock-v3",
+      "source_results_sha256": "32360870913bd0eff375fa29a4c658eb8d875c792444ad64af46d9e6aabc20d8",
+      "counts": {
+        "pass": 20,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 386.937
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 106.622
+        },
+        {
+          "name": "actual-fpga-bytes-before-bluetooth",
+          "status": "pass",
+          "seconds": 0.005
+        },
+        {
+          "name": "actual-fpga-programmed-before-bluetooth",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "initial-stock-display-and-bluetooth-diagnostics",
+          "status": "pass",
+          "seconds": 4.961
+        },
+        {
+          "name": "stock-board-diagnostics",
+          "status": "pass",
+          "seconds": 12.143
+        },
+        {
+          "name": "enable-stock-bluetooth-module",
+          "status": "pass",
+          "seconds": 5.588
+        },
+        {
+          "name": "stock-hci-discovered",
+          "status": "pass",
+          "seconds": 3.333
+        },
+        {
+          "name": "native-bluetooth-status",
+          "status": "pass",
+          "seconds": 14.858
+        },
+        {
+          "name": "power-on-native-hci",
+          "status": "pass",
+          "seconds": 14.312
+        },
+        {
+          "name": "stock-driver-firmware-complete",
+          "status": "pass",
+          "seconds": 3.619
+        },
+        {
+          "name": "all-actual-bluetooth-firmware-bytes",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "genuine-hci-controller-commands",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "power-off-native-hci",
+          "status": "pass",
+          "seconds": 2.081
+        },
+        {
+          "name": "14-wait_qom",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "15-qom",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "stock-fpga-programming-complete",
+          "status": "pass",
+          "seconds": 3.229
+        },
+        {
+          "name": "17-wait_guest_command",
+          "status": "pass",
+          "seconds": 4.08
+        },
+        {
+          "name": "18-wait_qom",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "19-poweroff",
+          "status": "pass",
+          "seconds": 65.383
+        }
+      ]
+    },
+    {
+      "run": "stock-sensors-v1",
+      "source_results_sha256": "f9af051c501ba50357beec197e9f79fe7df72f25bb7e5c7b6cf414799b32e8bd",
+      "counts": {
+        "pass": 21,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 387.372
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 105.213
+        },
+        {
+          "name": "native-fuel-gauge",
+          "status": "pass",
+          "seconds": 1.619
+        },
+        {
+          "name": "03-qom_set",
+          "status": "pass",
+          "seconds": 0.007
+        },
+        {
+          "name": "04-qom_set",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "05-qom_set",
+          "status": "pass",
+          "seconds": 0.005
+        },
+        {
+          "name": "actual-stock-battery-values",
+          "status": "pass",
+          "seconds": 4.329
+        },
+        {
+          "name": "07-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "actual-stock-accelerometer-axis",
+          "status": "pass",
+          "seconds": 7.151
+        },
+        {
+          "name": "start-real-hall-evdev-capture",
+          "status": "pass",
+          "seconds": 4.418
+        },
+        {
+          "name": "10-sleep",
+          "status": "pass",
+          "seconds": 2.003
+        },
+        {
+          "name": "11-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "12-sleep",
+          "status": "pass",
+          "seconds": 3.0
+        },
+        {
+          "name": "13-qom_set",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "14-sleep",
+          "status": "pass",
+          "seconds": 3.0
+        },
+        {
+          "name": "15-qom_set",
+          "status": "pass",
+          "seconds": 0.007
+        },
+        {
+          "name": "16-sleep",
+          "status": "pass",
+          "seconds": 3.003
+        },
+        {
+          "name": "17-qom_set",
+          "status": "pass",
+          "seconds": 0.016
+        },
+        {
+          "name": "18-sleep",
+          "status": "pass",
+          "seconds": 3.0
+        },
+        {
+          "name": "19-hall_evdev",
+          "status": "pass",
+          "seconds": 4.855
+        },
+        {
+          "name": "20-poweroff",
+          "status": "pass",
+          "seconds": 57.38
+        }
+      ]
+    },
+    {
+      "run": "stock-suspend-v1",
+      "source_results_sha256": "7629a1bbeb09d5c0eb5204d78878c1f1315854e631c6f5bf47b2ebaeca1f2cff",
+      "counts": {
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 326.95
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 92.986
+        },
+        {
+          "name": "02-wait_guest_command",
+          "status": "pass",
+          "seconds": 10.959
+        },
+        {
+          "name": "stock-freeze-power-key",
+          "status": "pass",
+          "seconds": 19.157
+        },
+        {
+          "name": "stock-mem-rtc-wake",
+          "status": "pass",
+          "seconds": 18.93
+        },
+        {
+          "name": "05-poweroff",
+          "status": "pass",
+          "seconds": 52.257
+        }
+      ]
+    },
+    {
+      "run": "clean-modern-combined-v2",
+      "source_results_sha256": "a7ff7c0aadc9c0880fb9965a7ad73603db5bb590645def14f20ac479fc918de2",
+      "counts": {
+        "pass": 41,
+        "fail": 2,
+        "skipped": 1,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 261.795
+        },
+        {
+          "name": "nfc-stock-update/stock-nfc-probe-diagnostics",
+          "status": "pass",
+          "seconds": 2.444
+        },
+        {
+          "name": "nfc-stock-update/nfc-pages-at-guest-ready",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "nfc-stock-update/nfc-stock-transfer",
+          "status": "pass",
+          "seconds": 56.062
+        },
+        {
+          "name": "nfc-stock-update/nfc-committed-major",
+          "status": "pass",
+          "seconds": 0.0
+        },
+        {
+          "name": "nfc-stock-update/nfc-committed-minor",
+          "status": "pass",
+          "seconds": 0.0
+        },
+        {
+          "name": "nfc-stock-update/stock-driver-nfc-success",
+          "status": "pass",
+          "seconds": 1.938
+        },
+        {
+          "name": "nfc-stock-update/07-guest",
+          "status": "pass",
+          "seconds": 2.947
+        },
+        {
+          "name": "nfc-stock-update/original-native-marker-absent",
+          "status": "pass",
+          "seconds": 1.273
+        },
+        {
+          "name": "nfc-stock-update/09-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "nfc-stock-update/10-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "nfc-stock-update/11-qom_set",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "nfc-stock-update/enable-stock-nfc-radio-for-docked-marker",
+          "status": "pass",
+          "seconds": 2.853
+        },
+        {
+          "name": "nfc-stock-update/native-nfc-online",
+          "status": "pass",
+          "seconds": 0.883
+        },
+        {
+          "name": "nfc-stock-update/native-marker-discovered-with-battery",
+          "status": "pass",
+          "seconds": 1.372
+        },
+        {
+          "name": "nfc-stock-update/15-qom_set",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "nfc-stock-update/native-marker-charging",
+          "status": "pass",
+          "seconds": 2.288
+        },
+        {
+          "name": "nfc-stock-update/17-qom_set",
+          "status": "pass",
+          "seconds": 0.003
+        },
+        {
+          "name": "nfc-stock-update/native-marker-battery-event",
+          "status": "pass",
+          "seconds": 1.962
+        },
+        {
+          "name": "nfc-stock-update/19-qom_set",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "nfc-stock-update/native-marker-charging-stopped",
+          "status": "pass",
+          "seconds": 1.188
+        },
+        {
+          "name": "nfc-stock-update/21-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "nfc-stock-update/22-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "nfc-stock-update/native-marker-detached",
+          "status": "pass",
+          "seconds": 0.775
+        },
+        {
+          "name": "stock-frontlight/native-frontlight-provider",
+          "status": "pass",
+          "seconds": 1.055
+        },
+        {
+          "name": "stock-frontlight/stock-frontlight-half-register-code",
+          "status": "pass",
+          "seconds": 1.347
+        },
+        {
+          "name": "stock-frontlight/actual-frontlight-code-512",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "stock-frontlight/stock-frontlight-higher-register-code",
+          "status": "pass",
+          "seconds": 0.751
+        },
+        {
+          "name": "stock-frontlight/actual-frontlight-code-1536",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "stock-frontlight/restore-synthetic-frontlight-setting",
+          "status": "pass",
+          "seconds": 1.19
+        },
+        {
+          "name": "stock-usb-reconnect/stock-device-configured",
+          "status": "pass",
+          "seconds": 0.594
+        },
+        {
+          "name": "stock-usb-reconnect/initial-stock-usb-network",
+          "status": "pass",
+          "seconds": 11.589
+        },
+        {
+          "name": "stock-usb-reconnect/03-qom_set",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "stock-usb-reconnect/native-role-detached",
+          "status": "pass",
+          "seconds": 1.518
+        },
+        {
+          "name": "stock-usb-reconnect/05-qom_set",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "stock-usb-reconnect/native-role-reconfigured",
+          "status": "pass",
+          "seconds": 4.17
+        },
+        {
+          "name": "stock-usb-reconnect/reconnected-stock-usb-network",
+          "status": "pass",
+          "seconds": 8.354
+        },
+        {
+          "name": "system-board-stock/actual-stock-boot-counter-ticks",
+          "status": "pass",
+          "seconds": 3.317
+        },
+        {
+          "name": "system-board-stock/native-bootloader-log",
+          "status": "fail",
+          "seconds": 0.538
+        },
+        {
+          "name": "system-board-stock/native-mu-and-apbh-driver-binding",
+          "status": "skipped",
+          "seconds": 0
+        },
+        {
+          "name": "stock-rpmb/native-rpmb-authentication-and-write-counter",
+          "status": "pass",
+          "seconds": 34.588
+        },
+        {
+          "name": "stock-slumber/01-wait_guest_command",
+          "status": "pass",
+          "seconds": 1.811
+        },
+        {
+          "name": "stock-slumber/original-stock-autosleep-service",
+          "status": "fail",
+          "seconds": 270.715
+        },
+        {
+          "name": "43-poweroff",
+          "status": "pass",
+          "seconds": 60.643
+        }
+      ]
+    },
+    {
+      "run": "clean-sleep-board-v3",
+      "source_results_sha256": "5f828fea7e68a78ec2ac054dff7c0a78e530f21114f0ca19d972aef21270f6f7",
+      "counts": {
+        "pass": 4,
+        "fail": 3,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 292.731
+        },
+        {
+          "name": "system-board-stock/actual-stock-boot-counter-ticks",
+          "status": "pass",
+          "seconds": 4.214
+        },
+        {
+          "name": "system-board-stock/native-bootloader-log",
+          "status": "fail",
+          "seconds": 2.715
+        },
+        {
+          "name": "system-board-stock/native-mu-and-apbh-driver-binding",
+          "status": "fail",
+          "seconds": 1.193
+        },
+        {
+          "name": "stock-slumber/01-wait_guest_command",
+          "status": "pass",
+          "seconds": 16.994
+        },
+        {
+          "name": "stock-slumber/original-stock-autosleep-service",
+          "status": "fail",
+          "seconds": 133.394
+        },
+        {
+          "name": "06-poweroff",
+          "status": "pass",
+          "seconds": 51.743
+        }
+      ]
+    },
+    {
+      "run": "stock-3271-integrated-sleep-v1",
+      "source_results_sha256": "f61c5d28b78b3e784246937f46a5ac0df24df0482bddc3998d8fe475246c84b2",
+      "counts": {
+        "pass": 6,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 3
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 254.774
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 66.516
+        },
+        {
+          "name": "system-board/actual-stock-boot-counter-ticks",
+          "status": "pass",
+          "seconds": 5.139
+        },
+        {
+          "name": "system-board/native-bootloader-log",
+          "status": "not_applicable",
+          "seconds": 0.0
+        },
+        {
+          "name": "system-board/native-mu-driver-binding",
+          "status": "not_applicable",
+          "seconds": 0.0
+        },
+        {
+          "name": "system-board/native-apbh-driver-binding",
+          "status": "not_applicable",
+          "seconds": 0.0
+        },
+        {
+          "name": "stock-slumber/01-wait_guest_command",
+          "status": "pass",
+          "seconds": 1.759
+        },
+        {
+          "name": "stock-slumber/original-stock-autosleep-service",
+          "status": "pass",
+          "seconds": 48.762
+        },
+        {
+          "name": "08-poweroff",
+          "status": "pass",
+          "seconds": 34.406
+        }
+      ]
+    },
+    {
+      "run": "stock-3271-wifi-legacy-init-v2",
+      "source_results_sha256": "10d59bc3a798ba2fdcd61e2200b149b098e649dde2c92ea42811860d8b9a228b",
+      "counts": {
+        "pass": 14,
+        "fail": 0,
+        "skipped": 0,
+        "not_applicable": 0
+      },
+      "steps": [
+        {
+          "name": "00-wait_guest",
+          "status": "pass",
+          "seconds": 243.808
+        },
+        {
+          "name": "verify-stock-xochitl",
+          "status": "pass",
+          "seconds": 73.604
+        },
+        {
+          "name": "02-wait_guest_command",
+          "status": "pass",
+          "seconds": 0.646
+        },
+        {
+          "name": "03-sleep",
+          "status": "pass",
+          "seconds": 60.0
+        },
+        {
+          "name": "04-qom",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "05-qom",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "06-qom",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "07-qom",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "08-qom",
+          "status": "pass",
+          "seconds": 0.001
+        },
+        {
+          "name": "09-qom",
+          "status": "pass",
+          "seconds": 0.002
+        },
+        {
+          "name": "10-guest",
+          "status": "pass",
+          "seconds": 0.553
+        },
+        {
+          "name": "11-guest",
+          "status": "pass",
+          "seconds": 0.461
+        },
+        {
+          "name": "stock-wireless-interface",
+          "status": "pass",
+          "seconds": 0.883
+        },
+        {
+          "name": "13-poweroff",
+          "status": "pass",
+          "seconds": 54.716
+        }
+      ]
+    }
+  ]
+}

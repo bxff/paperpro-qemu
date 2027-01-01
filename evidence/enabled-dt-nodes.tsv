@@ -1,0 +1,111 @@
+path	compatible	reg_hex
+/	fsl,imx8mm	
+/boot-time-counter	remarkable,ferrari-btc	
+/bootlog	remarkable,bootlog	
+/busfreq	fsl,imx_busfreq	
+/caam_secvio	fsl,imx6q-caam-secvio	
+/clock-ext1	fixed-clock	
+/clock-ext2	fixed-clock	
+/clock-ext3	fixed-clock	
+/clock-ext4	fixed-clock	
+/clock-osc-24m	fixed-clock	
+/clock-osc-32k	fixed-clock	
+/cpus/cpu@0	arm,cortex-a53	00000000
+/cpus/cpu@1	arm,cortex-a53	00000001
+/cpus/cpu@2	arm,cortex-a53	00000002
+/cpus/cpu@3	arm,cortex-a53	00000003
+/cpus/idle-states/cpu-pd-wait	arm,idle-state	
+/cpus/l2-cache0	cache	
+/cumulus-panel	remarkable,cumulus-panel	
+/display-subsystem	fsl,imx-display-subsystem	
+/gpio-hall-sensors	gpio-keys	
+/i2cmux	i2c-mux-gpio	
+/i2cmux/i2c@0/accelerometer@19	st,lis2dw12	00000019
+/i2cmux/i2c@0/backlight@36	awinic,aw99703	00000036
+/i2cmux/i2c@0/tcpc@21	onnn,fusb303b	00000021
+/i2cmux/i2c@0/tcpc@21/connector	usb-c-connector	
+/i2cmux/i2c@1/ctn730@28	nxp,ctn730-rm	00000028
+/lpgpr	remarkable,lpgpr	
+/opp-table	operating-points-v2	
+/pmu	arm,cortex-a53-pmu	
+/psci	arm,psci-1.0	
+/reboot-mode	nvmem-reboot-mode	
+/regulator-epd-pmic	regulator-fixed	
+/regulator-fpga-supply	regulator-fixed	
+/regulator-nfc	regulator-fixed	
+/regulator-touch	regulator-fixed	
+/regulator-wifi	regulator-fixed	
+/reserved-memory/linux,cma	shared-dma-pool	
+/sleep-monitor	remarkable,sleep-monitor	
+/soc@0	simple-bus	
+/soc@0/bus@30000000	fsl,aips-bus|simple-bus	3000000000400000
+/soc@0/bus@30000000/caam-snvs@30370000	fsl,imx6q-caam-snvs	3037000000010000
+/soc@0/bus@30000000/clock-controller@30360000	fsl,imx8mm-anatop	3036000000010000
+/soc@0/bus@30000000/clock-controller@30380000	fsl,imx8mm-ccm	3038000000010000
+/soc@0/bus@30000000/dma-controller@302b0000	fsl,imx8mm-sdma|fsl,imx8mq-sdma	302b000000010000
+/soc@0/bus@30000000/dma-controller@302c0000	fsl,imx8mm-sdma|fsl,imx8mq-sdma	302c000000010000
+/soc@0/bus@30000000/efuse@30350000	fsl,imx8mm-ocotp|syscon|simple-mfd	3035000000010000
+/soc@0/bus@30000000/efuse@30350000/imx8mm-soc	fsl,imx8mm-soc	
+/soc@0/bus@30000000/gpc@303a0000	fsl,imx8mm-gpc	303a000000010000
+/soc@0/bus@30000000/gpio@30200000	fsl,imx8mm-gpio|fsl,imx35-gpio	3020000000010000
+/soc@0/bus@30000000/gpio@30210000	fsl,imx8mm-gpio|fsl,imx35-gpio	3021000000010000
+/soc@0/bus@30000000/gpio@30220000	fsl,imx8mm-gpio|fsl,imx35-gpio	3022000000010000
+/soc@0/bus@30000000/gpio@30230000	fsl,imx8mm-gpio|fsl,imx35-gpio	3023000000010000
+/soc@0/bus@30000000/gpio@30240000	fsl,imx8mm-gpio|fsl,imx35-gpio	3024000000010000
+/soc@0/bus@30000000/pinctrl@30330000	fsl,imx8mm-iomuxc	3033000000010000
+/soc@0/bus@30000000/reset-controller@30390000	fsl,imx8mm-src|fsl,imx8mq-src|syscon	3039000000010000
+/soc@0/bus@30000000/snvs@30370000	fsl,sec-v4.0-mon|syscon|simple-mfd	3037000000010000
+/soc@0/bus@30000000/snvs@30370000/snvs-lpgpr	fsl,imx8mm-snvs-lpgpr|fsl,imx7d-snvs-lpgpr	
+/soc@0/bus@30000000/snvs@30370000/snvs-powerkey	fsl,sec-v4.0-pwrkey	
+/soc@0/bus@30000000/snvs@30370000/snvs-rtc-lp	fsl,sec-v4.0-mon-rtc-lp	
+/soc@0/bus@30000000/spba-bus@30000000	fsl,spba-bus|simple-bus	3000000000100000
+/soc@0/bus@30000000/syscon@30340000	fsl,imx8mm-iomuxc-gpr|syscon	3034000000010000
+/soc@0/bus@30000000/tmu@30260000	fsl,imx8mm-tmu	3026000000010000
+/soc@0/bus@30000000/watchdog@30280000	fsl,imx8mm-wdt|fsl,imx21-wdt	3028000000010000
+/soc@0/bus@30400000	fsl,aips-bus|simple-bus	3040000000400000
+/soc@0/bus@30400000/timer@306a0000	nxp,sysctr-timer	306a000000020000
+/soc@0/bus@30800000	fsl,aips-bus|simple-bus	3080000000400000
+/soc@0/bus@30800000/crypto@30900000	fsl,sec-v4.0	3090000000040000
+/soc@0/bus@30800000/crypto@30900000/jr@2000	fsl,sec-v4.0-job-ring	0000200000001000
+/soc@0/bus@30800000/crypto@30900000/jr@3000	fsl,sec-v4.0-job-ring	0000300000001000
+/soc@0/bus@30800000/dma-controller@30bd0000	fsl,imx8mm-sdma|fsl,imx8mq-sdma	30bd000000010000
+/soc@0/bus@30800000/i2c@30a20000	fsl,imx8mm-i2c|fsl,imx7d-i2c	30a2000000010000
+/soc@0/bus@30800000/i2c@30a30000	fsl,imx8mm-i2c|fsl,imx7d-i2c	30a3000000010000
+/soc@0/bus@30800000/i2c@30a30000/g2194@48	gmt,g2194-regulator	00000048
+/soc@0/bus@30800000/i2c@30a30000/max17261@36	maxim,max1726x	00000036
+/soc@0/bus@30800000/i2c@30a30000/max77932@68	maxim,max77932	00000068
+/soc@0/bus@30800000/i2c@30a30000/max77963@69	maxim,max77963-charger	00000069
+/soc@0/bus@30800000/i2c@30a40000	fsl,imx8mm-i2c|fsl,imx7d-i2c	30a4000000010000
+/soc@0/bus@30800000/i2c@30a40000/cumulus_bridge@22	remarkable,cumulus-bridge	00000022
+/soc@0/bus@30800000/i2c@30a50000	fsl,imx8mm-i2c|fsl,imx7d-i2c	30a5000000010000
+/soc@0/bus@30800000/i2c@30a50000/pca9450@25	nxp,pca9450a	00000025
+/soc@0/bus@30800000/mailbox@30aa0000	fsl,imx8mm-mu|fsl,imx6sx-mu	30aa000000010000
+/soc@0/bus@30800000/mmc@30b40000	fsl,imx8mm-usdhc|fsl,imx7d-usdhc	30b4000000010000
+/soc@0/bus@30800000/mmc@30b50000	fsl,imx8mm-usdhc|fsl,imx7d-usdhc	30b5000000010000
+/soc@0/bus@30800000/spba-bus@30800000	fsl,spba-bus|simple-bus	3080000000100000
+/soc@0/bus@30800000/spba-bus@30800000/serial@30860000	fsl,imx8mm-uart|fsl,imx6q-uart	3086000000010000
+/soc@0/bus@30800000/spba-bus@30800000/serial@30860000/rm-hwmon	rm-hwmon	
+/soc@0/bus@30800000/spba-bus@30800000/serial@30880000	fsl,imx8mm-uart|fsl,imx6q-uart	3088000000010000
+/soc@0/bus@30800000/spba-bus@30800000/serial@30880000/bluetooth	nxp,88w8987-bt	
+/soc@0/bus@30800000/spba-bus@30800000/serial@30890000	fsl,imx8mm-uart|fsl,imx6q-uart	3089000000010000
+/soc@0/bus@30800000/spba-bus@30800000/spi@30830000	fsl,imx8mm-ecspi|fsl,imx51-ecspi	3083000000010000
+/soc@0/bus@30800000/spba-bus@30800000/spi@30830000/elants_spi@1	elan,elants_spi	00000001
+/soc@0/bus@30800000/spba-bus@30800000/spi@30830000/fpga-mgr@0	lattice,sysconfig-crosslink-nx	00000000
+/soc@0/bus@32c00000	fsl,aips-bus|simple-bus	32c0000000400000
+/soc@0/bus@32c00000/blk-ctrl@32e28000	fsl,imx8mm-disp-blk-ctrl|syscon	32e2800000000100
+/soc@0/bus@32c00000/lcdif@32e00000	fsl,imx8mm-lcdif	32e0000000010000
+/soc@0/bus@32c00000/mipi_dsi@32e10000	fsl,imx8mm-mipi-dsim	32e1000000000400
+/soc@0/bus@32c00000/usb@32e40000	fsl,imx8mm-usb|fsl,imx7d-usb|fsl,imx27-usb	32e4000000000200
+/soc@0/bus@32c00000/usb@32e50000	fsl,imx8mm-usb|fsl,imx7d-usb|fsl,imx27-usb	32e5000000000200
+/soc@0/bus@32c00000/usbmisc@32e40200	fsl,imx8mm-usbmisc|fsl,imx7d-usbmisc|fsl,imx6q-usbmisc	32e4020000000200
+/soc@0/bus@32c00000/usbmisc@32e50200	fsl,imx8mm-usbmisc|fsl,imx7d-usbmisc|fsl,imx6q-usbmisc	32e5020000000200
+/soc@0/caam-sm@100000	fsl,imx6q-caam-sm	0010000000008000
+/soc@0/ddr-pmu@3d800000	fsl,imx8mm-ddr-pmu|fsl,imx8m-ddr-pmu	3d80000000400000
+/soc@0/dma-controller@33000000	fsl,imx7d-dma-apbh|fsl,imx28-dma-apbh	3300000000002000
+/soc@0/interrupt-controller@38800000	arm,gic-v3	388000000001000038880000000c0000
+/soc@0/sram@920000	mmio-sram	0092000000020000
+/suspend-event	remarkable,suspend-event	
+/timer	arm,armv8-timer	
+/usbphynop1	usb-nop-xceiv	
+/usbphynop2	usb-nop-xceiv	
+/wifi_pwrseq	mmc-pwrseq-simple	

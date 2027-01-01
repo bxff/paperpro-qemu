@@ -1,0 +1,39 @@
+{
+  "name": "Stock kernel boot counters, bootlog, MU and APBH probe",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "guest",
+      "name": "actual-stock-boot-counter-ticks",
+      "command": "p=/sys/bus/platform/devices/boot-time-counter/time_ms; test -r $p || exit 1; a=$(cat $p); sleep 1; b=$(cat $p); echo \"boot-time-ms: $a -> $b\"; test \"$b\" -gt \"$a\" && test \"$((b-a))\" -ge 900",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "native-bootloader-log",
+      "command": "ls -l /dev/bootlog 2>/dev/null || true; dmesg | grep -i bootlog || true; test -c /dev/bootlog && test \"$(head -c 16 /dev/bootlog | wc -c)\" -gt 0",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "native-mu-driver-binding",
+      "command": "d=/sys/bus/platform/devices/30aa0000.mailbox; ls -ld \"$d\" \"$d/driver\" 2>/dev/null || true; test -L \"$d/driver\" && readlink \"$d/driver\"",
+      "timeout": 300,
+      "always": true
+    },
+    {
+      "op": "guest",
+      "name": "native-apbh-driver-binding",
+      "command": "d=/sys/bus/platform/devices/33000000.dma-controller; ls -ld \"$d\" \"$d/driver\" 2>/dev/null || true; test -L \"$d/driver\" && readlink \"$d/driver\"",
+      "timeout": 300,
+      "always": true
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

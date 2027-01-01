@@ -1,0 +1,7 @@
+[
+  {"op":"wait","selector":{"label":"Quick sheets","role":"control"},"timeout":900},
+  {"op":"click","selector":{"label":"Quick sheets","role":"control"}},
+  {"op":"wait","selector":{"label":"Primary pen"},"timeout":900},
+  {"op":"snapshot"},
+  {"op":"screenshot"}
+]

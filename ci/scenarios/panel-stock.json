@@ -1,0 +1,44 @@
+{
+  "name": "Original stock Cumulus FPGA programming and native scanout",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_qom",
+      "path": "/machine/panel",
+      "property": "firmware-programmed",
+      "equals": true,
+      "timeout": 900
+    },
+    {
+      "op": "qom",
+      "path": "/machine/panel",
+      "property": "firmware-received",
+      "equals": 189288
+    },
+    {
+      "op": "guest",
+      "name": "stock-fpga-programming-complete",
+      "command": "dmesg | grep -E 'FPGA programming took|FPGA running - skipping programming'",
+      "timeout": 300
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "systemctl is-active xochitl | grep -Fx active",
+      "timeout": 900
+    },
+    {
+      "op": "wait_qom",
+      "path": "/machine/panel",
+      "property": "active-frames",
+      "at_least": 1,
+      "timeout": 900
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

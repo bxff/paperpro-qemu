@@ -1,0 +1,57 @@
+{
+  "name": "Stock USB Type-C cable detach and reattach with genuine gadget Ethernet",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "stock-device-configured",
+      "command": "test \"$(cat /sys/class/usb_role/ci_hdrc.0-role-switch/role)\" = device && test \"$(cat /sys/class/udc/ci_hdrc.0/state)\" = configured",
+      "timeout": 600
+    },
+    {
+      "op": "guest",
+      "name": "initial-stock-usb-network",
+      "command": "ip link set usb1 up && ip address replace 10.11.99.1/29 dev usb1 && ping -I usb1 -c 3 -W 3 10.11.99.2",
+      "contains": "3 packets received",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/tcpc",
+      "property": "cable-attached",
+      "value": false
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-role-detached",
+      "command": "r=$(cat /sys/class/usb_role/ci_hdrc.0-role-switch/role); s=$(cat /sys/class/udc/ci_hdrc.0/state); echo \"$r $s\"; test \"$r\" != device && test \"$s\" != configured",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/tcpc",
+      "property": "cable-attached",
+      "value": true
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-role-reconfigured",
+      "command": "test \"$(cat /sys/class/usb_role/ci_hdrc.0-role-switch/role)\" = device && test \"$(cat /sys/class/udc/ci_hdrc.0/state)\" = configured",
+      "timeout": 600
+    },
+    {
+      "op": "guest",
+      "name": "reconnected-stock-usb-network",
+      "command": "ip link set usb1 up && ip address replace 10.11.99.1/29 dev usb1 && ping -I usb1 -c 3 -W 3 10.11.99.2",
+      "contains": "3 packets received",
+      "timeout": 300
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+{
+  "name": "Launch firmware registers and delivers real native input events",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "systemctl is-active xochitl rm-sync dbus",
+      "timeout": 1200
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "grep -F 'Elan touch input' /proc/bus/input/devices && grep -F 'Elan marker input' /proc/bus/input/devices",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "digitizer-enumeration",
+      "command": "cat /proc/bus/input/devices"
+    },
+    {
+      "op": "guest",
+      "name": "power-supply-readings",
+      "command": "for p in /sys/class/power_supply/*; do echo \"$p\"; for n in type current_now voltage_now; do if [ -e \"$p/$n\" ]; then printf \"%s: \" \"$n\"; cat \"$p/$n\" || echo \"(read error)\"; fi; done; done"
+    },
+    {
+      "op": "guest",
+      "name": "start-input-captures",
+      "command": "set -eu; for kind in touch marker; do item=\"\"; for dev in /sys/class/input/event*; do [ \"$(cat \"$dev/device/name\")\" = \"Elan $kind input\" ] || continue; item=${dev##*/}; break; done; test -n \"$item\"; test -c \"/dev/input/$item\"; cat \"/dev/input/$item\" >\"/tmp/dot-input-$kind.raw\" 2>\"/tmp/dot-input-$kind.err\" </dev/null & pid=$!; echo \"$pid\" >/tmp/dot-input-$kind.pid; kill -0 \"$pid\"; echo \"$kind: $item pid=$pid\"; done"
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "guest",
+      "name": "capture-process-verification",
+      "command": "set -eu; for kind in touch marker; do pid=$(cat /tmp/dot-input-$kind.pid); kill -0 \"$pid\"; cat /tmp/dot-input-$kind.err; ls -l /proc/$pid/fd; done"
+    },
+    {
+      "op": "tap",
+      "x": 790,
+      "y": 1000
+    },
+    {
+      "op": "stroke",
+      "points": [
+        [
+          820,
+          1150
+        ],
+        [
+          840,
+          1180
+        ],
+        [
+          870,
+          1200
+        ],
+        [
+          895,
+          1220
+        ]
+      ]
+    },
+    {
+      "op": "evdev",
+      "name": "actual-kernel-input-events",
+      "timeout": 120
+    },
+    {
+      "op": "guest",
+      "name": "stop-captures",
+      "command": "for kind in touch marker; do kill \"$(cat /tmp/dot-input-$kind.pid)\" || :; done"
+    },
+    {
+      "op": "screen",
+      "file": "legacy-ui.ppm"
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+# Build and test
+
+This repository contains source patches and a headless test harness. It does not
+contain reMarkable firmware, physical-device credentials, or guest disks.
+
+## Build
+
+On Ubuntu 24.04, install the dependencies listed in
+`.github/workflows/firmware-matrix.yml`, then:
+
+```sh
+git clone https://github.com/katadelos/eink-emulator.git repo
+git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+git -C repo submodule update --init qemu
+test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+git -C repo apply "$PWD/cloud-lab-guest.patch"
+git -C repo/qemu apply "$PWD/peripheral-models.patch"
+(cd repo && ./eink build)
+```
+
+## Firmware and tests
+
+```sh
+python3 ci/firmware-matrix.py
+python3 ci/firmware-matrix.py --version 3.29.1.0
+python3 ci/extract-peripheral-fixtures.py 3.29.1.0
+(cd repo && ./eink create paper-pro-test --model remarkable-paper-pro --firmware 3.29.1.0)
+sh ci/run-peripherals.sh paper-pro-test
+```
+
+Manual CI dispatch defaults to the complete exact firmware-object catalog
+with native stock UI tests. Select full for the longer per-version peripheral
+qualification; pushes run native UI and register-level smoke tests on the three representative stable versions.
+
+The test harness distinguishes register-level QTest, native stock-kernel
+tests, and visual/semantic application tests. See the workflow for exact
+scenario invocations. For CI UI automation, use the native selector actions
+in `ci/scenarios/native-quick-sheets-actions.json` and
+[the UI inspection instructions](ui-inspector/README.md).
+
+The initial test guest is intentionally synthetic and isolated: no real
+reMarkable account, device keys, or internet-facing services are needed.
+Current physical display/charging/radio, secure provisioning and timing
+limitations are recorded in [the audit](EMULATION-AUDIT.md). A successful
+peripheral register test is not a claim of physical hardware fidelity.
+
+## Upstream and redistribution
+
+The emulator and QEMU bases are pinned to the katadelos repositories above.
+QEMU changes retain their original per-file SPDX/license notices and the
+upstream QEMU licensing terms. The private development patch bundle contains
+no vendor firmware or private notebooks. Review upstream emulator licensing
+and vendor distribution terms before any separate public release.

@@ -1,0 +1,10 @@
+{
+  "name": "Stock firmware identity and service boot",
+  "steps": [
+    {"op":"wait_guest","timeout":1500},
+    {"op":"wait_guest_command","command":"systemctl is-active xochitl rm-sync dbus","contains":"active","timeout":1200},
+    {"op":"wait_guest_command","command":"test -d /home/root/.local/share/remarkable/xochitl","timeout":300},
+    {"op":"wait_screen","file":"boot.ppm","rect":[20,145,170,65],"min":{"dark_pixels":300,"mean":130},"max":{"dark_pixels":7182},"screen_min":{"mean":180},"stable_samples":2,"timeout":900},
+    {"op":"poweroff","timeout":180}
+  ]
+}

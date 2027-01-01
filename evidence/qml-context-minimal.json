@@ -1,0 +1,15 @@
+{
+  "objects": [],
+  "contexts": [
+    {
+      "objects": [
+        {
+          "id": 1,
+          "type": "MainWindow",
+          "parent_id": -1
+        }
+      ],
+      "contexts": []
+    }
+  ]
+}

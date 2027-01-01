@@ -1,0 +1,63 @@
+{
+  "name": "Stock IW612 Bluetooth boot and local Linux HCI",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "guest",
+      "name": "enable-stock-bluetooth-module",
+      "command": "modprobe btnxpuart && test -d /sys/module/btnxpuart",
+      "timeout": 600
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "stock-hci-discovered",
+      "command": "test -d /sys/class/bluetooth/hci0 && hciconfig hci0",
+      "timeout": 600
+    },
+    {
+      "op": "guest",
+      "name": "native-bluetooth-status",
+      "command": "rfkill list; hciconfig -a; systemctl status bluetooth --no-pager -l; journalctl -b -u bluetooth --no-pager -n 80; dmesg | grep -Ei 'FPGA|cumulus|bluetooth|hci' | tail -80; true",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "power-on-native-hci",
+      "command": "rfkill unblock bluetooth && hciconfig hci0 up && hciconfig hci0 | grep -F \"UP RUNNING\"",
+      "timeout": 600
+    },
+    {
+      "op": "guest",
+      "name": "stock-driver-firmware-complete",
+      "command": "dmesg | grep -F 'FW Download Complete: 412940 bytes'",
+      "timeout": 300
+    },
+    {
+      "op": "qom",
+      "name": "all-actual-bluetooth-firmware-bytes",
+      "path": "/chardevs/ferrari.bluetooth",
+      "property": "firmware-received",
+      "equals": 412940
+    },
+    {
+      "op": "qom",
+      "name": "genuine-hci-controller-commands",
+      "path": "/chardevs/ferrari.bluetooth",
+      "property": "hci-commands",
+      "at_least": 3
+    },
+    {
+      "op": "guest",
+      "name": "power-off-native-hci",
+      "command": "hciconfig hci0 down && ! hciconfig hci0 | grep -F \"UP RUNNING\"",
+      "timeout": 300
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

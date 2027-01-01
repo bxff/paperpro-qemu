@@ -1,0 +1,9 @@
+{
+  "name": "Stock systemd autosuspend restoration and real power-key wake",
+  "steps": [
+    {"op":"wait_guest","timeout":1500},
+    {"op":"wait_guest_command","command":"systemctl is-active xochitl | grep -Fx active","timeout":900},
+    {"op":"slumber","name":"original-stock-autosleep-service","timeout":600},
+    {"op":"poweroff","timeout":240}
+  ]
+}

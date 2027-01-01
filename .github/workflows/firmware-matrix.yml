@@ -1,0 +1,222 @@
+# Draft for .github/workflows/firmware-matrix.yml in the eventual separate repo.
+# Not yet installed or run by GitHub Actions. No vendor binaries are committed.
+name: Stock Paper Pro compatibility
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: Firmware backtest coverage
+        type: choice
+        options: [all, stable, beta, smoke]
+        default: all
+      suite:
+        description: Native stock UI across all releases, or full peripheral qualification
+        type: choice
+        options: [native-ui, full]
+        default: native-ui
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.catalog.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare pinned emulator source
+        run: |
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo apply "$PWD/cloud-lab-guest.patch"
+      - id: catalog
+        env:
+          LANE: ${{ inputs.lane || 'smoke' }}
+        run: |
+          python3 ci/firmware-matrix.py > /tmp/matrix.json
+          # Keep exact beta and stable keys distinct, even for shared version strings.
+          echo "matrix=$(jq -c --arg lane "$LANE" '{include:[.include[]|select($lane=="all" or .channel==$lane or ($lane=="smoke" and .channel=="stable" and (.version=="3.14.1.10" or .version=="3.27.1.0" or .version=="3.29.1.0")))|{version,channel,key}]}' /tmp/matrix.json)" >> "$GITHUB_OUTPUT"
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev binutils-aarch64-linux-gnu e2fsprogs gdisk dosfstools cpio device-tree-compiler u-boot-tools zstd curl
+      - name: Prepare pinned emulator source and patches
+        run: |
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo submodule update --init qemu
+          test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+          git -C repo apply "$PWD/cloud-lab-guest.patch"
+          git -C repo/qemu apply "$PWD/peripheral-models.patch"
+      - name: Cache patched QEMU build
+        uses: actions/cache@v4
+        with:
+          path: repo/qemu/build
+          key: paperpro-qemu-ubuntu2404-${{ runner.arch }}-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch') }}
+      - name: Build emulator
+        run: cd repo && ./eink build
+  compatible:
+    needs: [discover, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.discover.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev binutils-aarch64-linux-gnu e2fsprogs gdisk dosfstools cpio device-tree-compiler u-boot-tools zstd curl
+      - name: Prepare pinned emulator source and patches
+        run: |
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo submodule update --init qemu
+          test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+          git -C repo apply "$PWD/cloud-lab-guest.patch"
+          git -C repo/qemu apply "$PWD/peripheral-models.patch"
+      - name: Restore cached patched QEMU build
+        uses: actions/cache@v4
+        with:
+          path: repo/qemu/build
+          key: paperpro-qemu-ubuntu2404-${{ runner.arch }}-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch') }}
+      - name: Build emulator
+        run: cd repo && ./eink build
+      - name: Import official version and verify editor identity
+        id: firmware
+        env:
+          FIRMWARE: ${{ matrix.version }}
+          OBJECT_KEY: ${{ matrix.key }}
+        run: |
+          mkdir -p ci-artifacts
+          python3 ci/firmware-matrix.py --version "$FIRMWARE" --object-key "$OBJECT_KEY" > ci-artifacts/firmware.json
+      - name: Extract exact peripheral firmware and derive expectations
+        id: peripheral-fixtures
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          python3 ci/extract-peripheral-fixtures.py "$FIRMWARE" > ci-artifacts/peripheral-fixtures.json
+          python3 ci/stock-peripheral-scenarios.py ci-artifacts/peripheral-fixtures.json ci-artifacts/stock-scenarios --board-metadata ci-artifacts/firmware.json
+      - name: Peripheral register and IRQ tests
+        if: (github.event_name == 'push' || inputs.suite == 'full')
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          (cd repo && ./eink create ci-peripherals --model remarkable-paper-pro --firmware "$FIRMWARE")
+          sh ci/run-peripherals.sh ci-peripherals
+          fixture="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures/ctn730.fw"
+          if test -s "$fixture"; then python3 test-ctn730-fw.py ci-peripherals "$fixture"; fi
+          directory="$(dirname "$fixture")"
+          python3 test-bt-boot.py ci-peripherals "$directory/uartspi_n61x_v1.bin.se"
+          python3 test-panel-firmware.py ci-peripherals "$directory/cumulus_bridge.bit"
+      - name: USB and editor tests on independent synthetic devices
+        if: always() && steps.firmware.outcome == 'success' && inputs.suite == 'full'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          set +e
+          python3 ci/run-case.py --scenario ci/scenarios/stock-boot-usb.json --fresh --firmware "$FIRMWARE" --machine ci-usb --artifacts ci-artifacts/usb --usb --timeout 2400
+          usb=$?
+          if test "$usb" = 0; then python3 ci/check-network-pcap.py ci-artifacts/usb/usb.pcap --icmp-roundtrips 3 > ci-artifacts/usb/packet-summary.json || usb=$?; fi
+          python3 ci/run-case.py --scenario ci/scenarios/stock-usb-reconnect.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-usb-reconnect --artifacts ci-artifacts/usb-reconnect --usb --timeout 2400
+          reconnect=$?
+          if test "$reconnect" = 0; then python3 ci/check-network-pcap.py ci-artifacts/usb-reconnect/usb.pcap --icmp-roundtrips 6 > ci-artifacts/usb-reconnect/packet-summary.json || reconnect=$?; fi
+          editor=0
+          # This coordinate-based fixture is explicitly a 3.29 reference;
+          # every release still runs the separate native semantic UI test.
+          if test "$FIRMWARE" = "3.29.1.0"; then
+            python3 ci/run-case.py --scenario ci/scenarios/stock-editor.json --fresh --firmware "$FIRMWARE" --machine ci-edit --artifacts ci-artifacts/editor --timeout 2400
+            editor=$?
+          fi
+          test "$usb" = 0 && test "$reconnect" = 0 && test "$editor" = 0
+      - name: Original stock digitizer and NFC driver verification
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          set +e
+          fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
+          python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/digitizer.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-digitizer --elan-update "$fixtures/elants_spi.bin" --artifacts ci-artifacts/digitizer --timeout 2400
+          digitizer=$?
+          python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/nfc.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-nfc --nfc-update "$fixtures/ctn730.fw" --artifacts ci-artifacts/nfc --timeout 2400
+          nfc=$?
+          test "$digitizer" = 0 && test "$nfc" = 0
+      - name: Stock Wi-Fi station initialization
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
+          python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/wifi-station.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-wifi --wifi-probe --wifi-control --wifi-station --wifi-trace --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --artifacts ci-artifacts/wifi-station --timeout 2400
+      - name: Original firmware associates with isolated virtual AP
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
+          python3 ci/run-case.py --scenario ci/scenarios/wifi-virtual-ap.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-wifi-ap --wifi-probe --wifi-control --wifi-station --wifi-ap --wifi-trace --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --nfc-update "$fixtures/ctn730.fw" --artifacts ci-artifacts/wifi-ap --timeout 2400
+          python3 ci/check-network-pcap.py ci-artifacts/wifi-ap/wifi.pcap --require-dhcp 10.11.98.0/24 --icmp-roundtrips 4 > ci-artifacts/wifi-ap/packet-summary.json
+      - name: Original stock Bluetooth HCI and panel FPGA driver verification
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          set +e
+          fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
+          python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/bluetooth.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-bt --bt-firmware "$fixtures/uartspi_n61x_v1.bin.se" --wifi-probe --wifi-control --wifi-station --wifi-firmware "$fixtures/sd_w61x_v1.bin.se" --artifacts ci-artifacts/bluetooth --timeout 2400
+          bt=$?
+          python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/panel.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-panel --panel-firmware "$fixtures/cumulus_bridge.bit" --artifacts ci-artifacts/panel --timeout 2400
+          panel=$?
+          test "$bt" = 0 && test "$panel" = 0
+      - name: Native battery, Hall, system counters and suspend tests
+        if: always() && steps.peripheral-fixtures.outcome == 'success' && inputs.suite == 'full'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          set +e
+          python3 ci/run-case.py --scenario ci-artifacts/stock-scenarios/system-board.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-board --artifacts ci-artifacts/board --timeout 2400
+          board=$?
+          python3 ci/run-case.py --scenario ci/scenarios/stock-sensors.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-sensors --artifacts ci-artifacts/sensors --timeout 2400
+          sensors=$?
+          python3 ci/run-case.py --scenario ci/scenarios/stock-suspend.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-suspend --artifacts ci-artifacts/suspend --timeout 2400
+          suspend=$?
+          python3 ci/run-case.py --scenario ci/scenarios/stock-slumber.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-slumber --artifacts ci-artifacts/slumber --timeout 2400
+          slumber=$?
+          python3 ci/run-case.py --scenario ci/scenarios/stock-rpmb.json --fresh --snapshot --firmware "$FIRMWARE" --machine ci-rpmb --artifacts ci-artifacts/rpmb --timeout 2400
+          rpmb=$?
+          test "$board" = 0 && test "$sensors" = 0 && test "$suspend" = 0 && test "$slumber" = 0 && test "$rpmb" = 0
+      - name: Native UI semantic controller
+        if: always() && steps.firmware.outcome == 'success'
+        env:
+          FIRMWARE: ${{ matrix.version }}
+        run: |
+          sh ui-inspector/build.sh
+          (cd ui-inspector && python3 -m unittest test_controller test_weft_backend test_uart_capture test_actions test_interactive)
+          fixtures="repo/firmware/versions/remarkable-paper-pro/$FIRMWARE/peripheral-fixtures"
+          args=(--fresh --firmware "$FIRMWARE" --machine ci-native-ui --artifacts ci-artifacts/native-ui --empty-add-selector Action:2:1 --empty-add-selector QQuickMouseArea_QML_:3:1)
+          if test -s "$fixtures/elants_spi.bin"; then args+=(--elan-update "$fixtures/elants_spi.bin"); fi
+          if test -s "$fixtures/ctn730.fw"; then args+=(--nfc-update "$fixtures/ctn730.fw"); fi
+          if test -s "$fixtures/cumulus_bridge.bit"; then args+=(--panel-firmware "$fixtures/cumulus_bridge.bit"); fi
+          if test -s "$fixtures/sd_w61x_v1.bin.se"; then args+=(--wifi-firmware "$fixtures/sd_w61x_v1.bin.se"); fi
+          if test -s "$fixtures/uartspi_n61x_v1.bin.se"; then args+=(--bt-firmware "$fixtures/uartspi_n61x_v1.bin.se"); fi
+          if test "$FIRMWARE" = "3.29.1.0"; then args+=(--trace-reopen); fi
+          if test "$FIRMWARE" = "3.14.1.10"; then args+=(--clock icount2 --minimum-uptime 120 --dismiss-label Close --dismiss-tooltip "Quick settings"); fi
+          python3 ci/native-ui-case.py "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-test-results-${{ matrix.channel }}-${{ matrix.version }}
+          path: |
+            ci-artifacts/**/*.json
+            ci-artifacts/**/*.xml
+            ci-artifacts/**/*.log
+            ci-artifacts/**/*.ppm
+          retention-days: 7

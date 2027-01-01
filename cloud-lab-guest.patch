@@ -1,0 +1,222 @@
+diff --git a/eink_emulator/firmware.py b/eink_emulator/firmware.py
+index ce993ca..81bda50 100644
+--- a/eink_emulator/firmware.py
++++ b/eink_emulator/firmware.py
+@@ -337,8 +337,8 @@ def install_version(
+     model: str, definition: dict[str, Any], version: str
+ ) -> tuple[str, dict[str, Path]]:
+     """Return the resolved version and its files, importing any missing firmware."""
+-    source = firmware_source(model, definition)
+-    release = resolve_release(model, source, version) if version == "latest" else None
++    source = firmware_source(model, definition) if version == "latest" else None
++    release = resolve_release(model, source, version) if source is not None else None
+     if release is not None:
+         version = release.version
+     elif not ftvdb.valid_version(version):
+@@ -361,6 +361,7 @@ def install_version(
+             return version, selected
+ 
+     if release is None:
++        source = source or firmware_source(model, definition)
+         release = resolve_release(model, source, version)
+     suffix = Path(urllib.parse.urlparse(release.urls[0]).path).suffix or ".bin"
+     cached = ftvdb.fetch(release, DOWNLOADS_ROOT / f"{source.package}-{release.version}{suffix}")
+diff --git a/eink_emulator/images/remarkablepp.py b/eink_emulator/images/remarkablepp.py
+index e3f3bc8..900dbd0 100644
+--- a/eink_emulator/images/remarkablepp.py
++++ b/eink_emulator/images/remarkablepp.py
+@@ -108,6 +108,14 @@ def build(output: Path, artifacts: dict[str, Path]) -> None:
+         # Paper Pro's InsecureSettings uses /data, independently of the
+         # factory persist filesystem and the user's onboarding page setting.
+         (data_tree / "xochitl.conf").write_text("[General]\nSetup=false\n")
++        # Synthetic guest settings only; don't let the idle sleep path block
++        # a diagnostic session when the virtual hardware lacks full suspend.
++        home_tree = work / "home-files"
++        home_config = home_tree / "root/.config/remarkable"
++        home_config.mkdir(parents=True)
++        (home_config / "xochitl.conf").write_text(
++            "[General]\nLightSleepEnabled=false\nIdleSuspendDelay=86400000\nLightSleepDelay=86400000\n"
++        )
+ 
+         def mounts(contents: str) -> str:
+             encrypted = "/dev/mapper/home-encrypted-disk"
+@@ -118,26 +126,30 @@ def build(output: Path, artifacts: dict[str, Path]) -> None:
+         rootfs.transform_file(prepared, "/etc/fstab", "0100644", mounts)
+ 
+         def login(contents: str) -> str:
+-            command = "ExecStart=-/sbin/agetty -8 -L"
+-            if contents.count(command) != 1:
+-                raise ValueError("Unexpected Paper Pro serial getty")
+-            return contents.replace(command, "ExecStart=-/sbin/agetty --autologin root -8 -L")
+-
+-        rootfs.transform_file(
+-            prepared, "/usr/lib/systemd/system/serial-getty@.service", "0100644", login
+-        )
+-
+-        def keystore_dependency(contents: str) -> str:
+-            dependency = "After=data.mount dbus.socket"
+-            if contents.count(dependency) != 1:
+-                raise ValueError("Unexpected Paper Pro Xochitl dependencies")
+-            return contents.replace(
+-                dependency, dependency + " keystore.service\nRequires=keystore.service"
++            alternatives = (
++                ("ExecStart=-/sbin/agetty -8 -L", "ExecStart=-/sbin/agetty --autologin root -8 -L"),
++                ("ExecStart=-/usr/sbin/agetty --noreset --noclear", "ExecStart=-/usr/sbin/agetty --autologin root --noreset --noclear"),
+             )
++            matches = [(a,b) for a,b in alternatives if contents.count(a) == 1]
++            if len(matches) != 1:
++                raise ValueError("Unexpected Paper Pro serial getty")
++            a,b = matches[0]
++            return contents.replace(a,b)
++
++        # The vendor moved systemd units from /lib to /usr/lib between
++        # releases. Discover the actual package layout rather than pinning
++        # the latest image's paths and breaking launch-era firmware.
++        def stock_unit(name: str) -> str:
++            paths = (f"/usr/lib/systemd/system/{name}", f"/lib/systemd/system/{name}")
++            present = [p for p in paths if rootfs.file_exists(prepared, p)]
++            if not present:
++                raise ValueError(f"Stock systemd unit missing: {name}")
++            return present[0]
++
++        rootfs.transform_file(prepared, stock_unit("serial-getty@.service"), "0100644", login)
++        stock_unit("xochitl.service")
++        stock_unit("keystore.service")
+ 
+-        rootfs.transform_file(
+-            prepared, "/usr/lib/systemd/system/xochitl.service", "0100644", keystore_dependency
+-        )
+         rootfs.run_many(
+             prepared,
+             [
+@@ -150,11 +162,63 @@ def build(output: Path, artifacts: dict[str, Path]) -> None:
+                     "dropbear-usb0.socket",
+                     "dropbear-usb1.socket",
+                     "dropbear-wlan.socket",
+-                    "wpa_supplicant.service",
++                    # Preserve stock supplicant; isolated user NIC is gated by the VM launcher.
++                    # Offline-only cloud test: neither USB gadget netdev exists.
++                    "usb-ethernet-udhcpd-usb0.service",
++                    "usb-ethernet-udhcpd-usb1.service",
++                    # Prevent the virtual test machine entering the unverified
++                    # suspend path; never change a physical tablet's settings.
++                    "sleep.target",
++                    "suspend.target",
++                    "hibernate.target",
++                    "hybrid-sleep.target",
++                    "suspend-then-hibernate.target",
++                    # Stock timer independently enables kernel autosleep after
++                    # boot; masks above do not intercept writes to autosleep.
++                    "remarkable-enable-slumber.timer",
++                    "remarkable-enable-slumber.service",
+                 )
+             ],
+             writable=True,
+         )
++        # Dot virtual performance lab: retain normal service dependencies,
++        # extend TCG startup deadline without forcing verbose editor logging.
++        # Imported firmware and all executable files remain unchanged.
++        unit_dir = "/etc/systemd/system/xochitl.service.d"
++        unit_file = unit_dir + "/zz-dot-qemu-timing.conf"
++        if not rootfs.file_exists(prepared, unit_dir):
++            rootfs.run(prepared, f"mkdir {unit_dir}", writable=True)
++        config_path = work / "zz-dot-qemu-timing.conf"
++        config_path.write_text(
++            "[Unit]\nAfter=keystore.service\nRequires=keystore.service\nJobTimeoutSec=600s\n[Service]\nTimeoutStartSec=600s\nWatchdogSec=300s\n"
++        )
++        rootfs.replace_file(prepared, config_path, unit_file, "0100644")
++        # Native driver and UI checks collect targeted evidence from the
++        # synthetic guest. Do not continuously start a diagnostic process
++        # on every boot: it competed with Xochitl and polluted UART results.
++        mgr_dir = "/etc/systemd/system.conf.d"
++        if not rootfs.file_exists(prepared, mgr_dir):
++            rootfs.run(prepared, f"mkdir {mgr_dir}", writable=True)
++        mgr = work / "zz-dot-slow-clock.conf"
++        mgr.write_text("[Manager]\nRuntimeWatchdogSec=5min\nLogTarget=console\nLogLevel=info\n")
++        rootfs.replace_file(prepared, mgr, mgr_dir + "/zz-dot-slow-clock.conf", "0100644")
++        verified_config = work / "verified-timing.conf"
++        rootfs.run(prepared, f"dump {unit_file} {verified_config}")
++        if verified_config.read_bytes() != config_path.read_bytes():
++            raise ValueError("virtual timing drop-in verification failed")
++        stock_hash = None
++        for label, image in (("vendor", artifacts["rootfs"]), ("prepared", prepared)):
++            binary = work / f"{label}-xochitl.bin"
++            rootfs.run(image, f"dump /usr/bin/xochitl {binary}")
++            with binary.open("rb") as stream:
++                digest = hashlib.file_digest(stream, "sha256").hexdigest()
++            if stock_hash is None:
++                stock_hash = digest
++            elif digest != stock_hash:
++                raise ValueError(f"prepared Xochitl differs from vendor executable: {digest}")
++            print(f"{label} xochitl SHA-256: {digest}")
++            binary.unlink()
++
+         with atomic_output(output) as staging:
+             layout = gpt.create_image(
+                 staging,
+@@ -182,5 +246,7 @@ def build(output: Path, artifacts: dict[str, Path]) -> None:
+                 ]
+                 if name == "data":
+                     command += ["-d", str(data_tree)]
++                elif name == "home":
++                    command += ["-d", str(home_tree)]
+                 subprocess.run(command + [str(image)], check=True)
+                 write_partition(staging, layout, name, image)
+diff --git a/eink_emulator/launch.py b/eink_emulator/launch.py
+index f6c91e5..751af44 100644
+--- a/eink_emulator/launch.py
++++ b/eink_emulator/launch.py
+@@ -2,6 +2,7 @@
+ 
+ from __future__ import annotations
+ 
++import os
+ import subprocess
+ import sys
+ from dataclasses import dataclass
+@@ -24,8 +25,8 @@ class RuntimePaths:
+     def for_machine(cls, directory: Path) -> RuntimePaths:
+         prefix = directory / directory.name
+         return cls(
+-            prefix.with_suffix(".qmp.sock"),
+-            prefix.with_suffix(".serial.sock"),
++            Path(os.path.relpath(prefix.with_suffix(".qmp.sock"))),
++            Path(os.path.relpath(prefix.with_suffix(".serial.sock"))),
+             prefix.with_suffix(".serial.log"),
+         )
+ 
+@@ -63,11 +64,15 @@ def drive_cache(path: Path) -> str:
+ def console_args(
+     definition: dict[str, Any], runtime: RuntimePaths, options: LaunchOptions
+ ) -> list[str]:
++    # AF_UNIX sockaddr paths are short on macOS; the process runs in repo root.
++    # Keep the serial log at the persistent absolute path, shorten only sockets.
++    serial_path = os.path.relpath(runtime.serial)
++    qmp_path = os.path.relpath(runtime.qmp)
+     serial_index = definition.get("serial_index", 0)
+     command = ["-serial", "null"] * serial_index
+     if definition.get("dual_serial_console"):
+         chardev = (
+-            f"socket,id=console,path={runtime.serial},server=on,wait=off,mux=on,logfile={runtime.serial_log}"
++            f"socket,id=console,path={serial_path},server=on,wait=off,mux=on,logfile={runtime.serial_log}"
+             if options.serial_socket
+             else "stdio,id=console,mux=on,signal=off"
+         )
+@@ -87,7 +92,7 @@ def console_args(
+         command.extend(
+             [
+                 "-chardev",
+-                f"socket,id=serial{serial_index},path={runtime.serial},server=on,wait=off,logfile={runtime.serial_log}",
++                f"socket,id=serial{serial_index},path={serial_path},server=on,wait=off,logfile={runtime.serial_log}",
+                 "-serial",
+                 f"chardev:serial{serial_index}",
+                 "-monitor",
+@@ -97,7 +102,7 @@ def console_args(
+     else:
+         command.extend(["-serial", "mon:stdio"])
+     if options.qmp_socket:
+-        command.extend(["-qmp", f"unix:{runtime.qmp},server=on,wait=off"])
++        command.extend(["-qmp", f"unix:{qmp_path},server=on,wait=off"])
+     return command
+ 
+ 

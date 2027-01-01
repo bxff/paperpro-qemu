@@ -1,0 +1,778 @@
+{
+  "width": 1620,
+  "height": 2160,
+  "visited": 287,
+  "truncated": false,
+  "elements": [
+    {
+      "path": "0.0",
+      "role": "label",
+      "type": "ShortcutsWindow_QMLTYPE_5",
+      "text": "",
+      "name": "keyboard/window/shortcuts",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.1",
+      "role": "label",
+      "type": "GesturesWindow_QMLTYPE_1527",
+      "text": "",
+      "name": "gestures-global/window/gestures",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2",
+      "role": "label",
+      "type": "LegacyMainWindow_QMLTYPE_2116",
+      "text": "",
+      "name": "legacydevice/window/main",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1",
+      "role": "label",
+      "type": "QQuickLoader_QML_2109",
+      "text": "",
+      "name": "DocumentView",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.3.1",
+      "role": "label",
+      "type": "QQuickItem",
+      "text": "",
+      "name": "SceneViewsRoot",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.3.4",
+      "role": "label",
+      "type": "xofm::libs::epaper::ScreenModeItem",
+      "text": "",
+      "name": "scene-view",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.0",
+      "role": "label",
+      "type": "QQuickItem_QML_1585",
+      "text": "",
+      "name": "dragTarget",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.1",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        40,
+        112,
+        2120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2",
+      "role": "label",
+      "type": "QQuickGridLayout",
+      "text": "",
+      "name": "toolbarLayout",
+      "enabled": true,
+      "bounds": [
+        0,
+        20,
+        112,
+        2140
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.0",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "hide-show-toolbar-button",
+      "enabled": true,
+      "bounds": [
+        0,
+        20,
+        112,
+        92
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea_QML_1586",
+      "text": "",
+      "name": "hideShowButtonDragPoint",
+      "enabled": true,
+      "bounds": [
+        0,
+        20,
+        112,
+        92
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.1",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_primaryPenMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        112,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.1.0",
+      "role": "control",
+      "type": "PrimaryPenMenu_QMLTYPE_2215",
+      "text": "Primary pen",
+      "name": "primaryPenMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        112,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.1.0.0.0.0.2",
+      "role": "label",
+      "type": "xofm::libs::epaper::ScreenModeItem",
+      "text": "",
+      "name": "pen-color",
+      "enabled": true,
+      "bounds": [
+        80,
+        124,
+        20,
+        20
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.1.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        112,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.2",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_secondaryPenMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        224,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.2.0",
+      "role": "control",
+      "type": "SecondaryPenMenu_QMLTYPE_2216",
+      "text": "Secondary pen",
+      "name": "secondaryPenMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        224,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.2.0.0.0.0.2",
+      "role": "label",
+      "type": "xofm::libs::epaper::ScreenModeItem",
+      "text": "",
+      "name": "pen-color",
+      "enabled": true,
+      "bounds": [
+        80,
+        236,
+        20,
+        20
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.2.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        224,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.3",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_typingMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        336,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.3.0",
+      "role": "control",
+      "type": "TypingMenu_QMLTYPE_2217",
+      "text": "Typing",
+      "name": "typingMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        336,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.3.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        336,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.4",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_eraserMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        448,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.4.0",
+      "role": "control",
+      "type": "EraserMenu_QMLTYPE_2221",
+      "text": "Eraser",
+      "name": "eraserMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        448,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.4.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        448,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.5",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_selectionButton",
+      "enabled": true,
+      "bounds": [
+        0,
+        560,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.5.0",
+      "role": "control",
+      "type": "SelectionButton_QMLTYPE_2227",
+      "text": "Select",
+      "name": "selectionButton",
+      "enabled": true,
+      "bounds": [
+        0,
+        560,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.5.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        560,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.6",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_layersMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        672,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.6.0",
+      "role": "control",
+      "type": "LayersMenu_QMLTYPE_2235",
+      "text": "Layers",
+      "name": "layersMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        672,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.6.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        672,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.7",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_undoButton",
+      "enabled": true,
+      "bounds": [
+        0,
+        784,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.7.0",
+      "role": "control",
+      "type": "UndoButton_QMLTYPE_2244",
+      "text": "Undo",
+      "name": "undoButton",
+      "enabled": false,
+      "bounds": [
+        0,
+        784,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.7.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": false,
+      "bounds": [
+        0,
+        784,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.8",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "editingToolLoader_redoButton",
+      "enabled": true,
+      "bounds": [
+        0,
+        896,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.8.0",
+      "role": "control",
+      "type": "RedoButton_QMLTYPE_2245",
+      "text": "Redo",
+      "name": "redoButton",
+      "enabled": false,
+      "bounds": [
+        0,
+        896,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.8.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": false,
+      "bounds": [
+        0,
+        896,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.11",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "secondaryToolLoader_pageOverviewButton",
+      "enabled": true,
+      "bounds": [
+        0,
+        1712,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.11.0",
+      "role": "control",
+      "type": "PageOverviewButton_QMLTYPE_2149",
+      "text": "Page overview",
+      "name": "pageOverviewButton",
+      "enabled": true,
+      "bounds": [
+        0,
+        1712,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.11.0.2",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        1712,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.12",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "secondaryToolLoader_tagsMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        1824,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.12.0",
+      "role": "control",
+      "type": "TagsMenu_QMLTYPE_2150",
+      "text": "Tags",
+      "name": "tagsMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        1824,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.12.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        1824,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.13",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "secondaryToolLoader_shareMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        1936,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.13.0",
+      "role": "control",
+      "type": "ShareMenu_QMLTYPE_2164",
+      "text": "Share",
+      "name": "shareMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        1936,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.13.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        1936,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.14",
+      "role": "label",
+      "type": "ToolLoader_QMLTYPE_1583",
+      "text": "",
+      "name": "secondaryToolLoader_settingsMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        2048,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.14.0",
+      "role": "control",
+      "type": "SettingsMenu_QMLTYPE_2179",
+      "text": "Quick sheets",
+      "name": "settingsMenu",
+      "enabled": true,
+      "bounds": [
+        0,
+        2048,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.1.2.14.0.1",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        2048,
+        112,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.2",
+      "role": "control",
+      "type": "ToolButton_QMLTYPE_1580",
+      "text": "",
+      "name": "close-documentview-button",
+      "enabled": true,
+      "bounds": [
+        1508,
+        20,
+        112,
+        92
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.7.2.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        1508,
+        20,
+        112,
+        92
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.23",
+      "role": "label",
+      "type": "QQuickLoader",
+      "text": "",
+      "name": "screenShareIndicators",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.1.0.6.24.0",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": false,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.2.0",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": false,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    }
+  ]
+}

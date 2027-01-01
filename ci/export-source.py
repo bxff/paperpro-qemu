@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Export only source, synthetic tests and public firmware metadata.
+
+No firmware, extracted vendor binaries, guest images, debug blobs, raw guest
+logs, credentials or build output are copied. Does not publish anything.
+"""
+import argparse
+from pathlib import Path
+import hashlib
+import json
+import shutil
+
+ROOT=Path(__file__).resolve().parents[1]
+
+def files():
+    fixed=['peripheral-models.patch','cloud-lab-guest.patch','tabletvm.py',
+           'gallery_waveforms.py','gallery_trace_match.py','classify-dt.py',
+           'README.md','BUILD.md','EMULATION-AUDIT.md','evidence/codexctl-ferrari-registry.json',
+           'evidence/paperpro-firmware-catalog-all.json',
+           'evidence/enabled-dt-nodes.tsv','evidence/enabled-dt-classified.tsv',
+           'evidence/native-results-2026-12-31.json','evidence/launch-native-ui.json','evidence/modern-native-reopen.json',
+           'evidence/qml-context-minimal.json','evidence/qml-ui-raw.json',
+           'evidence/qml-ui-after-raw.json']
+    fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('test-*.py'))
+    for pattern in ('ci/*.py','ci/*.sh','ci/scenarios/*.json',
+                    'ui-inspector/*.py','ui-inspector/*.S','ui-inspector/*.sh',
+                    'ui-inspector/README.md'):
+        fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob(pattern))
+    result={name:name for name in fixed}
+    source='ci/github-firmware-matrix.yml' if (ROOT/'ci/github-firmware-matrix.yml').is_file() else '.github/workflows/firmware-matrix.yml'
+    result[source]='.github/workflows/firmware-matrix.yml'
+    return result
+
+def export(out):
+    out=out.resolve()
+    if out.exists():raise ValueError('refuse to replace an existing export')
+    out.mkdir(parents=True)
+    manifest={}
+    for source,dest in sorted(files().items()):
+        src=ROOT/source
+        if not src.is_file() or src.is_symlink():raise ValueError('missing or linked source '+source)
+        data=src.read_bytes()
+        if b'\x00' in data:raise ValueError('unexpected binary fixture '+source)
+        data.decode('utf-8')
+        target=out/dest;target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(src,target)
+        manifest[dest]=hashlib.sha256(data).hexdigest()
+    (out/'SOURCE-MANIFEST.json').write_text(json.dumps(manifest,indent=2)+'\n')
+    return manifest
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('destination',type=Path)
+    print('Exported',len(export(p.parse_args().destination)),'text source and metadata files; not published.')

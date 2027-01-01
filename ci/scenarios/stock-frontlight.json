@@ -1,0 +1,53 @@
+{
+  "name": "Stock frontlight register control",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-frontlight-provider",
+      "command": "p=/sys/class/backlight/rm_frontlight; test \"$(cat $p/max_brightness)\" = 2047",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "stock-frontlight-half-register-code",
+      "command": "p=/sys/class/backlight/rm_frontlight; cat $p/brightness > /tmp/dot-frontlight-old; cat $p/bl_power > /tmp/dot-frontlight-power; echo 0 > $p/bl_power && echo 512 > $p/brightness && test \"$(cat $p/brightness)\" = 512",
+      "timeout": 300
+    },
+    {
+      "op": "wait_qom",
+      "name": "actual-frontlight-code-512",
+      "path": "/machine/frontlight",
+      "property": "brightness-code",
+      "equals": 512,
+      "timeout": 120
+    },
+    {
+      "op": "guest",
+      "name": "stock-frontlight-higher-register-code",
+      "command": "p=/sys/class/backlight/rm_frontlight; echo 1536 > $p/brightness && test \"$(cat $p/brightness)\" = 1536",
+      "timeout": 300
+    },
+    {
+      "op": "wait_qom",
+      "name": "actual-frontlight-code-1536",
+      "path": "/machine/frontlight",
+      "property": "brightness-code",
+      "equals": 1536,
+      "timeout": 120
+    },
+    {
+      "op": "guest",
+      "name": "restore-synthetic-frontlight-setting",
+      "command": "p=/sys/class/backlight/rm_frontlight; cat /tmp/dot-frontlight-old > $p/brightness && cat /tmp/dot-frontlight-power > $p/bl_power && rm /tmp/dot-frontlight-old /tmp/dot-frontlight-power",
+      "timeout": 300
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

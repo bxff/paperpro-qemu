@@ -1,0 +1,32 @@
+{
+  "name": "Original stock native suspend and wake (snapshot only)",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "command": "systemctl is-active xochitl | grep -Fx active",
+      "timeout": 900
+    },
+    {
+      "op": "suspend",
+      "name": "stock-freeze-power-key",
+      "mode": "freeze",
+      "wake": "key",
+      "timeout": 600
+    },
+    {
+      "op": "suspend",
+      "name": "stock-mem-rtc-wake",
+      "mode": "mem",
+      "wake": "rtc",
+      "timeout": 600
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

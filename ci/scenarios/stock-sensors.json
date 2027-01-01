@@ -1,0 +1,149 @@
+{
+  "name": "Stock guest dynamic gauge, accelerometer and Hall switches",
+  "steps": [
+    {
+      "op": "wait_guest",
+      "timeout": 1500
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-fuel-gauge",
+      "command": "test -r /sys/class/power_supply/max1726x_battery/capacity",
+      "timeout": 600
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/fuel-gauge",
+      "property": "battery-percent",
+      "value": 42
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/fuel-gauge",
+      "property": "cell-millivolts",
+      "value": 3750
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/fuel-gauge",
+      "property": "temperature-celsius",
+      "value": 37
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "actual-stock-battery-values",
+      "command": "p=/sys/class/power_supply/max1726x_battery; c=$(cat $p/capacity); v=$(cat $p/voltage_now); t=$(cat $p/temp); echo \"$c% $v uV $t tenths-C\"; test \"$c\" = 42 && test \"$v\" = 7500000 && test \"$t\" = 370",
+      "timeout": 300
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/accelerometer",
+      "property": "gravity-axis",
+      "value": "y-"
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "actual-stock-accelerometer-axis",
+      "command": "for p in /sys/bus/iio/devices/iio:device*; do if test -r \"$p/in_accel_x_raw\" && test -r \"$p/in_accel_y_raw\"; then x=$(cat \"$p/in_accel_x_raw\"); y=$(cat \"$p/in_accel_y_raw\"); echo \"native raw axis: $x $y\"; test \"$x\" = 0 && test \"$y\" -lt 0 && exit 0; fi; done; exit 1",
+      "timeout": 300
+    },
+    {
+      "op": "wait_guest_command",
+      "name": "native-frontlight-provider",
+      "command": "p=/sys/class/backlight/rm_frontlight; test \"$(cat $p/max_brightness)\" = 2047",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "stock-frontlight-half-register-code",
+      "command": "p=/sys/class/backlight/rm_frontlight; cat $p/brightness > /tmp/dot-frontlight-old; cat $p/bl_power > /tmp/dot-frontlight-power; echo 0 > $p/bl_power && echo 512 > $p/brightness && test \"$(cat $p/brightness)\" = 512",
+      "timeout": 300
+    },
+    {
+      "op": "wait_qom",
+      "name": "actual-frontlight-code-512",
+      "path": "/machine/frontlight",
+      "property": "brightness-code",
+      "equals": 512,
+      "timeout": 120
+    },
+    {
+      "op": "guest",
+      "name": "stock-frontlight-higher-register-code",
+      "command": "p=/sys/class/backlight/rm_frontlight; echo 1536 > $p/brightness && test \"$(cat $p/brightness)\" = 1536",
+      "timeout": 300
+    },
+    {
+      "op": "wait_qom",
+      "name": "actual-frontlight-code-1536",
+      "path": "/machine/frontlight",
+      "property": "brightness-code",
+      "equals": 1536,
+      "timeout": 120
+    },
+    {
+      "op": "guest",
+      "name": "restore-synthetic-frontlight-setting",
+      "command": "p=/sys/class/backlight/rm_frontlight; cat /tmp/dot-frontlight-old > $p/brightness && cat /tmp/dot-frontlight-power > $p/bl_power && rm /tmp/dot-frontlight-old /tmp/dot-frontlight-power",
+      "timeout": 300
+    },
+    {
+      "op": "guest",
+      "name": "start-real-hall-evdev-capture",
+      "command": "for p in /sys/class/input/event*/device/name; do if grep -Fx \"Hall effect sensors\" \"$p\" >/dev/null; then n=${p%/device/name}; e=${n##*/}; dd if=\"/dev/input/$e\" of=/tmp/dot-hall-events.raw bs=24 count=8 2>/dev/null & echo \"native hall /dev/input/$e\"; exit 0; fi; done; exit 1",
+      "timeout": 120
+    },
+    {
+      "op": "sleep",
+      "seconds": 2
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/hall-sensors",
+      "property": "folio-closed",
+      "value": true
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/hall-sensors",
+      "property": "folio-closed",
+      "value": false
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/hall-sensors",
+      "property": "marker-hall-active",
+      "value": true
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "qom_set",
+      "path": "/machine/hall-sensors",
+      "property": "marker-hall-active",
+      "value": false
+    },
+    {
+      "op": "sleep",
+      "seconds": 3
+    },
+    {
+      "op": "hall_evdev",
+      "timeout": 180
+    },
+    {
+      "op": "poweroff",
+      "timeout": 240
+    }
+  ]
+}

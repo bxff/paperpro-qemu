@@ -1,0 +1,470 @@
+{
+  "width": 1620,
+  "height": 2160,
+  "visited": 211,
+  "truncated": false,
+  "elements": [
+    {
+      "path": "0.0",
+      "role": "label",
+      "type": "ShortcutsWindow_QMLTYPE_5",
+      "text": "",
+      "name": "keyboard/window/shortcuts",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.1",
+      "role": "label",
+      "type": "GesturesWindow_QMLTYPE_1527",
+      "text": "",
+      "name": "gestures-global/window/gestures",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2",
+      "role": "label",
+      "type": "LegacyMainWindow_QMLTYPE_2116",
+      "text": "",
+      "name": "legacydevice/window/main",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.1",
+      "role": "label",
+      "type": "ContentHeader_QMLTYPE_2024",
+      "text": "",
+      "name": "ContentHeader",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.1.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.1.1",
+      "role": "control",
+      "type": "IconButton_QMLTYPE_1624",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        96,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.1.1.0",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        96,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.1.2.0",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        632,
+        0,
+        355,
+        126
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.1.3.0",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        1394,
+        28,
+        178,
+        64
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0",
+      "role": "label",
+      "type": "ExplorerView_QMLTYPE_1979",
+      "text": "",
+      "name": "ExplorerView",
+      "enabled": true,
+      "bounds": [
+        0,
+        240,
+        1620,
+        1920
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        0,
+        240,
+        1620,
+        1920
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0.1.0",
+      "role": "control",
+      "type": "QQuickFlickable",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        18,
+        240,
+        1584,
+        1920
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0.1.0.1.0.0",
+      "role": "control",
+      "type": "ContentGridView_QMLTYPE_1980_QML_2015",
+      "text": "",
+      "name": "ContentGridView",
+      "enabled": true,
+      "bounds": [
+        18,
+        240,
+        1584,
+        1920
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0.1.0.1.0.0.0.2.0",
+      "role": "control",
+      "type": "ContentGridItem_QMLTYPE_1986_QML_1994",
+      "text": "Quick sheets",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        18,
+        240,
+        316,
+        502
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0.1.0.1.0.0.0.2.0.4.0.0",
+      "role": "label",
+      "type": "Label_QMLTYPE_1562",
+      "text": "Quick sheets",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        34,
+        654,
+        284,
+        40
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.0.0.1.0.1.0.0.0.2.0.4.1.0",
+      "role": "label",
+      "type": "Caption_QMLTYPE_1620",
+      "text": "Page 1 of 1",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        34,
+        694,
+        284,
+        32
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        18,
+        120,
+        1602,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.1.2",
+      "role": "control",
+      "type": "QQuickListView",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        28,
+        130,
+        1219,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.1.2.0.0",
+      "role": "control",
+      "type": "QQuickMouseArea_QML_1965",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        28,
+        130,
+        212,
+        100
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.1.2.0.0.0",
+      "role": "label",
+      "type": "Title_QMLTYPE_1609",
+      "text": "My files",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        28,
+        150,
+        164,
+        60
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.2.0.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        1247,
+        144,
+        358,
+        72
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.2.2",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        1247,
+        144,
+        358,
+        72
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.2.2.0",
+      "role": "label",
+      "type": "Label_QMLTYPE_1562",
+      "text": "Last modified",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        1381,
+        160,
+        160,
+        40
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.2.1.2.2.1",
+      "role": "label",
+      "type": "Icon_QMLTYPE_1520",
+      "text": "",
+      "name": "icon",
+      "enabled": true,
+      "bounds": [
+        1541,
+        156,
+        48,
+        48
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.8.0.0.0.0",
+      "role": "label",
+      "type": "SearchAction_QMLTYPE_2120",
+      "text": "",
+      "name": "search-action",
+      "enabled": true,
+      "bounds": [
+        666,
+        1940,
+        80,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.8.0.0.0.0.0",
+      "role": "control",
+      "type": "QQuickMouseArea_QML_2118",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        654,
+        1940,
+        104,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.8.0.0.1.0",
+      "role": "label",
+      "type": "LibraryActions_QMLTYPE_2122",
+      "text": "",
+      "name": "library-action",
+      "enabled": true,
+      "bounds": [
+        770,
+        1940,
+        80,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.8.0.0.1.0.0",
+      "role": "control",
+      "type": "QQuickMouseArea_QML_2118",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        758,
+        1940,
+        104,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.8.0.0.3.0",
+      "role": "label",
+      "type": "CalendarActions_QMLTYPE_2134",
+      "text": "",
+      "name": "calendar-actions",
+      "enabled": true,
+      "bounds": [
+        874,
+        1940,
+        80,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.8.0.0.3.0.0",
+      "role": "control",
+      "type": "QQuickMouseArea_QML_2118",
+      "text": "",
+      "name": "",
+      "enabled": true,
+      "bounds": [
+        862,
+        1940,
+        104,
+        120
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.0.17",
+      "role": "label",
+      "type": "CloseShortcut_QMLTYPE_1576",
+      "text": "",
+      "name": "page-selection-info-close",
+      "enabled": true,
+      "bounds": [
+        0,
+        0,
+        1620,
+        112
+      ]
+    },
+    {
+      "path": "0.2.0.2.0.0.2.0",
+      "role": "control",
+      "type": "QQuickMouseArea",
+      "text": "",
+      "name": "",
+      "enabled": false,
+      "bounds": [
+        0,
+        0,
+        1620,
+        2160
+      ]
+    }
+  ]
+}

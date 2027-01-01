@@ -1,0 +1,16 @@
+{
+  "firmware": "3.29.1.0",
+  "scope": "synthetic stock ink and real display-drive capture, not panel calibration",
+  "before_file_count": 0,
+  "saved_file_sha256": [
+    "3e52e64532b2c45123c6739b2dbcfc82304c5698433136732ccbefd2a0c5bd24"
+  ],
+  "reopened_file_sha256": [
+    "3e52e64532b2c45123c6739b2dbcfc82304c5698433136732ccbefd2a0c5bd24"
+  ],
+  "drive_frames": 867,
+  "sample_count": 20,
+  "nonzero_samples": 20,
+  "raw_waveform_sha256": "b7fefa431038be33d8fc43caf9ab4e006c9169546ba13bf446ffebc656d2007f",
+  "reopened_framebuffer_sha256": "03b56566a8b262a36d3c9da8cdd4c3fadf4051e62fdef97e7215de6ba855acb2"
+}
