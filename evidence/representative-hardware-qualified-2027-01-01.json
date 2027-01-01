@@ -1,0 +1,639 @@
+{
+  "date": "2027-01-01",
+  "observed_at_utc": "2027-01-01T04:25:36Z",
+  "suite": "Representative stock Paper Pro hardware and UI qualification across three exact stable objects",
+  "groups": 24,
+  "qualified": 23,
+  "not_yet_qualified": [
+    "3.14.1.10: board-power"
+  ],
+  "limitations": "A group is qualified by at least one successful job at the recorded source commit. Later regressions are listed separately; this does not assert every firmware has passed every hardware group, real RF, optical, physical electrical behavior, or physical tablet compatibility.",
+  "runs": {
+    "53080048778": {
+      "source_sha": "853ed3fac801c18bf8324d071913e8f5548037fa",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53080048778",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53082097616": {
+      "source_sha": "2bc658e45564f25124d45d539f52fa4388d4c498",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53082097616",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53083485428": {
+      "source_sha": "6bca6076b6b39d2d8bd6d17d38377e750004fe15",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53083485428",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53083540302": {
+      "source_sha": "6bca6076b6b39d2d8bd6d17d38377e750004fe15",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53083540302",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53085291196": {
+      "source_sha": "890f9e7b8ad3888c4d8fbbd1fe52035d1a7c8071",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53085291196",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53085995083": {
+      "source_sha": "a3932f28ecb92cad1dc7798b9e9b91e6289dbfbc",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53085995083",
+      "name": "Stock Paper Pro compatibility"
+    },
+    "53087033807": {
+      "source_sha": "9bc7297d21e55985112dc7ef4c97cd10c4e75aa0",
+      "url": "https://github.com/bxff/paperpro-qemu/actions/runs/53087033807",
+      "name": "Stock Paper Pro compatibility"
+    }
+  },
+  "rows": [
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "board-power",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797947,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53085291196,
+          "job_id": 164386439622,
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ],
+      "qualified": false,
+      "qualification": null
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "board-sensors",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798042,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367798042,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "bt-panel",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798035,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53082097616,
+          "job_id": 164374374982,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53087033807,
+          "job_id": 164391631033,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53087033807,
+        "job_id": 164391631033,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "digitizer-nfc",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797955,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367797955,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "native-ui",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797964,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367797964,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "register",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797917,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53085291196,
+          "job_id": 164386439705,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085291196,
+        "job_id": 164386439705,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "usb",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797978,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53082097616,
+          "job_id": 164374374994,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53085995083,
+          "job_id": 164389020656,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085995083,
+        "job_id": 164389020656,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.14.1.10",
+      "channel": "stable",
+      "group": "wifi",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798120,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53083485428,
+          "job_id": 164380153082,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53085995083,
+          "job_id": 164389020622,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085995083,
+        "job_id": 164389020622,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "board-power",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798031,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53085291196,
+          "job_id": 164386439664,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085291196,
+        "job_id": 164386439664,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "board-sensors",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798038,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367798038,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "bt-panel",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797957,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53087033807,
+          "job_id": 164391631065,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53087033807,
+        "job_id": 164391631065,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "digitizer-nfc",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798065,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367798065,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "native-ui",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797914,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367797914,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "register",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797973,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53085291196,
+          "job_id": 164386439700,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085291196,
+        "job_id": 164386439700,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "usb",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798013,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367798013,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "group": "wifi",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798043,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53083485428,
+          "job_id": 164380153071,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53083485428,
+        "job_id": 164380153071,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "board-power",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798021,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53085291196,
+          "job_id": 164386439689,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085291196,
+        "job_id": 164386439689,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "board-sensors",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798019,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367798019,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "bt-panel",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797962,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53087033807,
+          "job_id": 164391631038,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53087033807,
+        "job_id": 164391631038,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "digitizer-nfc",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798062,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367798062,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "native-ui",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797965,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53080048778,
+        "job_id": 164367797965,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "register",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367797998,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53085291196,
+          "job_id": 164386439627,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085291196,
+        "job_id": 164386439627,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "usb",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798011,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53083540302,
+          "job_id": 164380491925,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53085995083,
+          "job_id": 164389020610,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085995083,
+        "job_id": 164389020610,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    },
+    {
+      "version": "3.29.1.0",
+      "channel": "stable",
+      "group": "wifi",
+      "attempts": [
+        {
+          "run_id": 53080048778,
+          "job_id": 164367798012,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "run_id": 53083485428,
+          "job_id": 164380153094,
+          "status": "completed",
+          "conclusion": "failure"
+        },
+        {
+          "run_id": 53085995083,
+          "job_id": 164389020573,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "qualified": true,
+      "qualification": {
+        "run_id": 53085995083,
+        "job_id": 164389020573,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    }
+  ]
+}

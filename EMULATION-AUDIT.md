@@ -8,27 +8,28 @@ Scope: stock Ferrari 3.29.1.0 public vendor update, revision F DTB (SHA-256 `9d1
   passed native stock UI qualification (24 stable + 45 beta objects, 59
   distinct version strings); 3.22.0.65 and 3.24.2.0 unavailable from checked
   sources. This is not a full peripheral test of every version.
-- 21/24 representative hardware groups passed in the initial run plus
-  exact corrective jobs; current launch-era USB/Wi-Fi/power and later
-  regression checks are tracked in [Actions](https://github.com/bxff/paperpro-qemu/actions).
-  The legacy USB cold network and six reconnect ICMP exchanges passed;
-  an old unrelated fixed screen threshold failed and is being retested
-  with the network checks isolated. Current USB and stock Wi-Fi service
-  transport include native detach/reconnect and real packet exchanges.
+- [23/24 representative hardware groups](evidence/representative-hardware-qualified-2027-01-01.json)
+  passed in the initial run plus exact corrective jobs; launch-era power
+  remains unqualified. The original current and launch USB and Wi-Fi
+  targeted retests passed, including actual stock association/DHCP,
+  gateway packets, cable/network detach and reassociation. Legacy USB had
+  initially failed an unrelated fixed display threshold after its network
+  checks; the dedicated stock UI suite qualifies that separately.
 - [Live Weft guest run](https://github.com/bxff/paperpro-qemu/actions/runs/53083935045)
   passed exact native page pen-array equality after two real browser
   edits through the isolated relay and actual ARM receiver. The first
   offline pen test failed while a genuine editor tutorial covered the
   canvas; the corrected stock UI flow is under test. No full two-way or
   real tablet claim yet. [Weft tablet CLI draft](https://github.com/bxff/weft/pull/668)
-  already read actual stock Qt objects through authenticated SSH;
-  current-display/journal lookup and physical actions are still being
-  qualified.
+  [actually read native controls and clicked to open a stock Quick sheet](https://github.com/bxff/paperpro-qemu/actions/runs/53086093213)
+  over authenticated SSH, with genuine display-state/portrait checks. The
+  native framebuffer capture is being retested; physical device still unverified.
 - The optional classic Bluetooth discovery model supports empty inquiry,
   an explicitly attached locally administered synthetic peer and remote
   name request, cancellation and unknown peer errors. Its genuine UART
   QTest passed with original launch and current firmware byte fixtures.
-  Native stock `hcitool` discovery on representative releases is pending;
+  Native stock `hcitool` discovery, name lookup and empty/attached/detached
+  scans passed on [all three representative releases](https://github.com/bxff/paperpro-qemu/actions/runs/53087033807);
   this model does not advertise a usable Bluetooth connection, pairing,
   radio, BLE/GATT or accessory profile.
 
