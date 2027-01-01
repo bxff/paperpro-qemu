@@ -5,7 +5,7 @@ Fixed JSON operations; no arbitrary guest commands. No real account or secrets.
 import argparse,base64,hashlib,importlib.util,json,re,sys,threading,time,uuid
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs,urlsplit
 ROOT=Path(__file__).resolve().parents[1];sys.path[:0]=[str(ROOT),str(ROOT/'ui-inspector')]
 from tabletvm import TabletVM
 from controller import UIController
@@ -89,11 +89,43 @@ def main():
     firmware=ROOT/'repo/firmware/versions/remarkable-paper-pro'/a.firmware;vendor=json.loads((firmware/'ci-vendor.json').read_text())
     machine=json.loads((ROOT/'repo/machines'/a.machine/'machine.json').read_text());assert machine['firmware_version']==a.firmware
     f=firmware/'peripheral-fixtures';nonce=uuid.uuid4().hex;payloads={f'/{nonce}/rmsyncd':binary,f'/{nonce}/profile':profile_bytes,f'/{nonce}/relay-proxy':proxy}
+    from weft_perf_metrics import SignalCollector,awk_monitor,matching_signals,process_cpu
+    import shlex
+    collector=SignalCollector()
+    uploads={}
+    upload_lock=threading.Lock()
+    signal_path=f'/{nonce}/perf-signal'
     class Payload(BaseHTTPRequestHandler):
         def do_GET(self):
+            arrival=time.monotonic_ns()
+            parsed=urlsplit(self.path)
+            if parsed.path==signal_path:
+                q=parse_qs(parsed.query,strict_parsing=True)
+                try:
+                    if set(q)!={'serial','stamp'} or any(len(v)!=1 for v in q.values()):raise ValueError('invalid signal query')
+                    collector.arrive(q['serial'][0],q['stamp'][0],arrival)
+                except ValueError:self.send_error(400);return
+                self.send_response(204);self.end_headers();return
             data=payloads.get(self.path)
             if data is None:self.send_error(404);return
             self.send_response(200);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+        def do_POST(self):
+            # Temporary ingress for exactly one synthetic native page copy.
+            # No raw production/user data. Transfer only outside measured interval.
+            parsed=urlsplit(self.path)
+            with upload_lock:
+                permitted=parsed.path in uploads and uploads[parsed.path] is None
+            if not permitted or parsed.query:self.send_error(404);return
+            try:size=int(self.headers.get('Content-Length','-1'))
+            except ValueError:size=-1
+            if not 1<=size<=8*1024*1024:self.send_error(413);return
+            self.connection.settimeout(120)
+            data=self.rfile.read(size)
+            if len(data)!=size:self.send_error(400);return
+            with upload_lock:
+                if uploads.get(parsed.path,'missing') is not None:self.send_error(409);return
+                uploads[parsed.path]=data
+            self.send_response(204);self.end_headers()
         def log_message(self,*_):pass
     with ThreadingHTTPServer(('127.0.0.1',0),Payload) as server:
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
@@ -193,6 +225,68 @@ def main():
                                 from weft_perf_metrics import matching_signals
                                 signals=matching_signals(raw,path)
                                 result={'document_finished_count':sum('member=documentFinished' in line for line in raw.splitlines() if line.startswith('signal ')),'exact_relative_path_count':len(signals)}
+                            elif op=='perf-monitor':
+                                path=relative_page(cmd.get('relative'))
+                                if monitor_started:raise ValueError('reload monitor already started')
+                                # Reuse the exact D-Bus monitor as the evidence
+                                # source. A line-buffered awk stream forwards
+                                # matching native signals directly to host.
+                                rule="type='signal',interface='no.remarkable.sync.Synchronizer',member='documentFinished'"
+                                monitor='dbus-monitor --system '+shlex.quote(rule)
+                                awk='awk -v '+shlex.quote('target='+path)+' -v '+shlex.quote('targethex='+path.encode().hex())+' '+shlex.quote(awk_monitor())
+                                target=f'http://10.11.98.100:8081{signal_path}'
+                                # HTTP GET delivers only serial/stamp from the
+                                # matching synthetic signal, no document bytes.
+                                notify='while read -r serial stamp; do curl -fsS --max-time 30 -o /dev/null "'+target+'?serial=$serial&stamp=$stamp" || exit 1; done'
+                                command=monitor+' | tee /tmp/dot-lab-reload.log | '+awk+' | '+notify
+                                # The native UART requires one physical shell
+                                # line; preserve the AWK program exactly via
+                                # bounded base64 instead of literal line breaks.
+                                encoded=base64.b64encode(command.encode()).decode()
+                                if len(encoded)>3000:raise ValueError('monitor command exceeds safe UART line size')
+                                launch='systemd-run --unit=dot-weft-reload-monitor --property=Type=simple /bin/sh -c "$(printf %s '+encoded+' | (if command -v base64 >/dev/null; then base64 -d; else openssl base64 -d -A; fi))"'
+                                checked(vm,launch,120)
+                                vm.wait_guest_command('systemctl is-active dot-weft-reload-monitor.service | grep -Fx active',contains='active',timeout=60)
+                                # Verify service startup without injecting a
+                                # manufactured documentFinished signal.
+                                monitor_started=True
+                                result={'hostNowMs':time.monotonic_ns()/1e6}
+                            elif op=='perf-await':
+                                count=cmd.get('count')
+                                if type(count) is not int or not 0<=count<=64:raise ValueError('invalid collector cursor')
+                                if not monitor_started:raise ValueError('reload monitor not started')
+                                result=collector.wait(count,600)
+                            elif op=='perf-status':
+                                path=relative_page(cmd.get('relative'))
+                                if not monitor_started:raise ValueError('reload monitor not started')
+                                raw=checked(vm,'cat /tmp/dot-lab-reload.log',120)
+                                cpu=checked(vm,'pid=$(systemctl show weft-qemu-test.service -p MainPID --value); getconf CLK_TCK 2>/dev/null && cat /proc/$pid/stat || true',120)
+                                result={'signals':matching_signals(raw,path),'callbacks':collector.snapshot(),
+                                        'cpu':process_cpu(cpu),
+                                        'health':json.loads(checked(vm,'curl -fsS --max-time 30 http://127.0.0.1:18765/api/health')),
+                                        'hostNowMs':time.monotonic_ns()/1e6}
+                            elif op=='perf-fast-page':
+                                relative=relative_page(cmd.get('relative'))
+                                path=LIBRARY+'/'+relative
+                                key=f'/{nonce}/perf-page/{uuid.uuid4().hex}'
+                                guest_copy='/tmp/weft-qemu-perf-copy.rm'
+                                url=f'http://10.11.98.100:8081{key}'
+                                with upload_lock:uploads[key]=None
+                                try:
+                                    command=(f'if ! test -f {path}; then exit 3; fi; '
+                                             f'cp {path} {guest_copy} && '
+                                             f"printf 'PAGE_SHA ' && sha256sum {guest_copy} && "
+                                             f"curl -fsS --max-time 240 -H 'Expect:' -X POST --data-binary @{guest_copy} {url} && rm -f {guest_copy}")
+                                    r=vm.guest_run(command,timeout=300)
+                                    if r['returncode']==3:result=None
+                                    elif r['returncode']!=0:raise RuntimeError('synthetic page upload failed')
+                                    else:
+                                        digests=[m.group(1) for line in r['stdout'].splitlines() if (m:=re.fullmatch(r'PAGE_SHA ([0-9a-f]{64})\s+'+guest_copy,line))]
+                                        with upload_lock:data=uploads[key]
+                                        if data is None or len(digests)!=1 or hashlib.sha256(data).hexdigest()!=digests[0]:raise ValueError('synthetic page upload digest mismatch')
+                                        result={'sha256':digests[0],'base64':base64.b64encode(data).decode('ascii')}
+                                finally:
+                                    with upload_lock:uploads.pop(key,None)
                             elif op=='visual-diff':
                                 if baseline is None:raise ValueError('native canvas baseline not captured')
                                 current=scanout_roi(vm,'native-second-canvas.ppm')

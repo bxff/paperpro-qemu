@@ -765,3 +765,17 @@ unqualified. The next test places the second edit away from the first,
 observes only the real documentFinished signal, records whether the
 exact synthetic page is named, and compares panel scanout both before
 and after reopen. It does not substitute a mock editor.
+
+### Dense Weft performance qualification
+
+In response to the January 1 request, an opt-in
+[performance harness](ci/WEFT-PERFORMANCE.md) uses the pinned actual
+Weft browser clipboard generator, 748 initial editable strokes plus
+16 real 22-stroke pastes (1,100 final). It validates exact prior and
+new native pen records after each measured operation. Browser event
+and resource timing, guest-native receiver timing counters and CPU
+ticks, and host observation of a real matching D-Bus notification
+are separate measurements. The host D-Bus upper bound includes
+emulated Wi-Fi, monitor and callback overhead, and cannot be used as
+a physical tablet latency; guest aggregate stages may overlap.
+No performance numbers are claimed before the actual benchmark runs.

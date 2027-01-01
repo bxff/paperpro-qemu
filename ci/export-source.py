@@ -15,7 +15,7 @@ ROOT=Path(__file__).resolve().parents[1]
 def files():
     fixed=['peripheral-models.patch','cloud-lab-guest.patch','tabletvm.py',
            'gallery_waveforms.py','gallery_trace_match.py','classify-dt.py',
-           '.gitignore','README.md','BUILD.md','EMULATION-AUDIT.md','LICENSE','LICENSES/GPL-2.0.txt','LICENSES/README.md','evidence/codexctl-ferrari-registry.json',
+           '.gitignore','README.md','BUILD.md','EMULATION-AUDIT.md','LICENSE','LICENSES/GPL-2.0.txt','LICENSES/README.md','ci/WEFT-PERFORMANCE.md','evidence/codexctl-ferrari-registry.json',
            'evidence/paperpro-firmware-catalog-all.json','evidence/firmware-catalog-head-2027-01-01.json','evidence/backtest-2027-01-01-31430.json',
            'evidence/enabled-dt-nodes.tsv','evidence/enabled-dt-classified.tsv',
            'evidence/native-results-2026-12-31.json','evidence/native-matrix-initial-2027-01-01.json','evidence/native-matrix-qualified-2027-01-01.json','evidence/representative-hardware-qualified-2027-01-01.json','evidence/native-weft-tablet-cli-3291.json','evidence/native-wifi-held-reconnect-3291.json','evidence/native-launch-power-3141.json','evidence/native-weft-roundtrip-3291.json','evidence/launch-native-ui.json','evidence/native-service-transport-3291.json','evidence/native-usb-service-transport-3291.json','evidence/native-ssh-3291.json','evidence/modern-native-reopen.json',
@@ -33,6 +33,8 @@ def files():
     if (ROOT/integration).is_file():result[integration]='.github/workflows/weft-native.yml'
     adapter='ci/github-weft-tablet-ui.yml' if (ROOT/'ci/github-weft-tablet-ui.yml').is_file() else '.github/workflows/weft-tablet-ui.yml'
     if (ROOT/adapter).is_file():result[adapter]='.github/workflows/weft-tablet-ui.yml'
+    perf='ci/github-weft-perf.yml' if (ROOT/'ci/github-weft-perf.yml').is_file() else '.github/workflows/weft-perf.yml'
+    if (ROOT/perf).is_file():result[perf]='.github/workflows/weft-perf.yml'
     return result
 
 def export(out):

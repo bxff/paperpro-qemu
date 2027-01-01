@@ -1,0 +1,152 @@
+name: Weft dense clipboard to D-Bus (QEMU)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  arm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: bxff/weft
+          ref: 397bd0004900847f7656fc4d646f463d8eda87a5
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: lab
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+          targets: aarch64-unknown-linux-musl
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.2
+      - name: Build exact source ARM companion without publishing a release
+        working-directory: device
+        run: |
+          set -euo pipefail
+          cargo +1.97.1 install --locked cargo-zigbuild --version 0.20.1
+          cargo +1.97.1 zigbuild --locked --no-default-features --release --target aarch64-unknown-linux-musl
+          mkdir "$RUNNER_TEMP/arm"
+          cp target/aarch64-unknown-linux-musl/release/rmsyncd "$RUNNER_TEMP/arm/rmsyncd-aarch64"
+          zig cc -target aarch64-linux-musl -static -O2 -pthread "$GITHUB_WORKSPACE/lab/ci/guest-loopback-relay.c" -o "$RUNNER_TEMP/arm/relay-proxy-aarch64"
+          cd "$RUNNER_TEMP/arm"
+          readelf -h rmsyncd-aarch64 | grep -E 'Machine:.*AArch64'
+          if readelf -l rmsyncd-aarch64 | grep -q INTERP; then exit 1; fi
+          readelf -h relay-proxy-aarch64 | grep -E 'Machine:.*AArch64'
+          if readelf -l relay-proxy-aarch64 | grep -q INTERP; then exit 1; fi
+          sha256sum rmsyncd-aarch64 relay-proxy-aarch64 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: weft-test-arm
+          path: ${{ runner.temp }}/arm
+          if-no-files-found: error
+          retention-days: 3
+  native-sync:
+    needs: arm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dbus build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev binutils-aarch64-linux-gnu e2fsprogs gdisk dosfstools cpio device-tree-compiler u-boot-tools zstd curl
+      - name: Prepare pinned emulator source and patches
+        run: |
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
+          git -C repo submodule update --init qemu
+          test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+          git -C repo apply "$PWD/cloud-lab-guest.patch"
+          git -C repo/qemu apply "$PWD/peripheral-models.patch"
+      - uses: actions/cache@v4
+        with:
+          path: repo/qemu/build
+          key: paperpro-qemu-v2-ubuntu2404-${{ runner.arch }}-8e2b371d-${{ hashFiles('peripheral-models.patch', 'cloud-lab-guest.patch', 'ci/build-emulator.sh') }}
+      - name: Build or verify exact emulator and import original stock firmware
+        run: |
+          sh ci/build-emulator.sh
+          mkdir -p ci-artifacts/paperpro-weft
+          python3 ci/firmware-matrix.py --version 3.29.1.0 --object-key remarkable-production-image-3.29.1.0-ferrari-public.swu > ci-artifacts/paperpro-weft/firmware.json
+          python3 ci/extract-peripheral-fixtures.py 3.29.1.0 > ci-artifacts/paperpro-weft/peripherals.json
+          python3 -m unittest discover -s ci -p test_weft_perf_metrics.py
+          dbus-run-session -- python3 -m unittest discover -s ci -p test_perf_signal_live.py
+          sh ui-inspector/build.sh
+          (cd repo && ./eink create weft-ci-synthetic --model remarkable-paper-pro --firmware 3.29.1.0)
+      - uses: actions/download-artifact@v4
+        with:
+          name: weft-test-arm
+          path: ${{ runner.temp }}/arm
+      - name: Verify test binary
+        run: cd "$RUNNER_TEMP/arm" && sha256sum -c SHA256SUMS
+      - uses: actions/checkout@v4
+        with:
+          repository: bxff/weft
+          ref: 397bd0004900847f7656fc4d646f463d8eda87a5
+          path: weft
+          persist-credentials: false
+      - uses: ./weft/.github/actions/postgres
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.3
+      - name: Build real browser application and install Chromium
+        working-directory: weft
+        env:
+          PUBLIC_CLOUD_URL: ''
+          PUBLIC_CLERK_PUBLISHABLE_KEY: ''
+          PUBLIC_DOCS_URL: ''
+          PUBLIC_TLDRAW_LICENSE_KEY: ''
+        run: |
+          bun install --frozen-lockfile
+          (cd apps/web && bun run build)
+          bash scripts/install-ci-chromium.sh
+      - name: Measured dense clipboard to native documentFinished
+        working-directory: weft
+        env:
+          PAPERPRO_REPO: ${{ github.workspace }}
+          PAPERPRO_TEST_ARTIFACTS: ${{ github.workspace }}/ci-artifacts/paperpro-weft
+          PAPERPRO_TEST_MACHINE: weft-ci-synthetic
+          PAPERPRO_TEST_BINARY: ${{ runner.temp }}/arm/rmsyncd-aarch64
+          PAPERPRO_TEST_RELAY_PROXY: ${{ runner.temp }}/arm/relay-proxy-aarch64
+        run: |
+          cp ../ci/weft-perf.e2e.ts e2e/paperpro-perf.e2e.ts
+          cat > playwright.paperpro.config.ts <<'TS'
+          import { defineConfig } from '@playwright/test'
+          export default defineConfig({testDir:'e2e',testMatch:'paperpro-perf.e2e.ts',workers:1,retries:0,use:{channel:'chromium'}})
+          TS
+          node node_modules/@playwright/test/cli.js test --config=playwright.paperpro.config.ts --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-native-weft-performance
+          # Do not upload profiles, pairing keys, raw guest disks or vendor files.
+          path: |
+            ci-artifacts/paperpro-weft/performance.json
+            ci-artifacts/paperpro-weft/ingress-milestones.json
+            ci-artifacts/paperpro-weft/offline-diagnostic.json
+            ci-artifacts/paperpro-weft/guest/network-diagnostic.json
+            ci-artifacts/paperpro-weft/guest/native-before-offline-close.json
+            ci-artifacts/paperpro-weft/guest/native-offline-reopened.json
+            ci-artifacts/paperpro-weft/guest/native-before-stroke.json
+            ci-artifacts/paperpro-weft/guest/native-tooltip-dismissed.json
+            ci-artifacts/paperpro-weft/guest/native-after-stroke.json
+            ci-artifacts/paperpro-weft/guest/native-after-close.json
+            ci-artifacts/paperpro-weft/firmware.json
+            ci-artifacts/paperpro-weft/peripherals.json
+            ci-artifacts/paperpro-weft/guest/startup-diagnostic.json
+            ci-artifacts/paperpro-weft/guest/native-home.json
+            ci-artifacts/paperpro-weft/guest/native-library.json
+            ci-artifacts/paperpro-weft/guest/native-editor.json
+          if-no-files-found: warn
+          retention-days: 7
