@@ -2,6 +2,36 @@
 
 Scope: stock Ferrari 3.29.1.0 public vendor update, revision F DTB (SHA-256 `9d1dca977bcaa658be32a3498203a8694072acc4fb1b78a06034ec7b7c2a7934`); emulator source `a991abe423b6f01eb46abe8b36aa759d77ff5d56`; QEMU fork `8e2b371ddf45231f499e320dff6cc53e16847952`, QEMU 11.0.2. Linux x86_64, software TCG. Stock executable hash matched source and prepared image (`35e940d8acb3de0dfaf61f1a421d450e61dbaa915f885c818a2a3cc5c94c8ecd`). No vendor firmware files, real data, keys or account credentials are intended for repository publication.
 
+## Latest qualification (2027-01-01)
+
+- [69/69 exact available official firmware objects](evidence/native-matrix-qualified-2027-01-01.json)
+  passed native stock UI qualification (24 stable + 45 beta objects, 59
+  distinct version strings); 3.22.0.65 and 3.24.2.0 unavailable from checked
+  sources. This is not a full peripheral test of every version.
+- 21/24 representative hardware groups passed in the initial run plus
+  exact corrective jobs; current launch-era USB/Wi-Fi/power and later
+  regression checks are tracked in [Actions](https://github.com/bxff/paperpro-qemu/actions).
+  The legacy USB cold network and six reconnect ICMP exchanges passed;
+  an old unrelated fixed screen threshold failed and is being retested
+  with the network checks isolated. Current USB and stock Wi-Fi service
+  transport include native detach/reconnect and real packet exchanges.
+- [Live Weft guest run](https://github.com/bxff/paperpro-qemu/actions/runs/53083935045)
+  passed exact native page pen-array equality after two real browser
+  edits through the isolated relay and actual ARM receiver. The first
+  offline pen test failed while a genuine editor tutorial covered the
+  canvas; the corrected stock UI flow is under test. No full two-way or
+  real tablet claim yet. [Weft tablet CLI draft](https://github.com/bxff/weft/pull/668)
+  already read actual stock Qt objects through authenticated SSH;
+  current-display/journal lookup and physical actions are still being
+  qualified.
+- The optional classic Bluetooth discovery model supports empty inquiry,
+  an explicitly attached locally administered synthetic peer and remote
+  name request, cancellation and unknown peer errors. Its genuine UART
+  QTest passed with original launch and current firmware byte fixtures.
+  Native stock `hcitool` discovery on representative releases is pending;
+  this model does not advertise a usable Bluetooth connection, pairing,
+  radio, BLE/GATT or accessory profile.
+
 ## Status and priority
 
 The vendor DTB has 110 enabled compatible nodes, including buses, clocks, CPU, regulators and logical bindings (not 110 physical chips). `evidence/enabled-dt-nodes.tsv` contains the complete inventory. Compare it with `qemu/hw/arm/imx8mm-remarkable-paper-pro.c`, `qemu/hw/arm/fsl-imx8mm.c` and actual runtime logs. “Mapped” does not mean fully modeled; “not verified” is not necessarily absent.

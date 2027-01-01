@@ -4931,14 +4931,15 @@ index 0000000..935de65
 +type_init(w61x_register)
 diff --git a/hw/char/remarkable_bt.c b/hw/char/remarkable_bt.c
 new file mode 100644
-index 0000000..e1672de
+index 0000000..0698c19
 --- /dev/null
 +++ b/hw/char/remarkable_bt.c
-@@ -0,0 +1,377 @@
+@@ -0,0 +1,504 @@
 +/* IW612 UART bootloader and bounded local HCI controller for Paper Pro.
 + * Protocol derived from the stock public drivers/bluetooth/btnxpuart.c.
 + * Matches an explicitly supplied original firmware image, not its execution
-+ * or cryptographic loader validation. No radio or remote Bluetooth peers.
++ * or cryptographic loader validation. Optional isolated classic discovery
++ * peer, no RF, remote link, pairing, or data profile implementation.
 + * SPDX-License-Identifier: GPL-2.0-or-later
 + */
 +#include "qemu/osdep.h"
@@ -4958,7 +4959,7 @@ index 0000000..e1672de
 +       BT_FINISH,BT_HCI };
 +struct RMBtState {
 +    Chardev parent_obj;
-+    QEMUTimer timer;
++    QEMUTimer timer, inquiry_timer, name_timer;
 +    qemu_irq wakeup;
 +    uint8_t *firmware;
 +    gsize firmware_size;
@@ -4973,6 +4974,9 @@ index 0000000..e1672de
 +    uint8_t scan_enable,wake_method[4];
 +    uint16_t page_timeout,accept_timeout,ps_interval;
 +    bool ps_enabled;
++    bool peer_present, inquiry_active, inquiry_reported, name_active;
++    uint8_t inquiry_max, inquiry_lap[3], remote_name_addr[6];
++    int64_t inquiry_deadline;
 +};
 +static uint8_t bt_crc8(const uint8_t *p,size_t n)
 +{
@@ -5003,7 +5007,11 @@ index 0000000..e1672de
 +}
 +static void bt_queue(RMBtState *s,const uint8_t *p,unsigned len)
 +{
-+    if (s->out_pos==s->out_len) { s->out_pos=s->out_len=0; }
++    if (s->out_pos) {
++        memmove(s->output, s->output+s->out_pos, s->out_len-s->out_pos);
++        s->out_len-=s->out_pos;
++        s->out_pos=0;
++    }
 +    if (len>sizeof(s->output)-s->out_len) { s->bad=true;return; }
 +    memcpy(s->output+s->out_len,p,len);s->out_len+=len;
 +    bt_schedule(s,100000);
@@ -5093,6 +5101,78 @@ index 0000000..e1672de
 +    stw_le_p(response+4,op);memcpy(response+6,payload,n);
 +    bt_queue(s,response,n+6);
 +}
++/* Explicitly synthetic, locally administered address for discovery only. */
++static const uint8_t bt_peer_addr[6]={8,0,0,0x4d,0x52,2};
++static const char bt_peer_name[]="Weft virtual discovery peer";
++
++static void bt_event(RMBtState *s,uint8_t code,const uint8_t *payload,unsigned len)
++{
++    uint8_t packet[258]={4,code,len};
++    if (code<1 || code>64 || len>255) { s->bad=true;return; }
++    if (!(s->mask[(code-1)/8] & BIT((code-1)%8))) { return; }
++    memcpy(packet+3,payload,len);
++    bt_queue(s,packet,len+3);
++}
++
++static void bt_status(RMBtState *s,uint16_t op,uint8_t status)
++{
++    uint8_t packet[]={4,0x0f,4,status,1,0,0};
++    stw_le_p(packet+5,op);
++    bt_queue(s,packet,sizeof(packet));
++    trace_rm_bt_hci(op,s->input[3],status);
++}
++
++static void bt_finish_inquiry(RMBtState *s)
++{
++    uint8_t success=0;
++    s->inquiry_active=false;
++    timer_del(&s->inquiry_timer);
++    bt_event(s,1,&success,1);
++}
++
++static void bt_inquiry_tick(void *opaque)
++{
++    RMBtState *s=opaque;
++    if (!s->inquiry_active || !s->powered || !s->reset_n || s->bad) { return; }
++    if (s->peer_present && s->inquiry_lap[0]==0x33 && !s->inquiry_reported) {
++        /* One actual HCI basic inquiry response. Not a real radio peer. */
++        uint8_t response[15]={1};
++        memcpy(response+1,bt_peer_addr,6);
++        response[7]=1; /* page scan repetition mode R1 */
++        response[11]=1; /* generic computer class; no HID/profile claim */
++        bt_event(s,2,response,sizeof(response));
++        s->inquiry_reported=true;
++        if (s->inquiry_max==1) { bt_finish_inquiry(s);return; }
++    }
++    if (qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL)>=s->inquiry_deadline) {
++        bt_finish_inquiry(s);
++    } else {
++        timer_mod_ns(&s->inquiry_timer,s->inquiry_deadline);
++    }
++}
++
++static void bt_name_tick(void *opaque)
++{
++    RMBtState *s=opaque;
++    if (!s->name_active || !s->powered || !s->reset_n || s->bad) { return; }
++    uint8_t response[255]={0};
++    s->name_active=false;
++    memcpy(response+1,s->remote_name_addr,6);
++    if (s->peer_present && !memcmp(s->remote_name_addr,bt_peer_addr,6)) {
++        memcpy(response+7,bt_peer_name,sizeof(bt_peer_name));
++    } else {
++        response[0]=4; /* page timeout: absent or unknown peer */
++    }
++    bt_event(s,7,response,sizeof(response));
++}
++
++static void bt_cancel_discovery(RMBtState *s)
++{
++    s->inquiry_active=s->inquiry_reported=s->name_active=false;
++    timer_del(&s->inquiry_timer);
++    timer_del(&s->name_timer);
++}
++
 +static void bt_hci(RMBtState *s)
 +{
 +    unsigned len=s->input[3], n=1;
@@ -5100,10 +5180,41 @@ index 0000000..e1672de
 +    const uint8_t *p=s->input+4;
 +    uint8_t r[252]={0};
 +    s->hci_commands++;
-+    /* Only a bounded local, no-peer HCI command subset; unknown commands
-+     * return Unknown HCI Command rather than a blanket successful ACK. */
++    /* Only a bounded local HCI command subset; unknown commands return
++     * Unknown HCI Command, including link creation and authentication. */
 +    switch (op) {
-+    case 0x0c03: if (len) { r[0]=0x12; } break; /* reset */
++    case 0x0401: /* Inquiry: general or limited access code, real timeout. */
++        if (len!=5 || (memcmp(p,(uint8_t[]){0x33,0x8b,0x9e},3) &&
++                       memcmp(p,(uint8_t[]){0x00,0x8b,0x9e},3)) ||
++            !p[3] || p[3]>0x30) { bt_status(s,op,0x12);return; }
++        if (s->inquiry_active || s->name_active) { bt_status(s,op,0x0c);return; }
++        s->inquiry_active=true;s->inquiry_reported=false;
++        memcpy(s->inquiry_lap,p,3);s->inquiry_max=p[4];
++        s->inquiry_deadline=qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL)+(int64_t)p[3]*1280000000;
++        bt_status(s,op,0);
++        timer_mod_ns(&s->inquiry_timer,qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL)+100000000);
++        return;
++    case 0x0402: /* Inquiry Cancel */
++        if (len) { r[0]=0x12;break; }
++        if (!s->inquiry_active) { r[0]=0x0c;break; }
++        s->inquiry_active=false;timer_del(&s->inquiry_timer);
++        break;
++    case 0x0419: /* Remote name request, no connection is created. */
++        if (len!=10 || p[6]>2 || p[7]) { bt_status(s,op,0x12);return; }
++        if (s->inquiry_active || s->name_active) { bt_status(s,op,0x0c);return; }
++        s->name_active=true;memcpy(s->remote_name_addr,p,6);
++        bt_status(s,op,0);
++        timer_mod_ns(&s->name_timer,qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL)+100000000);
++        return;
++    case 0x041a:
++        if (len!=6) { r[0]=0x12;break; }
++        if (!s->name_active || memcmp(p,s->remote_name_addr,6)) { r[0]=0x0c; }
++        else { s->name_active=false;timer_del(&s->name_timer); }
++        memcpy(r+1,p,6);n=7;break;
++    case 0x0c03:
++        if (len) { r[0]=0x12; }
++        else { bt_cancel_discovery(s);memset(s->mask,0xff,sizeof(s->mask)); }
++        break; /* reset */
 +    case 0x1001: /* local version: virtual controller, not original MCU */
 +        if (len) { r[0]=0x12;break; }
 +        r[1]=9;r[4]=9;stw_le_p(r+5,0xffff);n=9;break;
@@ -5233,6 +5344,8 @@ index 0000000..e1672de
 +    s->ack_pos=0;s->input_pos=s->out_pos=s->out_len=0;s->speed=115200;
 +    s->scan_enable=0;s->accept_timeout=0x1fa0;s->ps_enabled=false;memset(s->wake_method,0,4);
 +    timer_del(&s->timer);
++    bt_cancel_discovery(s);
++    memset(s->mask,0xff,sizeof(s->mask));
 +    if (s->powered && s->reset_n) { bt_schedule(s,10000000); }
 +}
 +static void bt_power(void *opaque,int n,int level)
@@ -5256,12 +5369,12 @@ index 0000000..e1672de
 +    if (s->received>s->firmware_size || s->state>BT_HCI ||
 +        s->ack_pos>1 || s->expected>sizeof(s->input) ||
 +        s->input_pos>sizeof(s->input) || s->out_len>sizeof(s->output) ||
-+        s->out_pos>s->out_len) { return -EINVAL; }
++        s->out_pos>s->out_len || (s->inquiry_active && s->name_active)) { return -EINVAL; }
 +    qemu_set_irq(s->wakeup,1);
 +    return 0;
 +}
 +static const VMStateDescription bt_vmstate={
-+    .name="remarkable-bt",.version_id=2,.minimum_version_id=1,
++    .name="remarkable-bt",.version_id=3,.minimum_version_id=1,
 +    .post_load=bt_post_load,
 +    .fields=(const VMStateField[]){
 +        VMSTATE_UINT64(received,RMBtState),VMSTATE_UINT64(hci_commands,RMBtState),
@@ -5277,9 +5390,19 @@ index 0000000..e1672de
 +        VMSTATE_UINT8_ARRAY(mask,RMBtState,8),VMSTATE_UINT8(scan_enable,RMBtState),
 +        VMSTATE_UINT8_ARRAY(wake_method,RMBtState,4),VMSTATE_UINT16(page_timeout,RMBtState),
 +        VMSTATE_UINT16(ps_interval,RMBtState),VMSTATE_BOOL(ps_enabled,RMBtState),
-+        VMSTATE_TIMER(timer,RMBtState),VMSTATE_UINT16_V(accept_timeout,RMBtState,2),VMSTATE_END_OF_LIST()
++        VMSTATE_TIMER(timer,RMBtState),VMSTATE_UINT16_V(accept_timeout,RMBtState,2),
++        VMSTATE_BOOL_V(peer_present,RMBtState,3),VMSTATE_BOOL_V(inquiry_active,RMBtState,3),
++        VMSTATE_BOOL_V(inquiry_reported,RMBtState,3),VMSTATE_BOOL_V(name_active,RMBtState,3),
++        VMSTATE_UINT8_V(inquiry_max,RMBtState,3),VMSTATE_UINT8_ARRAY_V(inquiry_lap,RMBtState,3,3),
++        VMSTATE_UINT8_ARRAY_V(remote_name_addr,RMBtState,6,3),
++        VMSTATE_INT64_V(inquiry_deadline,RMBtState,3),
++        VMSTATE_TIMER_V(inquiry_timer,RMBtState,3),VMSTATE_TIMER_V(name_timer,RMBtState,3),
++        VMSTATE_END_OF_LIST()
 +    }
 +};
++static bool bt_get_peer(Object *obj,Error **errp) {return RM_BT(obj)->peer_present;}
++static void bt_set_peer(Object *obj,bool value,Error **errp) {RM_BT(obj)->peer_present=value;}
++
 +Chardev *remarkable_bt_create(const char *firmware)
 +{
 +    Chardev *chr=qemu_chardev_new("ferrari.bluetooth",TYPE_RM_BT,NULL,NULL,&error_fatal);
@@ -5289,12 +5412,16 @@ index 0000000..e1672de
 +        error_setg(&error_fatal,"Invalid local IW612 Bluetooth firmware fixture");
 +    }
 +    timer_init_ns(&s->timer,QEMU_CLOCK_VIRTUAL,bt_timer,s);
++    timer_init_ns(&s->inquiry_timer,QEMU_CLOCK_VIRTUAL,bt_inquiry_tick,s);
++    timer_init_ns(&s->name_timer,QEMU_CLOCK_VIRTUAL,bt_name_tick,s);
++    memset(s->mask,0xff,sizeof(s->mask));
 +    vmstate_register(NULL,0,&bt_vmstate,s);
 +    s->reset_n=true;s->page_timeout=0x2000;s->accept_timeout=0x1fa0;
 +    memcpy(s->bdaddr,(uint8_t[]){7,0,0,0x4d,0x52,2},6);
 +    memcpy(s->name,"Weft virtual Bluetooth",22);
 +    object_property_add_uint64_ptr(OBJECT(s),"firmware-received",&s->received,OBJ_PROP_FLAG_READ);
 +    object_property_add_uint64_ptr(OBJECT(s),"hci-commands",&s->hci_commands,OBJ_PROP_FLAG_READ);
++    object_property_add_bool(OBJECT(s),"peer-present",bt_get_peer,bt_set_peer);
 +    return chr;
 +}
 +qemu_irq remarkable_bt_power_input(Chardev *chr) {return qemu_allocate_irq(bt_power,RM_BT(chr),0);}

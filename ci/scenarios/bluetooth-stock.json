@@ -51,6 +51,46 @@
     },
     {
       "op": "guest",
+      "name": "stock-classic-empty-inquiry",
+      "command": "a=$(hcitool -i hci0 inq --length=1 --flush) && printf '%s\\n' \"$a\" && ! printf '%s\\n' \"$a\" | grep -Eqi '([0-9a-f]{2}:){5}[0-9a-f]{2}'",
+      "timeout": 240
+    },
+    {
+      "op": "qom_set",
+      "name": "attach-isolated-discovery-peer",
+      "path": "/chardevs/ferrari.bluetooth",
+      "property": "peer-present",
+      "value": true
+    },
+    {
+      "op": "guest",
+      "name": "stock-classic-discovers-peer",
+      "command": "hcitool -i hci0 inq --length=1 --flush | grep -Fi 02:52:4D:00:00:08",
+      "timeout": 240,
+      "contains": "02:52:4D:00:00:08"
+    },
+    {
+      "op": "guest",
+      "name": "stock-remote-name",
+      "command": "hcitool -i hci0 name 02:52:4D:00:00:08 | grep -Fx \"Weft virtual discovery peer\"",
+      "timeout": 240,
+      "contains": "Weft virtual discovery peer"
+    },
+    {
+      "op": "qom_set",
+      "name": "detach-isolated-discovery-peer",
+      "path": "/chardevs/ferrari.bluetooth",
+      "property": "peer-present",
+      "value": false
+    },
+    {
+      "op": "guest",
+      "name": "stock-classic-detached-inquiry",
+      "command": "a=$(hcitool -i hci0 inq --length=1 --flush) && printf '%s\\n' \"$a\" && ! printf '%s\\n' \"$a\" | grep -Eqi '([0-9a-f]{2}:){5}[0-9a-f]{2}'",
+      "timeout": 240
+    },
+    {
+      "op": "guest",
       "name": "power-off-native-hci",
       "command": "hciconfig hci0 down && ! hciconfig hci0 | grep -F \"UP RUNNING\"",
       "timeout": 300

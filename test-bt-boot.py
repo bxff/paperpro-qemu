@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """IW612 bootloader and basic HCI regression via actual imx UART3/GPIO."""
-import os,shlex,struct,subprocess,sys,tempfile
+import json,os,shlex,struct,subprocess,sys,tempfile
 from pathlib import Path
 vendor=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else None
 os.chdir(Path(__file__).resolve().parent/'repo')
@@ -11,12 +11,25 @@ fixture.write(image);fixture.flush()
 argv=shlex.split(subprocess.check_output(['./eink','run',name,'--headless','--dry-run','--','-nic','none'],text=True).strip())
 argv[argv.index('mon:stdio')]='null'
 argv[argv.index('-machine')+1]+=f',bt-firmware={vendor or fixture.name}'
-p=subprocess.Popen(argv+['-accel','qtest','-snapshot','-monitor','none','-qtest','stdio','-qtest-log','/dev/null'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+qtestdir=tempfile.TemporaryDirectory(prefix='rm-bt-qtest-')
+pipe=Path(qtestdir.name)/'qtest';os.mkfifo(str(pipe)+'.in');os.mkfifo(str(pipe)+'.out')
+rx=os.fdopen(os.open(str(pipe)+'.out',os.O_RDWR),'r',1)
+tx=os.fdopen(os.open(str(pipe)+'.in',os.O_RDWR),'w',1)
+p=subprocess.Popen(argv+['-accel','qtest','-snapshot','-monitor','none','-qmp','stdio','-chardev',f'pipe,id=qt,path={pipe}','-qtest','chardev:qt','-qtest-log','/dev/null'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1)
+assert 'QMP' in json.loads(p.stdout.readline())
+def qmp(cmd,args=None):
+    p.stdin.write(json.dumps({'execute':cmd,'arguments':args or {},'id':cmd})+'\n');p.stdin.flush()
+    while True:
+        r=json.loads(p.stdout.readline())
+        if r.get('id')==cmd:
+            assert 'return' in r,r
+            return r['return']
+qmp('qmp_capabilities')
 uart=0x30880000
 def q(cmd):
-    p.stdin.write(cmd+'\n');p.stdin.flush()
+    tx.write(cmd+'\n');tx.flush()
     while True:
-        line=p.stdout.readline().strip()
+        line=rx.readline().strip()
         if line.startswith('IRQ '):continue
         assert line.startswith('OK'),(cmd,line,p.poll())
         return line.split()[1:]
@@ -92,6 +105,42 @@ try:
     assert hci(0xdead)==b'\x01'
     assert hci(0xfc09,struct.pack('<I',3000000))==b'\0'
     assert hci(0xfc09,struct.pack('<I',1234))==b'\x12'
+    # Actual UART HCI command-status and async classic discovery events;
+    # default is empty. The optional peer is explicit and never paired.
+    def event(code):
+        h=receive(3);assert h[:2]==bytes([4,code]),h.hex()
+        return receive(h[2])
+    def status(op,payload,expected=0):
+        send(b'\x01'+struct.pack('<HB',op,len(payload))+payload)
+        assert event(0x0f)==bytes([expected,1])+struct.pack('<H',op)
+    path='/chardevs/ferrari.bluetooth'
+    def peer(present):
+        qmp('qom-set',{'path':path,'property':'peer-present','value':present})
+    inquiry=bytes([0x33,0x8b,0x9e,1,1])
+    addr=bytes([8,0,0,0x4d,0x52,2])
+    assert not qmp('qom-get',{'path':path,'property':'peer-present'})
+    assert hci(0x0c01,b'\xff'*8)==b'\x00'
+    status(0x0401,inquiry)
+    q('clock_step 1300000000')
+    assert event(1)==b'\x00'
+    peer(True)
+    status(0x0401,inquiry)
+    result=event(2);assert len(result)==15 and result[:7]==b'\x01'+addr
+    assert event(1)==b'\x00'
+    status(0x0419,addr+b'\x01\x00\x00\x00')
+    name=event(7)
+    assert len(name)==255 and name[:7]==b'\x00'+addr and name[7:].rstrip(b'\x00')==b'Weft virtual discovery peer'
+    status(0x0419,bytes([9])+addr[1:]+b'\x01\x00\x00\x00')
+    assert event(7)[0]==4
+    peer(False)
+    status(0x0401,inquiry)
+    assert hci(0x0402)==b'\x00'
+    q('clock_step 1300000000')
+    assert not (r(uart+0x98)&1),'canceled inquiry emitted an event'
+    status(0x0401,b'\x00'*5,0x12)
+    # No link or pairing capability is invented.
+    assert hci(0x0405,bytes(13))==b'\x01'
+    print('PASS: isolated Bluetooth HCI inquiry/name, empty scans, cancellation, unknown peer and no-link semantics')
     print(f'PASS: real UART3/GPIO IW612 boot signature, CRC8/CRC32 controls, {len(image)} exact firmware bytes and bounded HCI commands')
 finally:
-    p.terminate();p.wait(timeout=10);fixture.close()
+    qmp("quit");p.wait(timeout=10);rx.close();tx.close();fixture.close();qtestdir.cleanup()
