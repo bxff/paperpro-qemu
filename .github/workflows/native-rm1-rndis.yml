@@ -1,0 +1,71 @@
+name: Native reMarkable 1 USB RNDIS
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/native-rm1-rndis.yml'
+      - 'rm1-rndis-*.patch'
+      - 'rm1-stock-getty-layout.patch'
+      - 'ci/test_rm1_stock_getty.py'
+      - 'ci/native-rm1-rndis.py'
+      - 'ci/prepare-rm1-official-legacy.py'
+      - 'ci/extract-legacy-rootfs.py'
+      - 'tabletvm.py'
+permissions:
+  contents: read
+concurrency:
+  group: native-rm1-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-rndis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev e2fsprogs gdisk dosfstools cpio device-tree-compiler zstd curl
+      - name: Prepare exact source and run protocol units
+        run: |
+          set -euo pipefail
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
+          git -C repo submodule update --init qemu
+          test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+          for patch in cloud-lab-guest.patch rm2-runtime-timing.patch rm2-modern-getty.patch rm2-waveform-container.patch rm1-stock-getty-layout.patch; do
+            git -C repo apply --check "$PWD/$patch"
+            git -C repo apply "$PWD/$patch"
+          done
+          for patch in peripheral-models.patch rm2-models.patch rm2-input.patch rm1-rndis-host-protocol-draft.patch rm1-rndis-host-descriptor-draft.patch rm1-rndis-controller-draft.patch rm1-rndis-controller-hardening-draft.patch rm1-rndis-native-config2.patch; do
+            git -C repo/qemu apply --check "$PWD/$patch"
+            git -C repo/qemu apply "$PWD/$patch"
+          done
+          cc -std=c11 -Wall -Wextra -Werror -Irepo/qemu/include repo/qemu/tests/unit/test-chipidea-rndis-host.c -o "$RUNNER_TEMP/rndis-unit"
+          "$RUNNER_TEMP/rndis-unit"
+          python3 -B -m unittest discover -s ci -p 'test*.py'
+      - name: Build source-only ARM runtime
+        run: sh ci/build-rm2-emulator.sh
+      - name: Import original official RM1 and exercise native unplug/reconnect
+        run: |
+          set -euo pipefail
+          python3 -B ci/prepare-rm1-official-legacy.py
+          (cd repo && ./eink create rm1-rndis-ci --model remarkable-1 --firmware 2.10.2.356)
+          python3 -B ci/native-rm1-rndis.py --machine rm1-rndis-ci --firmware 2.10.2.356 --artifacts ci-artifacts/rm1-rndis --boot-timeout 450 --reconnect
+      - name: Regress original RM2 ECM on the same patched ARM runtime
+        run: |
+          set -euo pipefail
+          python3 -B ci/prepare-rm2-official-swu.py --version 3.27.1.0
+          (cd repo && ./eink create rm2-rndis-regression --model remarkable-2 --firmware 3.27.1.0)
+          python3 -B ci/native-rm2-usb.py --machine rm2-rndis-regression --artifacts ci-artifacts/rm2-ecm-regression --reconnect
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rm1-rndis-metadata-only
+          path: |
+            ci-artifacts/rm1-rndis/rm1-rndis.json
+            ci-artifacts/rm2-ecm-regression/rm2-usb.json
+          if-no-files-found: ignore
+          retention-days: 3

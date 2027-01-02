@@ -22,6 +22,8 @@ ROOT = Path(__file__).resolve().parent
 WIDTH, HEIGHT = 1620, 2160
 MODELS = {
     'remarkable-paper-pro': ('imx8mm-remarkable-paper-pro', WIDTH, HEIGHT),
+    # Upstream has a distinct i.MX6SL board; native qualification is separate.
+    'remarkable-1': ('imx6sl-remarkable1', 1404, 1872),
     'remarkable-2': ('imx7d-remarkable2', 1404, 1872),
 }
 
@@ -32,11 +34,14 @@ def model_geometry(model):
     except KeyError:
         raise ValueError(f'unsupported QEMU tablet model: {model}') from None
 
-def isolated_nic(usb=False,wifi_ap=False,service_forward=None,ssh_forward=None,*,rm2=False):
+def isolated_nic(usb=False,wifi_ap=False,service_forward=None,ssh_forward=None,*,rm2=False,rm1_rndis=False):
+    if rm1_rndis and (rm2 or not usb or wifi_ap or ssh_forward is not None):
+        raise ValueError('RM1 RNDIS requires separate isolated USB-only route')
     board='remarkable2' if rm2 else 'paperpro'
-    usb_id='rm2-usb' if rm2 else 'usb-lab'
+    usb_model='remarkable1-usb-rndis' if rm1_rndis else f'{board}-usb'
+    usb_id='rm1-rndis' if rm1_rndis else 'rm2-usb' if rm2 else 'usb-lab'
     wifi_id='rm2-wifi' if rm2 else 'wifi-lab'
-    nic=(f'user,model={board}-usb,id={usb_id},restrict=on,'
+    nic=(f'user,model={usb_model},id={usb_id},restrict=on,'
          'net=10.11.99.0/29,host=10.11.99.2,dhcpstart=10.11.99.4') if usb else (
          f'user,model={board}-wifi,id={wifi_id},restrict=on,net=10.11.98.0/24,host=10.11.98.2,dhcpstart=10.11.98.4' if wifi_ap else 'none')
     if ssh_forward is not None:
@@ -67,7 +72,7 @@ class NativeSuspendAborted(RuntimeError):
 
 class TabletVM:
     def __init__(self, name, *, repo='repo', clock=None, usb=False,
-                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, power_trace=False, service_forward=None, ssh_forward=None, rm2_socket_port=None, rm2_wifi_socket_port=None, rm2_wifi_identity=None, rm2_wifi_irq_trace=False, rm2_wifi_service_port=None, rm2_wifi_service_forwards=None, rm2_usb_ssh_port=None, rm2_usb_service_forwards=None, rm2_caam=False):
+                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, power_trace=False, service_forward=None, ssh_forward=None, rm2_socket_port=None, rm2_wifi_socket_port=None, rm2_wifi_identity=None, rm2_wifi_irq_trace=False, rm2_wifi_service_port=None, rm2_wifi_service_forwards=None, rm2_usb_ssh_port=None, rm2_usb_service_forwards=None, rm2_caam=False, rm1_usb_rndis_forwards=None):
         self.name = name
         self.repo = ROOT / repo
         manifest = json.loads((self.repo / 'machines' / name / 'machine.json').read_text())
@@ -113,6 +118,11 @@ class TabletVM:
             isolated_nic(usb=usb_transport,wifi_ap=not usb_transport,service_forward=forwards,rm2=True)
         if sum(p is not None for p in (rm2_socket_port,rm2_wifi_socket_port,rm2_wifi_service_port,rm2_wifi_service_forwards,rm2_usb_ssh_port,rm2_usb_service_forwards))>1:
             raise ValueError('choose exactly one isolated RM2 transport')
+        if rm1_usb_rndis_forwards is not None:
+            if self.model!='remarkable-1' or not snapshot or not isinstance(rm1_usb_rndis_forwards,(list,tuple)) or not 1<=len(rm1_usb_rndis_forwards)<=8 or not all(isinstance(pair,(list,tuple)) and len(pair)==2 and all(type(port) is int and 1024<=port<=65535 for port in pair) for pair in rm1_usb_rndis_forwards):
+                raise ValueError('RM1 RNDIS requires disposable RM1 snapshot and high loopback ports')
+            isolated_nic(usb=True,service_forward=rm1_usb_rndis_forwards,rm1_rndis=True)
+        self.rm1_usb_rndis_forwards=rm1_usb_rndis_forwards
         self.rm2_wifi_service_port=rm2_wifi_service_port
         self.rm2_wifi_service_forwards=rm2_wifi_service_forwards
         self.rm2_usb_ssh_port=rm2_usb_ssh_port
@@ -182,7 +192,9 @@ class TabletVM:
         self.close()
 
     def start(self):
-        nic = (f'socket,model=remarkable2-usb,id=rm2-usb,listen=127.0.0.1:{self.rm2_socket_port}'
+        nic = (isolated_nic(usb=True,service_forward=self.rm1_usb_rndis_forwards,rm1_rndis=True)
+               if self.rm1_usb_rndis_forwards is not None else
+               f'socket,model=remarkable2-usb,id=rm2-usb,listen=127.0.0.1:{self.rm2_socket_port}'
                if self.rm2_socket_port is not None else
                f'socket,model=remarkable2-wifi,id=rm2-wifi,listen=127.0.0.1:{self.rm2_wifi_socket_port}'
                if self.rm2_wifi_socket_port is not None else
@@ -270,8 +282,8 @@ class TabletVM:
             if shift not in ('auto','1','2','3','4'):
                 raise ValueError(f'invalid clock: {self.clock}')
             argv+=['-icount',f'shift={shift},sleep=on']
-        if self.usb or self.rm2_socket_port is not None or self.rm2_usb_ssh_port is not None or self.rm2_usb_service_forwards is not None:
-            netdev = 'rm2-usb' if self.rm2_socket_port is not None or self.rm2_usb_ssh_port is not None or self.rm2_usb_service_forwards is not None else 'usb-lab'
+        if self.usb or self.rm1_usb_rndis_forwards is not None or self.rm2_socket_port is not None or self.rm2_usb_ssh_port is not None or self.rm2_usb_service_forwards is not None:
+            netdev = 'rm1-rndis' if self.rm1_usb_rndis_forwards is not None else 'rm2-usb' if self.rm2_socket_port is not None or self.rm2_usb_ssh_port is not None or self.rm2_usb_service_forwards is not None else 'usb-lab'
             argv+=['-object',f'filter-dump,id=usb-pcap,netdev={netdev},file={self.artifacts}/usb.pcap']
         if self.wifi_ap:
             argv+=['-object',f'filter-dump,id=wifi-pcap,netdev=wifi-lab,file={self.artifacts}/wifi.pcap']

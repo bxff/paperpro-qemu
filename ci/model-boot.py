@@ -41,6 +41,24 @@ def checked(vm, command, timeout=120):
     return result['stdout']
 
 
+def identity_command(model,version,digest,vendor):
+    if not re.fullmatch(r'[0-9]+(?:\.[0-9]+){3}',version) or not re.fullmatch(r'[0-9a-f]{64}',digest):
+        raise ValueError('invalid exact identity')
+    base=f"printf '%s  /usr/bin/xochitl\\n' {digest} | sha256sum -c -"
+    if vendor.get('digest_source') in ('verified-private-vendor-archive legacy full CrAU embedded partition SHA','pinned-official-legacy-full-CrAU'):
+        platform={'remarkable-1':'reMarkable','remarkable-2':'reMarkable2'}.get(model)
+        if platform is None or not vendor.get('rootfs_proof') or vendor.get('bootloader_source')!='exact same original rootfs /boot/u-boot.imx':
+            raise ValueError('invalid exact legacy boot proof')
+        path='/usr/share/remarkable/update.conf'
+        return base+f" && test $(grep -Ec '^#?PLATFORM=' {path}) -eq 1 && grep -E '^#?PLATFORM={platform}$' {path} && test $(grep -c '^REMARKABLE_RELEASE_VERSION=' {path}) -eq 1 && grep -Fx 'REMARKABLE_RELEASE_VERSION={version}' {path}"
+    release=vendor.get('release_identity_source','/usr/lib/os-release')
+    if release=='/usr/share/remarkable/update.conf':
+        if model not in ('remarkable-1','remarkable-2') or vendor.get('digest_source')!='verified-private-vendor-archive':raise ValueError('invalid archived SWU release identity')
+        return base+f" && test $(grep -c '^REMARKABLE_RELEASE_VERSION=' {release}) -eq 1 && grep -Fx 'REMARKABLE_RELEASE_VERSION={version}' {release}"
+    if release!='/usr/lib/os-release':raise ValueError('unsupported stock release identity path')
+    return base+f" && grep -Fx 'IMG_VERSION=\"{version}\"' /usr/lib/os-release"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--model', choices=MODELS, required=True)
@@ -68,7 +86,7 @@ def main():
                   pcba_revision=vendor.get('pcba_revision')) as vm:
         start = time.monotonic()
         vm.wait_guest(1500)
-        identity = checked(vm, f"printf '%s  /usr/bin/xochitl\\n' {digest} | sha256sum -c - && grep -Fx 'IMG_VERSION=\"{a.firmware}\"' /usr/lib/os-release",timeout=180)
+        identity = checked(vm, identity_command(a.model,a.firmware,digest,vendor),timeout=180)
         # Record the actual stock DT model and CPU architecture; the host QEMU
         # machine type alone does not establish the guest's identity.
         system = checked(vm,"uname -m; tr '\\000' '\\n' < /proc/device-tree/model; tr '\\000' '\\n' < /proc/device-tree/compatible")

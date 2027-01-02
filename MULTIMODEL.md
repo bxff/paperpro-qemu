@@ -307,3 +307,38 @@ nested documentFinished, not the Legacy multi-signal delay sequence. The
 keeps the unpaired live display gate separate. The source-only RM2 CI
 workflow builds the exact reviewed ARMv7 companion, obtains pinned official
 firmware directly, and uploads only a validated metadata report.
+
+## reMarkable 1 (Zero Gravitas; exact oldest archived release)
+
+The distinct i.MX6SL ARM board boots original 2.10.2.356 with its own
+verified original rootfs and embedded U-Boot. Native stock UI onboarding
+pen input passed; saved notebook and Weft sync are not yet qualified.
+The stock `sync.service` has an older protocol (`execute sssass`,
+`documentFinished s` in runtime introspection), not the modern RM2 service.
+
+Original legacy `g_ether` exposes RNDIS at descriptor index 0, configuration
+value 2. The opt-in `remarkable1-usb-rndis` model implements original EP0
+and endpoint transfers, successful RNDIS initialization/MAC query/filter
+responses, and actual Ethernet framing. Stock `usb0` acquired its own
+10.11.99.1/29, stock DHCP was active, and native ARP/ICMP (3/3 before and
+3/3 after unplug/reconnect) and exact HTTP payload passed. The clean run
+observed 37 guest and 22 host frames, no rejected frames. No external
+network/account or physical latency claim. [Native evidence](evidence/rm1-native-rndis-2102356-2027-01-02.json).
+
+Apply the five `rm1-rndis-*.patch` QEMU patches in the ordered CI workflow
+**after** the existing RM2-model stack, then use the source-only
+`ci/prepare-rm1-official-legacy.py` exact pin and `ci/native-rm1-rndis.py`
+with `--reconnect`. Original firmware is downloaded only from the vendor,
+never committed, cached or uploaded. Default offline and other boards'
+USB routes are unchanged; their regression remains a separate CI gate.
+
+The initial hosted RM1 run [53234153628](https://github.com/bxff/paperpro-qemu/actions/runs/53234153628)
+passed source tests, ARM build, exact vendor download, all original partition
+and executable hashes, but failed before boot because the older original
+getty unit lives under `/lib/systemd/system`. The source wrapper now applies
+`rm1-stock-getty-layout.patch`, the already native-tested strict real-unit
+path lookup; differing dual templates or unknown commands are rejected.
+The unchanged #2 RM2 workflow [53234153563](https://github.com/bxff/paperpro-qemu/actions/runs/53234153563)
+passed all three jobs, but did not apply the RM1-specific QEMU patches. The
+RM1 workflow now explicitly exercises stock RM2 ECM on its same patched ARM
+binary as a separate gate. Hosted native RM1/this ECM test are pending.

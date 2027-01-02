@@ -1,0 +1,37 @@
+diff --git a/eink_emulator/images/remarkable.py b/eink_emulator/images/remarkable.py
+--- a/eink_emulator/images/remarkable.py
++++ b/eink_emulator/images/remarkable.py
+@@ -261,6 +261,24 @@
+     return "".join(lines)
+ 
+ 
++def stock_getty_template(prepared: Path, scratch: Path) -> str:
++    """Use the stock systemd unit's actual old or modern filesystem layout."""
++    found = []
++    for number, path in enumerate(("/usr/lib/systemd/system/serial-getty@.service",
++                                   "/lib/systemd/system/serial-getty@.service")):
++        candidate = scratch.with_name(f"serial-getty-probe-{number}")
++        try:
++            dump_file(prepared, path, candidate)
++        except ValueError:
++            continue
++        data = candidate.read_bytes()
++        serial_login(data.decode("utf-8"))  # validate before changing any file
++        found.append((path, data))
++    if not found or any(data != found[0][1] for _, data in found[1:]):
++        raise ValueError("Missing or ambiguous stock serial getty template")
++    return found[0][0]
++
++
+ def rm2_waveform_from_archive(collection: Path) -> tuple[str, bytes]:
+     """Select the exact ED103TC2M1 factory WBF, never another panel type."""
+     name = "320_R259_AFAB21_ED103TC2M1_TC.wbf"
+@@ -297,7 +315,7 @@
+     )
+ 
+     rootfs.transform_file(
+-        prepared, "/usr/lib/systemd/system/serial-getty@.service", "0100644", serial_login
++        prepared, stock_getty_template(prepared, output), "0100644", serial_login
+     )
+     if rm2:
+         # Offline boards have no network interface for these socket units.

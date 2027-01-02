@@ -21,6 +21,9 @@ def files():
            'evidence/native-results-2026-12-31.json','evidence/native-matrix-initial-2027-01-01.json','evidence/native-matrix-qualified-2027-01-01.json','evidence/representative-hardware-qualified-2027-01-01.json','evidence/native-weft-tablet-cli-3291.json','evidence/native-wifi-held-reconnect-3291.json','evidence/native-launch-power-3141.json','evidence/native-weft-roundtrip-3291.json','evidence/launch-native-ui.json','evidence/native-service-transport-3291.json','evidence/native-usb-service-transport-3291.json','evidence/native-ssh-3291.json','evidence/modern-native-reopen.json',
            'evidence/qml-context-minimal.json','evidence/qml-ui-raw.json',
            'evidence/qml-ui-after-raw.json']
+    fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('rm1-rndis-*.patch'))
+    fixed.extend(('rm1-stock-getty-layout.patch','evidence/rm1-hosted-first-2027-01-02.json'))
+    fixed.extend(('evidence/rm1-native-stock-onboarding-2102356-2027-01-02.json','evidence/rm1-native-rndis-2102356-2027-01-02.json','.github/workflows/native-rm1-rndis.yml'))
     fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('test-*.py'))
     for pattern in ('ci/*.py','ci/*.sh','ci/*.ts','ci/*.c','ci/*.S','ci/scenarios/*.json',
                     'ui-inspector/*.py','ui-inspector/*.S','ui-inspector/*.sh',
