@@ -44,7 +44,8 @@ key and SHA in the source matrix. For example (Pure 3.29.1.0):
       --card local-pure/fixture/direct-card.img --nfc-firmware local-pure/fixture/nfc.private \
       --host-fixture repo-imx93/tests/guest/imx93-ecm-host.py --output pure-usb-result
 
-The fixture is verified by its exact catalog length, SHA-256, original rootfs
+SWUpdate archives use CPIO; the prepare tool explicitly uses libarchive
+(bsdtar) on both Linux and macOS. The fixture is verified by its exact catalog length, SHA-256, original rootfs
 version, board DT and embedded FIT hashes, with no AHAB signature-verification
 claim. Oldest Move requires the observed revision-D Type-C profile and /27
 network policy; oldest Pure also uses /27. The case runner selects the

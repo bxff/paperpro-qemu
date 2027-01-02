@@ -13069,10 +13069,10 @@ index 0000000000000000000000000000000000000000..d1dc3a44dfdd4af47ad6698c38decc03
 +        print("PASS bounded Pure WBF RLE checks and transition bit indexing")
 diff --git a/tests/guest/prepare-imx93-stock-fixture.py b/tests/guest/prepare-imx93-stock-fixture.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..612555bd29f861a065cba04a981a44b113dcb620
+index 0000000000000000000000000000000000000000..553438d64cdee30a09d4eade6c0df7da6b233bfa
 --- /dev/null
 +++ b/tests/guest/prepare-imx93-stock-fixture.py
-@@ -0,0 +1,201 @@
+@@ -0,0 +1,207 @@
 +#!/usr/bin/env python3
 +# SPDX-License-Identifier: GPL-2.0-or-later
 +"""Build one local-only original Move/Pure direct-kernel test fixture.
@@ -13162,14 +13162,20 @@ index 0000000000000000000000000000000000000000..612555bd29f861a065cba04a981a44b1
 +                           stdout=sys.stderr,check=True)
 +        if swu.stat().st_size!=row["size"] or file_sha(swu)!=sha:
 +            raise ValueError("original archive object length/hash mismatch")
-+        members=subprocess.check_output(["tar","-tf",str(swu)],text=True).splitlines()
++        # SWUpdate SWU is a CPIO archive, not a tarball. macOS tar
++        # happened to be libarchive bsdtar; GNU tar on Linux is not
++        # interchangeable. Use explicit libarchive on every host.
++        archive_tool=shutil.which("bsdtar")
++        if not archive_tool:
++            raise ValueError("bsdtar required for SWU CPIO archive")
++        members=subprocess.check_output([archive_tool,"-tf",str(swu)],text=True).splitlines()
 +        expected=re.compile(r"remarkable-[A-Za-z0-9-]+-"+re.escape(version)+"-"+
 +                            board+r"-public\.ext4(?:\.verity)?\.gz")
 +        names=[n for n in members if expected.fullmatch(n)]
 +        if len(names)!=1:
 +            raise ValueError("missing or ambiguous exact stock root member")
 +        root=prepared/"direct-card.img"
-+        proc=subprocess.Popen(["tar","-xOf",str(swu),names[0]],stdout=subprocess.PIPE)
++        proc=subprocess.Popen([archive_tool,"-xOf",str(swu),names[0]],stdout=subprocess.PIPE)
 +        try:
 +            with gzip.GzipFile(fileobj=proc.stdout,mode="rb") as z,root.open("xb") as f:
 +                total=0
@@ -14732,6 +14738,37 @@ index 0000000000000000000000000000000000000000..f1c61c9d627d31eb2b5addf6aea986aa
 +except ValueError:pass
 +else:raise AssertionError("unknown IRQ polarity accepted")
 +print("PASS exact original TCPC phandle mapping, older/newer gpio and fail-closed unknown wiring")
+diff --git a/tests/guest/test-imx93-swu-cpio.py b/tests/guest/test-imx93-swu-cpio.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..987616bfe530f20526f14fa5d71da38278df1307
+--- /dev/null
++++ b/tests/guest/test-imx93-swu-cpio.py
+@@ -0,0 +1,25 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Synthetic SWUpdate-style CPIO archive, never a vendor file."""
++from pathlib import Path
++import shutil
++import subprocess
++import tempfile
++
++def entry(name,data):
++    # SVR4 CRC CPIO format, 110-byte ASCII header, 4-byte alignment.
++    n=name.encode()+b"\0"
++    fields=(1,0o100644,0,0,1,0,len(data),0,0,0,0,len(n),sum(data)&0xffffffff)
++    h=b"070702"+b"".join(f"{v:08x}".encode() for v in fields)
++    return h+n+b"\0"*(-len(h+n)%4)+data+b"\0"*(-len(data)%4)
++
++tool=shutil.which("bsdtar")
++assert tool,"libarchive bsdtar is required; GNU tar cannot read SWU CPIO"
++payload=b"synthetic root archive member"
++with tempfile.TemporaryDirectory() as tmp:
++    p=Path(tmp)/"synthetic.swu"
++    p.write_bytes(entry("sw-description",b"synthetic")+entry("root.ext4.gz",payload)+entry("TRAILER!!!",b""))
++    names=subprocess.check_output([tool,"-tf",str(p)],text=True).splitlines()
++    assert names==["sw-description","root.ext4.gz"]
++    assert subprocess.check_output([tool,"-xOf",str(p),"root.ext4.gz"])==payload
++print("PASS exact libarchive listing and stream extraction of synthetic SWUpdate CRC CPIO")
 diff --git a/tests/guest/test-imx93-usb-policy.py b/tests/guest/test-imx93-usb-policy.py
 new file mode 100644
 index 0000000000000000000000000000000000000000..ed10e679d0224946ac0533e32dd642a3d294fe23

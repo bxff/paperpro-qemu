@@ -77,6 +77,34 @@ def bounded(cmd,root,timeout):
             return 124
 
 
+
+def sanitized_failure_category(root):
+    """Map only known diagnostic phrases to static codes, never raw logs."""
+    path=root/"private-command.log"
+    if not path.is_file():
+        return "no-private-command-result"
+    content=path.read_text(errors="replace")[-100000:]
+    known=(
+        ("This does not look like a tar archive","swu-cpio-reader"),
+        ("bsdtar required for SWU CPIO archive","swu-cpio-reader"),
+        ("insufficient bounded scratch headroom","scratch-capacity"),
+        ("ephemeral hosted scratch flag only allowed","scratch-scope"),
+        ("missing or ambiguous exact stock root member","stock-root-member"),
+        ("stock root extraction failed","stock-root-extraction"),
+        ("root filesystem release does not match","stock-root-version"),
+        ("original stock FIT path is absent","stock-fit-path"),
+        ("default FIT board does not identify","stock-fit-board"),
+        ("unsupported direct-boot kernel encoding","stock-kernel-format"),
+        ("original archive object length/hash mismatch","stock-hash"),
+        ("original root hash mismatch","stock-root-hash"),
+        ("stock-fixture-absent-unqualified","stock-radio-firmware-absent"),
+        ("original stock USB address policy mismatch","stock-usb-policy"),
+        ("actual native USB ARP/ICMP data gate failed","stock-usb-packets"),
+    )
+    return next((code for phrase,code in known if phrase in content),
+                "unclassified-private-command-failure")
+
+
 def main(a):
     if os.environ.get("GITHUB_ACTIONS")!="true" or os.environ.get("RUNNER_OS")!="Linux":
         raise SystemExit("only use in disposable Linux GitHub Actions runner")
@@ -160,7 +188,8 @@ def main(a):
                 row["result"]="pass-exact-stock-diagnostic" if (
                     rc==0 and all(row["gates"][g]=="pass" for g in REQUIRED)) else "native-gate-failed"
             except Exception as e:
-                row.update(result=phase+"-failed",failure_type=type(e).__name__)
+                row.update(result=phase+"-failed",failure_type=type(e).__name__,
+                           failure_category=sanitized_failure_category(root))
         # No vendor or raw runtime files survive each case; print only
         # whitelisted status/identity metadata.
         print(json.dumps(row),flush=True)
