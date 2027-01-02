@@ -13,7 +13,10 @@ import shutil
 ROOT=Path(__file__).resolve().parents[1]
 
 def files():
-    fixed=['peripheral-models.patch','cloud-lab-guest.patch','imx93-move-pure-models.patch','IMX93.md','tabletvm.py',
+    fixed=['peripheral-models.patch','cloud-lab-guest.patch','imx93-move-pure-models.patch','imx93-elan-input.patch',
+           'imx93-usdhc1-dma-diagnostic.patch','imx93-usb-bound-observation.patch',
+           'imx93-edma-bus-errors.patch','imx93-lcdif-dma-errors.patch',
+           'imx93-move-frontlight.patch','imx93-lis2dw12.patch','IMX93.md','tabletvm.py',
            'gallery_waveforms.py','gallery_trace_match.py','classify-dt.py',
            '.gitignore','README.md','BUILD.md','EMULATION-AUDIT.md','LICENSE','LICENSES/GPL-2.0.txt','LICENSES/README.md','ci/WEFT-PERFORMANCE.md','evidence/codexctl-ferrari-registry.json',
            'evidence/paperpro-firmware-catalog-all.json','evidence/firmware-catalog-head-2027-01-01.json','evidence/backtest-2027-01-01-31430.json',

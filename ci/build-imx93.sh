@@ -23,6 +23,8 @@ git -C "$src" apply --check "$lab/imx93-lcdif-dma-errors.patch"
 git -C "$src" apply "$lab/imx93-lcdif-dma-errors.patch"
 git -C "$src" apply --check "$lab/imx93-move-frontlight.patch"
 git -C "$src" apply "$lab/imx93-move-frontlight.patch"
+git -C "$src" apply --check "$lab/imx93-lis2dw12.patch"
+git -C "$src" apply "$lab/imx93-lis2dw12.patch"
 mkdir "$src/build-lab"
 (cd "$src/build-lab" && ../configure --target-list=aarch64-softmmu \
     --disable-docs --disable-werror --disable-slirp -Dqom_cast_debug=false -Db_lto=false && \

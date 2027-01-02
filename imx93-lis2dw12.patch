@@ -1,0 +1,1296 @@
+diff --git a/hw/arm/imx93-evk.c b/hw/arm/imx93-evk.c
+index b16cd9b..243a6b3 100644
+--- a/hw/arm/imx93-evk.c
++++ b/hw/arm/imx93-evk.c
+@@ -50,6 +50,7 @@ struct Imx93EvkMachineState {
+     bool remarkable_move_rev_d;
+     bool remarkable_usb_ecm;
+     bool remarkable_move_frontlight;
++    bool remarkable_lis2dw12;
+     bool diagnostic_usdhc1_dma;
+ };
+ 
+@@ -149,6 +150,18 @@ static void imx93_remarkable_power_init(Imx93EvkMachineState *m,
+                          qdev_get_gpio_in_named(panel, "power", 0));
+     qdev_connect_gpio_out_named(panel, "power-good", 0,
+                               qdev_get_gpio_in(DEVICE(&s->gpio[3]), 18));
++    if (m->remarkable_lis2dw12) {
++        /* Original rev-D Move and both Pure endpoint DTs: same GPIO3.3
++         * rising-edge INT1. Current Move level-low route is unqualified;
++         * never alter reset polarity to make this profile start. */
++        dev = i2c_slave_new("lis2dw12", 0x19);
++        DeviceState *sensor = DEVICE(dev);
++        object_property_add_child(OBJECT(m), "accelerometer", OBJECT(sensor));
++        i2c_slave_realize_and_unref(dev, move ? bus : s->lpi2c_exp[1].bus,
++                                    &error_abort);
++        qdev_connect_gpio_out_named(sensor, "int1", 0,
++                                  qdev_get_gpio_in(DEVICE(&s->gpio[2]), 3));
++    }
+     if (move && m->remarkable_move_frontlight) {
+         /* Exact earliest/current Move DT: LPI2C2 0x36, GPIO4.14
+          * active-high enable. This is the digital frontlight controller
+@@ -317,6 +330,16 @@ static void imx93_set_diagnostic_dma(Object *obj, bool value, Error **errp)
+     IMX93_EVK_MACHINE(obj)->diagnostic_usdhc1_dma = value;
+ }
+ 
++static bool imx93_get_lis2dw12(Object *obj, Error **errp)
++{
++    return IMX93_EVK_MACHINE(obj)->remarkable_lis2dw12;
++}
++
++static void imx93_set_lis2dw12(Object *obj, bool value, Error **errp)
++{
++    IMX93_EVK_MACHINE(obj)->remarkable_lis2dw12 = value;
++}
++
+ static bool imx93_get_move_frontlight(Object *obj, Error **errp)
+ {
+     return IMX93_EVK_MACHINE(obj)->remarkable_move_frontlight;
+@@ -412,6 +435,13 @@ static void imx93_evk_init(MachineState *machine)
+         }
+     }
+ 
++    if (m->remarkable_lis2dw12 &&
++        (!m->remarkable_power ||
++         (strcmp(m->remarkable_power, "tatsu") &&
++          (strcmp(m->remarkable_power, "chiappa") || !m->remarkable_move_rev_d)))) {
++        error_report("remarkable-lis2dw12 requires Pure or rev-D Move; current Move IRQ polarity unqualified");
++        exit(1);
++    }
+     if (m->remarkable_move_frontlight &&
+         (!m->remarkable_power || strcmp(m->remarkable_power, "chiappa"))) {
+         error_report("remarkable-move-frontlight requires remarkable-power=chiappa");
+@@ -520,6 +550,8 @@ static void imx93_evk_machine_instance_init(Object *obj)
+                              imx93_get_move_rev_d, imx93_set_move_rev_d);
+     object_property_add_bool(obj, "remarkable-move-frontlight",
+                              imx93_get_move_frontlight, imx93_set_move_frontlight);
++    object_property_add_bool(obj, "remarkable-lis2dw12",
++                             imx93_get_lis2dw12, imx93_set_lis2dw12);
+     object_property_add_bool(obj,"diagnostic-usdhc1-dma",
+                              imx93_get_diagnostic_dma,imx93_set_diagnostic_dma);
+     object_property_add_bool(obj,"remarkable-usb-ecm",
+diff --git a/hw/i2c/lis2dw12.c b/hw/i2c/lis2dw12.c
+new file mode 100644
+index 0000000..4f68b03
+--- /dev/null
++++ b/hw/i2c/lis2dw12.c
+@@ -0,0 +1,522 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++/*
++ * ST LIS2DW12 limited digital register/continuous FIFO model.
++ * ST DS11811 Rev9 and AN5038 Rev6, sections 4, 5.1, 6, 7.
++ * Host stimulus is an explicit calibrated-domain acceleration/temperature
++ * fixture, not a physical measurement or analog/filter/self-test model.
++ */
++#include "qemu/osdep.h"
++#include "hw/i2c/lis2dw12.h"
++#include "hw/core/irq.h"
++#include "qapi/error.h"
++#include "qemu/module.h"
++#include "qemu/bswap.h"
++#include "qemu/timer.h"
++#include "migration/vmstate.h"
++
++enum {
++    OUT_T_L=0x0d, OUT_T_H=0x0e, WHOAMI=0x0f,
++    CTRL1=0x20, CTRL2=0x21, CTRL3=0x22, CTRL4=0x23,
++    CTRL5=0x24, CTRL6=0x25, OUT_T=0x26, STATUS=0x27,
++    OUT_X_L=0x28, OUT_Z_H=0x2d, FIFO_CTRL=0x2e, FIFO_SAMPLES=0x2f,
++    STATUS_DUP=0x37, CTRL7=0x3f,
++};
++#define FIFO_CAPACITY 32
++#define FIFO_CONTINUOUS 6
++#define BDU BIT(3)
++#define IF_ADD_INC BIT(2)
++#define SOFT_RESET BIT(6)
++#define H_LACTIVE BIT(3)
++#define INT_FTH BIT(1)
++#define INT_DRDY BIT(0)
++#define INT_FULL BIT(2)
++#define DRDY BIT(0)
++#define FTH BIT(7)
++#define OVR BIT(6)
++
++struct LIS2DW12State {
++    I2CSlave parent_obj;
++    uint8_t reg[0x40], pointer;
++    bool expect_pointer;
++    qemu_irq int1;
++    QEMUTimer *acc_timer, *temp_timer;
++    int64_t boot_until, reset_until;
++    int32_t stimulus[4]; /* sensor-axis millig, milli-Celsius */
++    bool stimulus_valid, drdy, temp_drdy, overrun;
++    uint8_t fifo[FIFO_CAPACITY][6];
++    uint8_t fifo_head, fifo_count;
++    uint8_t read_latch[6], fifo_read_mask;
++    uint64_t fifo_head_seq, latched_seq;
++    uint8_t latest[6], axis_read_mask[3];
++    unsigned temp_rate_mhz;
++};
++
++static unsigned fifo_mode(LIS2DW12State *s)
++{
++    return s->reg[FIFO_CTRL] >> 5;
++}
++
++static unsigned rate_mhz(LIS2DW12State *s)
++{
++    static const unsigned rates[] = { 0, 12500, 12500, 25000, 50000,
++                                    100000, 200000, 400000, 800000, 1600000 };
++    unsigned odr = s->reg[CTRL1] >> 4, mode = (s->reg[CTRL1] >> 2) & 3;
++    if (mode > 1 || odr >= ARRAY_SIZE(rates)) {
++        return 0;
++    }
++    if (!mode && odr == 1) {
++        return 1600;
++    }
++    return mode ? rates[odr] : MIN(rates[odr], 200000);
++}
++
++static int64_t period_ns(unsigned mhz)
++{
++    return UINT64_C(1000000000000) / mhz;
++}
++
++static bool fifo_threshold(LIS2DW12State *s)
++{
++    unsigned threshold = s->reg[FIFO_CTRL] & 31;
++    return fifo_mode(s) && threshold && s->fifo_count >= threshold;
++}
++
++static void update_irq(LIS2DW12State *s)
++{
++    uint8_t route = s->reg[CTRL4];
++    bool pending = ((route & INT_DRDY) && s->drdy) ||
++        ((route & INT_FTH) && fifo_threshold(s)) ||
++        ((route & INT_FULL) && s->fifo_count == FIFO_CAPACITY);
++    /* Actual push-pull INT1 polarity; never infer from DT trigger type. */
++    qemu_set_irq(s->int1, pending ^ !!(s->reg[CTRL3] & H_LACTIVE));
++}
++
++static void clear_fifo(LIS2DW12State *s)
++{
++    s->fifo_head = s->fifo_count = s->fifo_read_mask = 0;
++    s->fifo_head_seq++;
++    s->overrun = false;
++}
++
++static void reset_registers(LIS2DW12State *s)
++{
++    memset(s->reg, 0, sizeof(s->reg));
++    s->reg[WHOAMI] = 0x44;
++    s->reg[CTRL2] = IF_ADD_INC;
++    s->pointer = 0;
++    s->expect_pointer = true;
++    s->drdy = s->temp_drdy = false;
++    memset(s->latest, 0, sizeof(s->latest));
++    memset(s->axis_read_mask, 0, sizeof(s->axis_read_mask));
++    clear_fifo(s);
++    timer_del(s->acc_timer);
++    timer_del(s->temp_timer);
++    s->temp_rate_mhz = 0;
++    update_irq(s);
++}
++
++static void lis2dw12_reset(DeviceState *dev)
++{
++    LIS2DW12State *s = LIS2DW12(dev);
++    reset_registers(s);
++    s->boot_until = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 20 * SCALE_MS;
++    s->reset_until = 0;
++}
++
++/* Ideal calibrated-domain conversion. Sensitivity is full-scale / 2^(n-1),
++ * the datasheet mg/LSB table rounds that ratio; saturate signed endpoints. */
++static uint16_t accel_word(LIS2DW12State *s, int32_t mg)
++{
++    unsigned mode = (s->reg[CTRL1] >> 2) & 3;
++    unsigned bits = (mode == 0 && !(s->reg[CTRL1] & 3)) ? 12 : 14;
++    int64_t half = 1 << (bits - 1);
++    int64_t full_mg = 2000 << ((s->reg[CTRL6] >> 4) & 3);
++    int64_t n = (int64_t)mg * half;
++    int64_t code = n >= 0 ? (n + full_mg / 2) / full_mg :
++                          -((-n + full_mg / 2) / full_mg);
++    code = CLAMP(code, -half, half - 1);
++    return (uint16_t)(code * (1 << (16 - bits)));
++}
++
++static void acc_tick(void *opaque)
++{
++    LIS2DW12State *s = opaque;
++    unsigned rate = rate_mhz(s);
++    if (!rate || !s->stimulus_valid) {
++        return;
++    }
++    for (unsigned i = 0; i < 3; i++) {
++        stw_le_p(s->latest + i * 2, accel_word(s, s->stimulus[i]));
++    }
++    if (fifo_mode(s) == FIFO_CONTINUOUS) {
++        if (s->fifo_count == FIFO_CAPACITY) {
++            s->fifo_head = (s->fifo_head + 1) % FIFO_CAPACITY;
++            s->fifo_head_seq++;
++            s->fifo_count--;
++            s->overrun = true;
++        }
++        unsigned tail = (s->fifo_head + s->fifo_count) % FIFO_CAPACITY;
++        memcpy(s->fifo[tail], s->latest, 6);
++        s->fifo_count++;
++    } else {
++        for (unsigned i = 0; i < 3; i++) {
++            if (!(s->reg[CTRL2] & BDU) || !s->axis_read_mask[i]) {
++                memcpy(&s->reg[OUT_X_L + 2 * i], s->latest + 2 * i, 2);
++            }
++        }
++    }
++    s->drdy = true;
++    update_irq(s);
++    timer_mod(s->acc_timer, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) +
++                            period_ns(rate));
++}
++
++static void temp_tick(void *opaque)
++{
++    LIS2DW12State *s = opaque;
++    if (!s->temp_rate_mhz || !s->stimulus_valid) {
++        return;
++    }
++    int64_t scaled = ((int64_t)s->stimulus[3] - 25000) * 16;
++    int64_t code = scaled >= 0 ? (scaled + 500) / 1000 :
++                                 -((-scaled + 500) / 1000);
++    uint16_t word = (uint16_t)(CLAMP(code, -2048, 2047) * 16);
++    stw_le_p(&s->reg[OUT_T_L], word);
++    s->reg[OUT_T] = word >> 8;
++    s->temp_drdy = true;
++    timer_mod(s->temp_timer, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) +
++                             period_ns(s->temp_rate_mhz));
++}
++
++static void reschedule(LIS2DW12State *s)
++{
++    timer_del(s->acc_timer);
++    timer_del(s->temp_timer);
++    unsigned rate = rate_mhz(s);
++    if (!rate || !s->stimulus_valid) {
++        s->temp_rate_mhz = 0;
++        return;
++    }
++    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++    unsigned mode = (s->reg[CTRL1] >> 2) & 3;
++    s->temp_rate_mhz = mode == 1 ? 50000 : MIN(rate, 50000);
++    timer_mod(s->acc_timer, now + period_ns(rate));
++    timer_mod(s->temp_timer, now + period_ns(s->temp_rate_mhz));
++}
++
++static bool register_present(uint8_t addr)
++{
++    return (addr >= OUT_T_L && addr <= WHOAMI) ||
++           (addr >= CTRL1 && addr <= CTRL7);
++}
++
++static void next_addr(LIS2DW12State *s, bool read)
++{
++    if (s->reg[CTRL2] & IF_ADD_INC) {
++        if (read && fifo_mode(s) && s->pointer == OUT_Z_H) {
++            s->pointer = OUT_X_L;
++        } else {
++            s->pointer++;
++        }
++    }
++}
++
++static int write_register(LIS2DW12State *s, uint8_t a, uint8_t v)
++{
++    switch (a) {
++    case CTRL1:
++        if (((v >> 2) & 3) > 1 || (v >> 4) > 9) {
++            return -1; /* no unimplemented one-shot/invalid mode */
++        }
++        s->reg[a] = v;
++        if (!rate_mhz(s)) {
++            s->drdy = false;
++            s->temp_drdy = false;
++        }
++        reschedule(s);
++        break;
++    case CTRL2:
++        /* BOOT trimming reload, SPI mode and reserved bit are unsupported. */
++        if (v & 0xa1) {
++            return -1;
++        }
++        if (v & SOFT_RESET) {
++            reset_registers(s);
++            s->reset_until = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 5 * SCALE_US;
++        } else {
++            s->reg[a] = v & 0x1e;
++            if (!(v & BDU)) {
++                memset(s->axis_read_mask, 0, sizeof(s->axis_read_mask));
++            }
++        }
++        break;
++    case CTRL3:
++        /* Latched IRQ and actual polarity. No self-test/open-drain/on-demand. */
++        if (v & ~0x18) {
++            return -1;
++        }
++        s->reg[a] = v;
++        break;
++    case CTRL4:
++        if (v & ~0x07) {
++            return -1; /* embedded event outputs not implemented */
++        }
++        s->reg[a] = v;
++        break;
++    case CTRL5:
++        if (v) {
++            return -1; /* no second INT pin route in this board subset */
++        }
++        s->reg[a] = v;
++        break;
++    case CTRL6:
++        if (v & 0x0b) {
++            return -1; /* no high-pass or reserved settings */
++        }
++        s->reg[a] = v;
++        break;
++    case FIFO_CTRL:
++        if ((v >> 5) != 0 && (v >> 5) != FIFO_CONTINUOUS) {
++            return -1;
++        }
++        if (!(v >> 5) || !fifo_mode(s)) {
++            clear_fifo(s);
++        }
++        s->reg[a] = v;
++        break;
++    case 0x30 ... 0x36:
++        /* Stock probe programs these, but no embedded events are generated. */
++        s->reg[a] = v;
++        break;
++    case CTRL7:
++        /* Latch DRDY; store global event enable / LP orientation config.
++         * Unsupported pulsed, routing and user-offset paths fail closed. */
++        if (v & ~0x21) {
++            return -1;
++        }
++        s->reg[a] = v;
++        break;
++    case 0x3c ... 0x3e:
++        if (v) {
++            return -1;
++        }
++        s->reg[a] = v;
++        break;
++    default:
++        return -1; /* read-only / reserved */
++    }
++    update_irq(s);
++    return 0;
++}
++
++static int lis2dw12_send(I2CSlave *i2c, uint8_t value)
++{
++    LIS2DW12State *s = LIS2DW12(i2c);
++    if (s->expect_pointer) {
++        if (!register_present(value)) {
++            return -1;
++        }
++        s->pointer = value;
++        s->expect_pointer = false;
++        return 0;
++    }
++    if (qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) < s->reset_until) {
++        return -1;
++    }
++    uint8_t addr = s->pointer;
++    if (write_register(s, addr, value)) {
++        return -1;
++    }
++    if (!(addr == CTRL2 && (value & SOFT_RESET))) {
++        next_addr(s, false);
++    }
++    return 0;
++}
++
++static uint8_t read_fifo_byte(LIS2DW12State *s, unsigned i)
++{
++    if (!s->fifo_read_mask && s->fifo_count) {
++        memcpy(s->read_latch, s->fifo[s->fifo_head], 6);
++        s->latched_seq = s->fifo_head_seq;
++    }
++    uint8_t value;
++    if (!s->fifo_count && !s->fifo_read_mask) {
++        /* Empty FIFO retains the last read sample. */
++        return s->reg[OUT_X_L + i];
++    }
++    value = s->read_latch[i];
++    s->fifo_read_mask |= BIT(i);
++    if (s->fifo_read_mask == 0x3f) {
++        memcpy(&s->reg[OUT_X_L], s->read_latch, 6);
++        if (s->fifo_count && s->latched_seq == s->fifo_head_seq) {
++            s->fifo_head = (s->fifo_head + 1) % FIFO_CAPACITY;
++            s->fifo_head_seq++;
++            s->fifo_count--;
++            s->overrun = false;
++        }
++        /* If a full FIFO overwrote this latched sample, don't pop again. */
++        s->fifo_read_mask = 0;
++    }
++    return value;
++}
++
++static uint8_t lis2dw12_recv(I2CSlave *i2c)
++{
++    LIS2DW12State *s = LIS2DW12(i2c);
++    uint8_t a = s->pointer, value = 0xff;
++    int64_t now = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL);
++    if (a == CTRL2) {
++        value = s->reg[a] | (now < s->reset_until ? SOFT_RESET : 0);
++    } else if (now >= s->reset_until && register_present(a)) {
++        switch (a) {
++        case STATUS:
++            value = (s->drdy ? DRDY : 0) | (fifo_threshold(s) ? FTH : 0);
++            break;
++        case STATUS_DUP:
++            /* DS11811 table75: OVR bit7, DRDY_T bit6, DRDY bit0. */
++            value = (s->drdy ? DRDY : 0) | (s->temp_drdy ? BIT(6) : 0) |
++                    (s->overrun ? BIT(7) : 0);
++            break;
++        case FIFO_SAMPLES:
++            value = s->fifo_count | (fifo_threshold(s) ? FTH : 0) |
++                    (s->overrun ? OVR : 0);
++            break;
++        case OUT_X_L ... OUT_Z_H:
++            if (fifo_mode(s)) {
++                value = read_fifo_byte(s, a - OUT_X_L);
++            } else {
++                unsigned i = a - OUT_X_L, axis = i / 2;
++                value = s->reg[a];
++                if (s->reg[CTRL2] & BDU) {
++                    s->axis_read_mask[axis] |= BIT(i & 1);
++                    if (s->axis_read_mask[axis] == 3) {
++                        memcpy(&s->reg[OUT_X_L + axis * 2], s->latest + axis * 2, 2);
++                        s->axis_read_mask[axis] = 0;
++                    }
++                }
++            }
++            if (a & 1) {
++                s->drdy = false;
++            }
++            break;
++        default:
++            value = s->reg[a];
++            if (a == OUT_T_H || a == OUT_T) {
++                s->temp_drdy = false;
++            }
++            break;
++        }
++    }
++    next_addr(s, true);
++    update_irq(s);
++    return value;
++}
++
++static int lis2dw12_event(I2CSlave *i2c, enum i2c_event event)
++{
++    LIS2DW12State *s = LIS2DW12(i2c);
++    if (event == I2C_START_SEND || event == I2C_START_RECV) {
++        if ((s->reg[CTRL2] & BIT(1)) ||
++            qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) < s->boot_until) {
++            return -1;
++        }
++        if (event == I2C_START_SEND) {
++            s->expect_pointer = true;
++        }
++    }
++    return 0;
++}
++
++static char *get_stimulus(Object *obj, Error **errp)
++{
++    LIS2DW12State *s = LIS2DW12(obj);
++    if (!s->stimulus_valid) {
++        return g_strdup("");
++    }
++    return g_strdup_printf("%d,%d,%d,%d", s->stimulus[0], s->stimulus[1],
++                           s->stimulus[2], s->stimulus[3]);
++}
++
++static void set_stimulus(Object *obj, const char *value, Error **errp)
++{
++    LIS2DW12State *s = LIS2DW12(obj);
++    int32_t parsed[4];
++    if (!*value) {
++        s->stimulus_valid = false;
++        reschedule(s);
++        return;
++    }
++    g_auto(GStrv) fields = g_strsplit(value, ",", 5);
++    if (g_strv_length(fields) != 4) {
++        error_setg(errp, "stimulus requires x,y,z millig and temperature milli-Celsius");
++        return;
++    }
++    for (unsigned i = 0; i < 4; i++) {
++        char *end;
++        errno = 0;
++        int64_t v = g_ascii_strtoll(fields[i], &end, 10);
++        if (errno || end == fields[i] || *end ||
++            v < (i == 3 ? -40000 : -16000) ||
++            v > (i == 3 ? 85000 : 16000)) {
++            error_setg(errp, "invalid explicit LIS2DW12 stimulus");
++            return;
++        }
++        parsed[i] = v;
++    }
++    memcpy(s->stimulus, parsed, sizeof(parsed));
++    bool was_valid = s->stimulus_valid;
++    s->stimulus_valid = true;
++    if (!was_valid) {
++        reschedule(s);
++    }
++}
++
++static void lis2dw12_init(Object *obj)
++{
++    LIS2DW12State *s = LIS2DW12(obj);
++    s->acc_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, acc_tick, s);
++    s->temp_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, temp_tick, s);
++    qdev_init_gpio_out_named(DEVICE(obj), &s->int1, "int1", 1);
++    object_property_add_str(obj, "stimulus", get_stimulus, set_stimulus);
++}
++
++static void lis2dw12_finalize(Object *obj)
++{
++    LIS2DW12State *s = LIS2DW12(obj);
++    timer_del(s->acc_timer);
++    timer_del(s->temp_timer);
++    timer_free(s->acc_timer);
++    timer_free(s->temp_timer);
++}
++
++static const VMStateDescription lis2dw12_vmstate = {
++    .name = TYPE_LIS2DW12,
++    .unmigratable = 1, /* opt-in diagnostic until timer/FIFO migration tested */
++};
++
++static void lis2dw12_class_init(ObjectClass *klass, const void *data)
++{
++    DeviceClass *dc = DEVICE_CLASS(klass);
++    I2CSlaveClass *ic = I2C_SLAVE_CLASS(klass);
++    dc->desc = "ST LIS2DW12 calibrated-domain digital fixture";
++    device_class_set_legacy_reset(dc, lis2dw12_reset);
++    dc->vmsd = &lis2dw12_vmstate;
++    ic->send = lis2dw12_send;
++    ic->recv = lis2dw12_recv;
++    ic->event = lis2dw12_event;
++}
++
++static const TypeInfo lis2dw12_type = {
++    .name = TYPE_LIS2DW12,
++    .parent = TYPE_I2C_SLAVE,
++    .instance_size = sizeof(LIS2DW12State),
++    .instance_init = lis2dw12_init,
++    .instance_finalize = lis2dw12_finalize,
++    .class_init = lis2dw12_class_init,
++};
++
++static void lis2dw12_register_types(void)
++{
++    type_register_static(&lis2dw12_type);
++}
++type_init(lis2dw12_register_types)
+diff --git a/hw/i2c/meson.build b/hw/i2c/meson.build
+index 25f7249..9a2ddd0 100644
+--- a/hw/i2c/meson.build
++++ b/hw/i2c/meson.build
+@@ -20,6 +20,7 @@ i2c_ss.add(when: 'CONFIG_PMBUS', if_true: files('pmbus_device.c'))
+ i2c_ss.add(when: 'CONFIG_BCM2835_I2C', if_true: files('bcm2835_i2c.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('imx_lpi2c.c', 'max77818.c', 'remarkable-imx93-power.c', 'ctn730-rm.c', 'fusb303b.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('aw99703.c'))
++i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('lis2dw12.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('imx93_i2c_regdev.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('mt9m114.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('ov5640.c'))
+diff --git a/include/hw/i2c/lis2dw12.h b/include/hw/i2c/lis2dw12.h
+new file mode 100644
+index 0000000..a963269
+--- /dev/null
++++ b/include/hw/i2c/lis2dw12.h
+@@ -0,0 +1,7 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef HW_I2C_LIS2DW12_H
++#define HW_I2C_LIS2DW12_H
++#include "hw/i2c/i2c.h"
++#define TYPE_LIS2DW12 "lis2dw12"
++OBJECT_DECLARE_SIMPLE_TYPE(LIS2DW12State, LIS2DW12)
++#endif
+diff --git a/tests/functional/aarch64/imx93_lis2dw12_qtest.py b/tests/functional/aarch64/imx93_lis2dw12_qtest.py
+new file mode 100644
+index 0000000..43f4916
+--- /dev/null
++++ b/tests/functional/aarch64/imx93_lis2dw12_qtest.py
+@@ -0,0 +1,178 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Prepared, unrun LIS2DW12 exact I2C / GPIO / fixture FIFO test."""
++import argparse
++import json
++from pathlib import Path
++import socket
++import struct
++import subprocess
++import tempfile
++import time
++
++MODEL='imx93-11x11-evk'
++PATH='/machine/accelerometer'
++GPIO3=0x43820000
++PIN=1<<3
++PCR=GPIO3+0x80+3*4
++ISFR=GPIO3+0x120
++PDIR=GPIO3+0x50
++IRQ=59
++NACK=1<<10
++
++
++def cmdline(binary,profile):
++    return [binary,'-M',profile,'-m','128M','-accel','qtest','-nic','none',
++            '-display','none','-monitor','none','-serial','none',
++            '-qtest','stdio','-qtest-log','/dev/null']
++
++
++def run(binary,profile,bus,enabled):
++    with tempfile.TemporaryDirectory(prefix='imx93-lis2dw12-') as temp:
++        qmp=str(Path(temp)/'qmp.sock')
++        p=subprocess.Popen(cmdline(binary,profile)+['-qmp',f'unix:{qmp},server=on,wait=off'],
++                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True,bufsize=1)
++        pending={}
++        def qt(cmd):
++            p.stdin.write(cmd+'\n');p.stdin.flush()
++            while True:
++                r=p.stdout.readline().split()
++                assert r,(cmd,p.poll())
++                if r[0]=='IRQ':
++                    pending[int(r[2])]=r[1]=='raise';continue
++                assert r[0]=='OK',(cmd,r)
++                return int(r[1],0) if len(r)>1 else 0
++        def wr(a,v):qt(f'writel {a:#x} {v:#x}')
++        def rd(a):return qt(f'readl {a:#x}')
++        def step(ns):qt(f'clock_step {ns}')
++        def cmd(c,v=0):wr(bus+0x60,(c<<8)|v)
++        def start(read=False,ack=True,addr=0x19):
++            wr(bus+0x14,0x600);cmd(4,(addr<<1)|read)
++            assert bool(rd(bus+0x14)&NACK) is not ack
++        def get(a,n=1):
++            start();cmd(0,a);start(True);cmd(1,n-1)
++            b=bytes(rd(bus+0x70)&0xff for _ in range(n));cmd(2);return b
++        def put(a,*vals,ack=True):
++            start();cmd(0,a)
++            for v in vals:cmd(0,v)
++            assert bool(rd(bus+0x14)&NACK) is not ack
++            cmd(2)
++        def data():
++            return struct.unpack('<hhh',get(0x28,6))
++        try:
++            for _ in range(100):
++                if Path(qmp).exists():break
++                time.sleep(.01)
++            with socket.socket(socket.AF_UNIX) as sock:
++                sock.settimeout(5);sock.connect(qmp);f=sock.makefile('rwb',buffering=0);f.readline()
++                def rpc(c,a=None,error=False):
++                    req={'execute':c}
++                    if a:req['arguments']=a
++                    f.write(json.dumps(req).encode()+b'\r\n')
++                    while True:
++                        r=json.loads(f.readline())
++                        if 'event' in r:continue
++                        if error:return r
++                        assert 'return' in r,r
++                        return r['return']
++                def stimulus(s):
++                    rpc('qom-set',{'path':PATH,'property':'stimulus','value':s})
++                rpc('qmp_capabilities')
++                assert rpc('qom-get',{'path':'/machine','property':'remarkable-lis2dw12'}) is enabled
++                qt('irq_intercept_in /machine/soc/gic')
++                wr(bus+0x10,1)
++                if not enabled:
++                    step(21_000_000);start(ack=False);cmd(2)
++                    assert 'error' in rpc('qom-get',{'path':PATH,'property':'stimulus'},True)
++                    print('PASS absent LIS2DW12',profile);return
++                start(ack=False);cmd(2) # actual 20ms power-on
++                step(21_000_000)
++                assert get(0xf)==b'\x44' and get(0x20,6)==b'\x00\x04\x00\x00\x00\x00'
++                absent_bus=0x42540000 if bus==0x44340000 else 0x44340000
++                wr(absent_bus+0x10,1);wr(absent_bus+0x14,0x600)
++                wr(absent_bus+0x60,(4<<8)|(0x19<<1))
++                assert rd(absent_bus+0x14)&NACK
++                wr(absent_bus+0x60,2<<8)
++                put(0x21,0x08)
++                assert get(0xf,2)==b'\x44\x44' # IF_ADD_INC disabled
++                put(0x21,0x04)
++                put(0xf,0xff,ack=False);assert get(0xf)==b'\x44'
++                put(0x21,0x44);assert get(0x21)==b'\x44'
++                step(5_000);assert get(0x21)==b'\x04'
++                # Actual host fixture is explicitly set, never fabricated by device.
++                assert rpc('qom-get',{'path':PATH,'property':'stimulus'})==''
++                put(0x20,0x41);step(20_000_000);assert get(0x27)==b'\x00'
++                stimulus('500,-250,1000,26000')
++                put(0x21,0x0c);put(0x23,1);wr(PCR,0x9<<16)
++                step(19_999_999);assert get(0x27)==b'\x00' and not pending.get(IRQ,False)
++                step(1);assert get(0x27)==b'\x01' and rd(PDIR)&PIN and pending.get(IRQ)
++                assert data()==(8192,-4096,16384)
++                assert not get(0x27)[0]&1 and not rd(PDIR)&PIN
++                wr(ISFR,PIN);assert not pending.get(IRQ)
++                assert get(0x0d,2)==b'\x00\x01' # explicit 26C -> 16*16
++                # BDU pair low then new sample before high must retain old pair.
++                step(20_000_000);lo=get(0x28)[0];stimulus('1000,-250,1000,26000')
++                step(20_000_000);hi=get(0x29)[0]
++                assert struct.unpack('<h',bytes([lo,hi]))==(8192,)
++                step(20_000_000);assert data()==(16384,-4096,16384)
++                # FS4 halves digital storage word, LP1 left-justifies 12 bits.
++                put(0x25,0x10);put(0x20,0x40);step(20_000_000)
++                assert data()==(8192,-2048,8192)
++                # Reset IRQ behavior to actual low polarity solely by register.
++                put(0x20,0);put(0x22,8);wr(PCR,0x8<<16);wr(ISFR,PIN)
++                assert rd(PDIR)&PIN and not pending.get(IRQ,False)
++                put(0x20,0x41);step(20_000_000)
++                assert not rd(PDIR)&PIN and pending.get(IRQ)
++                wr(ISFR,PIN);assert pending.get(IRQ) # real level still active
++                get(0x29);assert rd(PDIR)&PIN
++                wr(ISFR,PIN);assert not pending.get(IRQ)
++                # Real FIFO threshold2, continuous at25 Hz, active-high.
++                put(0x20,0);put(0x22,0);put(0x25,0);put(0x23,2)
++                put(0x2e,0xc2);wr(PCR,0x9<<16);wr(ISFR,PIN)
++                stimulus('-2000,0,1000,26000');put(0x20,0x31)
++                step(39_999_999);assert get(0x2f)==b'\x00'
++                step(1);assert get(0x2f)==b'\x01'
++                stimulus('-1875,0,1000,26000');step(40_000_000)
++                assert get(0x2f)==b'\x82' and rd(PDIR)&PIN and pending.get(IRQ)
++                assert get(0x27)[0]&0x80
++                assert struct.unpack('<hhhhhh',get(0x28,12))==(-32768,0,16384,-30720,0,16384)
++                assert get(0x2f)==b'\x00' and not rd(PDIR)&PIN
++                wr(ISFR,PIN);assert not pending.get(IRQ)
++                # 33 generated different samples: count32, oldest overwritten.
++                for i in range(33):
++                    stimulus(f'{-2000+i*125},0,1000,26000')
++                    step(40_000_000)
++                assert get(0x2f)==b'\xe0' and get(0x37)[0]&0x80
++                first=struct.unpack('<hhh',get(0x28,6))
++                assert first==(-30720,0,16384) and get(0x2f)==b'\x9f'
++                assert not get(0x37)[0]&0x80
++                remaining=struct.unpack('<'+'h'*(31*3),get(0x28,31*6))
++                expected=tuple(x for i in range(2,33) for x in (min(32764,-32768+i*2048),0,16384))
++                assert remaining==expected and get(0x2f)==b'\x00'
++                assert not rd(PDIR)&PIN
++                wr(ISFR,PIN);assert not pending.get(IRQ)
++                put(0x2e,0);put(0x20,0);step(100_000_000)
++                assert get(0x2f)==b'\x00' and not pending.get(IRQ)
++                put(0x20,0xa1,ack=False);assert get(0x20)==b'\x00' # reserved ODR
++                put(0x22,0x40,ack=False);assert get(0x22)==b'\x00' # no fake self-test
++                put(0x2e,0x20,ack=False);assert get(0x2e)==b'\x00' # unsupported FIFO mode
++                print('PASS actual LIS2DW12 reset, host fixture, signed formats, GPIO polarity, FIFO threshold/overrun/burst and unsupported negatives',profile)
++        finally:
++            p.terminate();p.wait(timeout=5)
++
++
++def reject(binary,profile):
++    result=subprocess.run(cmdline(binary,profile),input='',text=True,capture_output=True,timeout=10)
++    assert result.returncode and 'current Move IRQ polarity unqualified' in result.stderr
++    print('PASS unresolved/invalid profile rejected',profile)
++
++
++if __name__=='__main__':
++    a=argparse.ArgumentParser();a.add_argument('qemu');b=a.parse_args().qemu
++    run(b,MODEL,0x44340000,False)
++    run(b,MODEL+',remarkable-power=chiappa',0x44340000,False)
++    run(b,MODEL+',remarkable-power=tatsu',0x42540000,False)
++    run(b,MODEL+',remarkable-power=chiappa,remarkable-move-rev-d=on,remarkable-lis2dw12=on',0x44340000,True)
++    run(b,MODEL+',remarkable-power=tatsu,remarkable-lis2dw12=on',0x42540000,True)
++    reject(b,MODEL+',remarkable-power=chiappa,remarkable-lis2dw12=on')
++    reject(b,MODEL+',remarkable-lis2dw12=on')
+diff --git a/tests/guest/evidence/imx93-lis2dw12-diagnostic-2027-01-02.json b/tests/guest/evidence/imx93-lis2dw12-diagnostic-2027-01-02.json
+new file mode 100644
+index 0000000..deee9e8
+--- /dev/null
++++ b/tests/guest/evidence/imx93-lis2dw12-diagnostic-2027-01-02.json
+@@ -0,0 +1,24 @@
++{
++  "source_commit": "27a09a2f81c835c42eeba9a6d7cb5e8042bb3338",
++  "native_incremental_build_exit": 0,
++  "synthetic_qtest_exit": 0,
++  "qtest_profiles_passed": 7,
++  "results": [
++    "PASS absent LIS2DW12 imx93-11x11-evk",
++    "PASS absent LIS2DW12 imx93-11x11-evk,remarkable-power=chiappa",
++    "PASS absent LIS2DW12 imx93-11x11-evk,remarkable-power=tatsu",
++    "PASS actual LIS2DW12 reset, host fixture, signed formats, GPIO polarity, FIFO threshold/overrun/burst and unsupported negatives imx93-11x11-evk,remarkable-power=chiappa,remarkable-move-rev-d=on,remarkable-lis2dw12=on",
++    "PASS actual LIS2DW12 reset, host fixture, signed formats, GPIO polarity, FIFO threshold/overrun/burst and unsupported negatives imx93-11x11-evk,remarkable-power=tatsu,remarkable-lis2dw12=on",
++    "PASS unresolved/invalid profile rejected imx93-11x11-evk,remarkable-power=chiappa,remarkable-lis2dw12=on",
++    "PASS unresolved/invalid profile rejected imx93-11x11-evk,remarkable-lis2dw12=on"
++  ],
++  "coverage": "exact old Move/Pure I2C routing and GPIO3.3/GIC59; startup and reset timing, WHOAMI, IF_ADD_INC disabled, no unsolicited data, explicit sensor-axis sample/temperature, signed LP2/LP1/full-scale/BDU, actual high/rising and guest-programmed low/level IRQ, W1C while asserted, FIFO threshold and 33-sample overwrite/burst order, unsupported configuration negatives",
++  "scope": "synthetic digital register and host stimulus diagnostic; no physical sensor measurement, factory calibration, embedded events, actual native IIO, current Move IRQ, full stock UI/auth/Weft claim",
++  "sha256": {
++    "qualified_binary": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++    "build_log": "a5129b8d4d02be1746c62561f9fd030babb5ba74c3147847b08299a6eb1cdbf8",
++    "qtest_log": "ffad09cb81b99237ea0a388f219da0c7ca36d0f93bd3c05b4243181ea99e75e2",
++    "test_script": "d4ffee516f0b11dae5151febced6ca525f71f29aa0097a57ecd942ef411fd73a",
++    "device_source": "02cea6e42d749d95832057e7b9a8bcb41e205e069d17958d950812ed7b833e0d"
++  }
++}
+diff --git a/tests/guest/evidence/imx93-stock-lis2dw12-representatives-2027-01-02.json b/tests/guest/evidence/imx93-stock-lis2dw12-representatives-2027-01-02.json
+new file mode 100644
+index 0000000..8d8f846
+--- /dev/null
++++ b/tests/guest/evidence/imx93-stock-lis2dw12-representatives-2027-01-02.json
+@@ -0,0 +1,228 @@
++{
++  "scope": "three exact original stock direct-root digital sensor diagnostics at watermark1; older Move single TCG, two Pure explicit MTTCG; no physical calibration, authenticated boot, stock editor or Weft qualification. Local Pure binaries include private trace-only diagnostics; public source hardware behavior unchanged and hosted binary requires independent qualification.",
++  "cases": [
++    {
++      "board": "chiappa",
++      "version": "3.22.0.65",
++      "original_swu_sha256": "b494b36e6c1749bbe205ef26f2cea31728f6fe82aa5abf5057e37a09ec326ffa",
++      "original_root_sha256": "a0141c0ede8f89e9d76f4ab60663735724bbea8c2e9e407810a973476350c003",
++      "kernel_sha256": "4e7c0aa2f33a4a0f29c55d3d480f56b85abb1cf58cf2fa71699e04d9776762db",
++      "dtb_sha256": "c0e821189d7431e75a68be2abd70989aa29ab018449e710c9d856e8341713da2",
++      "qemu_sha256": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "pass-exact-stock-diagnostic",
++      "watermark": 1,
++      "driver": "st_lis2dw12_i2c",
++      "direct_a": [
++        8192,
++        -4096,
++        16384
++      ],
++      "direct_fs4": [
++        4096,
++        -2048,
++        8192
++      ],
++      "temp_raw": 16,
++      "direct_recovery": [
++        8192,
++        -4096,
++        16384
++      ],
++      "native_samples_a": 12,
++      "native_samples_after_change_a": 9,
++      "native_samples_after_change_b": 15,
++      "native_irq_before": 0,
++      "native_irq_after": 54,
++      "native_timestamps_monotonic": true,
++      "native_buffer_restored": true,
++      "tcg_threads": "single",
++      "guest_log_sha256": "509636ddba1b363f0af4e88affd1c10fc7b70104c9271750379f3b3b406f2ef3"
++    },
++    {
++      "board": "tatsu",
++      "version": "3.27.1.0",
++      "original_swu_sha256": "7008c8376e49a65b766bbd672f83454d55290af73b099bba396f3d9b2276ce3f",
++      "original_root_sha256": "3f3371d7f00f19fca0c33eac8fbb6a19c4797dcd9549b47a96d087526f2193b6",
++      "kernel_sha256": "c738514c0590fe8afc68b2bcdbbdec5497418d67b2bce7800f1e30535fccc782",
++      "dtb_sha256": "56055cac21fa0654748e06699e39109bee6140292398d19c9605f479ed4c1306",
++      "qemu_sha256": "71a4b635e94ee47148c04c5ec4d15059d14abfc2b8f432a3bfa4ebf3ceb56b79",
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "pass-exact-stock-diagnostic",
++      "watermark": 1,
++      "driver": "st_lis2dw12_i2c",
++      "direct_a": [
++        8192,
++        -4096,
++        16384
++      ],
++      "direct_fs4": [
++        4096,
++        -2048,
++        8192
++      ],
++      "temp_raw": 16,
++      "direct_recovery": [
++        8192,
++        -4096,
++        16384
++      ],
++      "native_samples_a": 12,
++      "native_samples_after_change_a": 10,
++      "native_samples_after_change_b": 14,
++      "native_irq_before": 0,
++      "native_irq_after": 54,
++      "native_timestamps_monotonic": true,
++      "native_buffer_restored": true,
++      "tcg_threads": "multi",
++      "actual_vcpu_thread_count": 3,
++      "fifo_observed": {
++        "pushes": 54,
++        "six_byte_complete_pops": 54,
++        "max_count": 1,
++        "overrun_rows": 0,
++        "first_head_seq": 5,
++        "last_head_seq": 59,
++        "last_count": 0,
++        "last_complete_pop_ns": 6420303000
++      },
++      "trace_sha256": "11622f58b3ffa870e99dc65e70e82057a13a225d59fecc34521e10e42f399d48",
++      "guest_log_sha256": "1f677d2231f3e6f1a2330dbbbfe14d7f7046edee5196b75d2122b08286db1b2a"
++    },
++    {
++      "board": "tatsu",
++      "version": "3.29.1.0",
++      "original_swu_sha256": "966d632cd60927ef6f36aef0db8268aeab2285d27b772ea45f292f72bc692cc8",
++      "original_root_sha256": "7cdf8b072e5d035d1daba25ea261dffa6d86b93979b54802e880a94a21682273",
++      "kernel_sha256": "932356385c8db448c85ca5014848fb8925a42e6ed1322235e35fe03029372241",
++      "dtb_sha256": "134c410249798952d02095ba7c8bce79c00fa8a18cb5013e2d25a53b89a42739",
++      "qemu_sha256": "71a4b635e94ee47148c04c5ec4d15059d14abfc2b8f432a3bfa4ebf3ceb56b79",
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "pass-exact-stock-diagnostic",
++      "watermark": 1,
++      "driver": "st_lis2dw12_i2c",
++      "direct_a": [
++        8192,
++        -4096,
++        16384
++      ],
++      "direct_fs4": [
++        4096,
++        -2048,
++        8192
++      ],
++      "temp_raw": 16,
++      "direct_recovery": [
++        8192,
++        -4096,
++        16384
++      ],
++      "native_samples_a": 12,
++      "native_samples_after_change_a": 10,
++      "native_samples_after_change_b": 14,
++      "native_irq_before": 0,
++      "native_irq_after": 54,
++      "native_timestamps_monotonic": true,
++      "native_buffer_restored": true,
++      "tcg_threads": "multi",
++      "actual_vcpu_thread_count": 3,
++      "fifo_observed": {
++        "pushes": 54,
++        "six_byte_complete_pops": 54,
++        "max_count": 1,
++        "overrun_rows": 0,
++        "first_head_seq": 5,
++        "last_head_seq": 59,
++        "last_count": 0,
++        "last_complete_pop_ns": 6570083000
++      },
++      "trace_sha256": "24907de86de8346852ae9b82fba148a9d0c9c806743e29a72ea824349042310f",
++      "guest_log_sha256": "6875890ab430cb8adbe9fe8ef873db7130702846f8a170bb200895fb937812f4"
++    }
++  ],
++  "prior_watermark4_failed": [
++    {
++      "board": "chiappa",
++      "version": "3.22.0.65",
++      "original_swu_sha256": "b494b36e6c1749bbe205ef26f2cea31728f6fe82aa5abf5057e37a09ec326ffa",
++      "original_root_sha256": "a0141c0ede8f89e9d76f4ab60663735724bbea8c2e9e407810a973476350c003",
++      "kernel_sha256": "4e7c0aa2f33a4a0f29c55d3d480f56b85abb1cf58cf2fa71699e04d9776762db",
++      "dtb_sha256": "c0e821189d7431e75a68be2abd70989aa29ab018449e710c9d856e8341713da2",
++      "qemu_sha256": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++      "watermark": 4,
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "not-proven",
++      "wrong_sample_count": 9,
++      "first_4_xyz_bytes": [
++        "c4038909e900",
++        "000009400000",
++        "000000000021",
++        "002000f00040"
++      ],
++      "raw_native_log_sha256": "6eab8438de5e6fe1c50578afa0faf181d462bf3bd40359b4f9084f48b66e57db"
++    },
++    {
++      "board": "tatsu",
++      "version": "3.27.1.0",
++      "original_swu_sha256": "7008c8376e49a65b766bbd672f83454d55290af73b099bba396f3d9b2276ce3f",
++      "original_root_sha256": "3f3371d7f00f19fca0c33eac8fbb6a19c4797dcd9549b47a96d087526f2193b6",
++      "kernel_sha256": "c738514c0590fe8afc68b2bcdbbdec5497418d67b2bce7800f1e30535fccc782",
++      "dtb_sha256": "56055cac21fa0654748e06699e39109bee6140292398d19c9605f479ed4c1306",
++      "qemu_sha256": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++      "watermark": 4,
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "not-proven",
++      "wrong_sample_count": 9,
++      "first_4_xyz_bytes": [
++        "c4038909e900",
++        "000009400000",
++        "000000000021",
++        "002000f00040"
++      ],
++      "raw_native_log_sha256": "0bdb172a2843c0043bde770c61e53d2b537d7f4d4b69c248cd7ab1d57daa702b"
++    },
++    {
++      "board": "tatsu",
++      "version": "3.29.1.0",
++      "original_swu_sha256": "966d632cd60927ef6f36aef0db8268aeab2285d27b772ea45f292f72bc692cc8",
++      "original_root_sha256": "7cdf8b072e5d035d1daba25ea261dffa6d86b93979b54802e880a94a21682273",
++      "kernel_sha256": "932356385c8db448c85ca5014848fb8925a42e6ed1322235e35fe03029372241",
++      "dtb_sha256": "134c410249798952d02095ba7c8bce79c00fa8a18cb5013e2d25a53b89a42739",
++      "qemu_sha256": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++      "watermark": 4,
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "not-proven",
++      "wrong_sample_count": 9,
++      "first_4_xyz_bytes": [
++        "c4038909e900",
++        "000009400000",
++        "000000000021",
++        "002000f00040"
++      ],
++      "raw_native_log_sha256": "4c390f771dbb22b039bf0b0ebc164ab535ddbddc8530ddf4bfdfb4344c061e0d"
++    }
++  ],
++  "prior_pure_single_watermark1_partial": [
++    {
++      "board": "tatsu",
++      "version": "3.27.1.0",
++      "qemu_sha256": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "not-proven",
++      "watermark": 1,
++      "native_exit": 1,
++      "raw_native_log_sha256": "9fabfa386ab94aa8d922a5b79ff36c90595238f9991a62effb5c2c3169171ac6"
++    },
++    {
++      "board": "tatsu",
++      "version": "3.29.1.0",
++      "qemu_sha256": "80cb363acff122d3ef9fcbcecebc6e2c49ea70723891f576982687f335bcc444",
++      "stock_iio_direct": "pass-exact-stock-diagnostic",
++      "stock_iio_fifo": "not-proven",
++      "watermark": 1,
++      "native_exit": 1,
++      "raw_native_log_sha256": "a27a613f9f42fcdb791f5c43dbf47724575935ad7ddb38f353a5e47a9d8d2e67"
++    }
++  ],
++  "current_move_irq": "unqualified: stock DT level-low8 versus driver never programs H_LACTIVE and ST active-high reset; no physical inversion evidence"
++}
+diff --git a/tests/guest/run-imx93-stock-lis2dw12.py b/tests/guest/run-imx93-stock-lis2dw12.py
+new file mode 100644
+index 0000000..c65423a
+--- /dev/null
++++ b/tests/guest/run-imx93-stock-lis2dw12.py
+@@ -0,0 +1,218 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Exact stock original LIS2DW12 IIO driver, explicit host stimulus only."""
++import argparse
++import base64
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import runpy
++import select
++import struct
++import sys
++import subprocess
++import tempfile
++import time
++
++BASE=Path(__file__).resolve().parent
++rpc=runpy.run_path(str(BASE/"run-imx93-stock-usb-ecm.py"))["qmp"]
++verify=runpy.run_path(str(BASE/"qualify-imx93-case.py"))["verify_prepared"]
++A=(8192,-4096,16384)
++B=(-8192,4096,-16384)
++STIM_A="500,-250,1000,26000"
++STIM_B="-500,250,-1000,26000"
++
++
++def run(a):
++    if not sys.platform.startswith("linux"):
++        raise ValueError("this stock qualification runner requires Linux QMP host-thread proof")
++    a.output.mkdir(mode=0o700,exist_ok=False)
++    ident=verify(a,a.fixture)
++    board,version=ident["board"],ident["version"]
++    if not ((board=="chiappa" and version=="3.22.0.65") or
++            (board=="tatsu" and version in ("3.27.1.0","3.29.1.0"))):
++        raise ValueError("only qualified rising IRQ original board endpoints")
++    with a.qemu.open("rb") as f:
++        binary_hash=hashlib.file_digest(f,"sha256").hexdigest()
++    if binary_hash!=a.qemu_sha256:
++        raise ValueError("qualified QEMU SHA mismatch")
++    r={"scope":"original direct-root LIS2DW12 digital calibrated-domain fixture, not physical measurement or authenticated UI",
++       "board":board,"version":version,"qemu_sha256":binary_hash,
++       "original_swu_sha256":ident["original_swu_sha256"],
++       "original_root_sha256":ident["original_root"]["sha256"],
++       "kernel_sha256":ident["kernel_sha256"],"dtb_sha256":ident["dtb_sha256"],
++       "stock_iio_direct":"not-proven","stock_iio_fifo":"not-proven","watermark":a.watermark,
++       "tcg_threads":a.tcg_threads}
++    raw=bytearray()
++    with tempfile.TemporaryDirectory(prefix="imx93-lis2dw12-native-") as temp:
++        qmp=str(Path(temp)/"qmp.sock")
++        profile=f"imx93-11x11-evk,remarkable-power={board},remarkable-lis2dw12=on"
++        if board=="chiappa":
++            profile+=",remarkable-move-rev-d=on"
++        if (a.fixture/"nfc.private").is_file():
++            profile+=",remarkable-nfc-firmware="+str((a.fixture/"nfc.private").resolve())
++        guest=subprocess.Popen([str(a.qemu.resolve()),"-M",profile,"-m","1G",
++            "-accel","tcg,thread="+a.tcg_threads,"-nic","none","-display","none","-monitor","none",
++            "-serial","null","-serial","stdio","-snapshot","-no-reboot",
++            "-qmp",f"unix:{qmp},server=on,wait=off",
++            "-drive",f"if=none,id=card,file={(a.fixture/'direct-card.img').resolve()},format=raw",
++            "-device","emmc,bus=/usdhc1/sd-bus,drive=card",
++            "-kernel",str((a.fixture/"kernel.img").resolve()),
++            "-dtb",str((a.fixture/"stock.dtb").resolve()),
++            "-append","earlycon=lpuart32,mmio32,0x44390010 console=ttyLP1,115200 cpuidle.off=1 root=/dev/mmcblk0 rootwait ro init=/bin/sh"],
++            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
++        deadline=time.monotonic()+a.timeout
++        try:
++            def wait(predicate):
++                while time.monotonic()<deadline:
++                    if predicate():return
++                    if not select.select([guest.stdout],[],[],.25)[0]:continue
++                    data=os.read(guest.stdout.fileno(),65536)
++                    if not data:break
++                    raw.extend(data)
++                    with (a.output/"guest.live.log").open("ab") as f:f.write(data)
++                if not predicate():raise RuntimeError("native IIO gate deadline or guest exit")
++            def send(cmd):
++                guest.stdin.write((cmd+"\n").encode());guest.stdin.flush()
++            def marker(name,pat):
++                pattern=re.compile(rb"\r\n"+name.encode()+b"="+pat+rb"\r\n")
++                wait(lambda:bool(pattern.search(raw)))
++                return pattern.search(raw).groups()
++            def stimulus(value):
++                rpc(qmp,"qom-set",{"path":"/machine/accelerometer","property":"stimulus","value":value})
++                if rpc(qmp,"qom-get",{"path":"/machine/accelerometer","property":"stimulus"})!=value:
++                    raise RuntimeError("explicit stimulus readback mismatch")
++            def direct(label,vector):
++                send(f"printf '{label}=%s|%s|%s\\n' \"$(cat \"$acc/in_accel_x_raw\")\" \"$(cat \"$acc/in_accel_y_raw\")\" \"$(cat \"$acc/in_accel_z_raw\")\"")
++                vals=tuple(map(int,marker(label,rb"(-?[0-9]+)\|(-?[0-9]+)\|(-?[0-9]+)")))
++                if vals!=vector:raise RuntimeError("actual signed IIO raw mismatch "+label+":"+str(vals))
++                r[label.lower()]=list(vals)
++            wait(lambda:bool(re.search(rb"(?:^|[\r\n])(?:(?:sh|bash)-[0-9]+\.[0-9]+# |/ # )",raw)))
++            infos=rpc(qmp,"query-cpus-fast",{})
++            cpu_count=len(infos);thread_count=len({cpu["thread-id"] for cpu in infos})
++            if cpu_count!=3 or thread_count!=(3 if a.tcg_threads=="multi" else 1):
++                raise RuntimeError("actual Linux CPU/TCG thread mode mismatch")
++            r.update(cpu_count=cpu_count,distinct_host_vcpu_threads=thread_count)
++            stimulus(STIM_A)
++            dev_id="0-0019" if board=="chiappa" else "3-0019"
++            send("mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t tmpfs tmpfs /tmp; "
++                 "modprobe st_lis2dw12_i2c 2>/dev/null || true; "
++                 f"sensor=/sys/bus/i2c/devices/{dev_id}; "
++                 "for i in $(seq 1 12); do test -e \"$sensor/driver\" && break; sleep 1; done; "
++                 "acc=; temp=; for d in \"$sensor\"/iio:device*; do "
++                 "case \"$(cat \"$d/name\" 2>/dev/null)\" in *_accel) acc=$d;; *_temp) temp=$d;; esac; done; "
++                 "printf 'IIO_READY=%s|%s|%s\\n' \"$(basename \"$(readlink \"$sensor/driver\")\")\" "
++                 "\"$(cat \"$acc/name\" 2>/dev/null)\" \"$(cat \"$temp/name\" 2>/dev/null)\"")
++            driver,an,tn=marker("IIO_READY",rb"([^|\r\n]*)\|([^|\r\n]*)\|([^|\r\n]*)")
++            if driver!=b"st_lis2dw12_i2c" or not an.endswith(b"_accel") or not tn.endswith(b"_temp"):
++                raise RuntimeError("original stock IIO binding or names absent")
++            r.update(driver=driver.decode(),accel_name=an.decode(),temp_name=tn.decode())
++            direct("DIRECT_A",A)
++            send("printf 'TEMP_RAW=%s\\n' \"$(cat \"$temp/in_temp_raw\")\"")
++            (temp_raw,)=marker("TEMP_RAW",rb"(-?[0-9]+)")
++            if int(temp_raw)!=16:raise RuntimeError("actual stock temperature raw mismatch")
++            r["temp_raw"]=int(temp_raw)
++            send("set -- $(cat \"$acc/in_accel_scale_available\"); oldscale=$1; nextscale=$2; "
++                 "printf '%s' \"$nextscale\" > \"$acc/in_accel_x_scale\" && "
++                 "printf 'IIO_SCALE=%s|%s\\n' \"$oldscale\" \"$(cat \"$acc/in_accel_x_scale\")\"")
++            oldscale,newscale=marker("IIO_SCALE",rb"([0-9.]+)\|([0-9.]+)")
++            if oldscale==newscale:raise RuntimeError("stock scale unchanged")
++            direct("DIRECT_FS4",tuple(v//2 for v in A))
++            send("printf '%s' \"$oldscale\" > \"$acc/in_accel_x_scale\" && "
++                 "printf 'IIO_SCALE_RESTORED=%s\\n' \"$(cat \"$acc/in_accel_x_scale\")\"")
++            (scale_back,)=marker("IIO_SCALE_RESTORED",rb"([0-9.]+)")
++            if scale_back!=oldscale:raise RuntimeError("stock original scale not restored")
++            r["stock_iio_direct"]="pass-exact-stock-diagnostic"
++            # Enable the original stock kernel buffer, not simulated IRQ calls.
++            # Exact guest I2C tracepoints, if the original kernel provides them.
++            bus_number=0 if board=="chiappa" else 3
++            send("mount -t tracefs tracefs /sys/kernel/tracing 2>/dev/null || true; "
++                 "tr=/sys/kernel/tracing; trace_ok=0; "
++                 "if test -w \"$tr/events/i2c/i2c_write/filter\" && test -w \"$tr/events/i2c/i2c_read/filter\"; then "
++                 "printf '0' > \"$tr/tracing_on\"; : > \"$tr/trace\"; "
++                 f"if printf 'adapter_nr == {bus_number} && addr == 25' > \"$tr/events/i2c/i2c_write/filter\" && "
++                 f"printf 'adapter_nr == {bus_number} && addr == 25' > \"$tr/events/i2c/i2c_read/filter\" && "
++                 "printf '1' > \"$tr/events/i2c/i2c_write/enable\" && "
++                 "printf '1' > \"$tr/events/i2c/i2c_read/enable\" && "
++                 "printf '1' > \"$tr/tracing_on\"; then trace_ok=1; fi; fi; "
++                 "printf 'IIO_TRACE_AVAILABLE=%s\\n' \"$trace_ok\"")
++            (trace_available,)=marker("IIO_TRACE_AVAILABLE",rb"([01])")
++            r["native_i2c_trace_available"]=trace_available==b"1"
++            send("irqsum() { awk '/lis2dw12/ {s=0; for(i=2;i<=NF && $i~/^[0-9]+$/;i++) s+=$i; print s; exit}' /proc/interrupts; }; "
++                 "printf 'IIO_IRQ_BEFORE=%s\\n' \"$(irqsum)\"; "
++                 "oldrate=$(cat \"$acc/sampling_frequency\"); oldmark=$(cat \"$acc/hwfifo_watermark\"); "
++                 f"printf '25' > \"$acc/sampling_frequency\" && printf '{a.watermark}' > \"$acc/hwfifo_watermark\" && "
++                 "printf '64' > \"$acc/buffer/length\" && "
++                 "for ax in x y z; do printf '1' > \"$acc/scan_elements/in_accel_${ax}_en\" || break; done; "
++                 "printf '1' > \"$acc/scan_elements/in_timestamp_en\" && "
++                 "printf 'IIO_SCAN=%s|%s|%s|%s\\n' \"$(cat \"$acc/scan_elements/in_accel_x_type\")\" "
++                 "\"$(cat \"$acc/scan_elements/in_accel_y_type\")\" \"$(cat \"$acc/scan_elements/in_accel_z_type\")\" "
++                 "\"$(cat \"$acc/scan_elements/in_timestamp_type\")\"; "
++                 "printf '1' > \"$acc/buffer/enable\" && echo IIO_BUFFER_ENABLED=1")
++            (before,)=marker("IIO_IRQ_BEFORE",rb"([0-9]+)")
++            formats=marker("IIO_SCAN",rb"([^|\r\n]*)\|([^|\r\n]*)\|([^|\r\n]*)\|([^|\r\n]*)")
++            if formats!=(b"le:s14/16>>2",)*3+(b"le:s64/64>>0",):
++                raise RuntimeError("unexpected stock scan format "+str(formats))
++            marker("IIO_BUFFER_ENABLED",rb"(1)")
++            def capture(label,n):
++                # Fixed 16-byte native scan (three storage words, alignment,
++                # signed 64-bit timestamp), actual kernel buffer reads.
++                send(f"dd if=/dev/\"$(basename \"$acc\")\" of=/tmp/{label} bs=16 count={n} 2>/dev/null && "
++                     f"printf '{label}_BYTES=' && openssl base64 -A -in /tmp/{label} && echo")
++                (encoded,)=marker(label+"_BYTES",rb"([A-Za-z0-9+/=]+)")
++                buf=base64.b64decode(encoded,validate=True)
++                if len(buf)!=16*n:raise RuntimeError("partial native IIO scan capture")
++                out=[(tuple(values[:3]),values[3]) for values in struct.iter_unpack("<hhh2xq",buf)]
++                return out
++            first=capture("IIO_A",12)
++            r["first_native_xyz"]=[list(vec) for vec,_ in first]
++            if trace_available==b"1":
++                send("printf '0' > \"$tr/tracing_on\"; echo IIO_TRACE_BEGIN; "
++                     "grep 'a=019' \"$tr/trace\" | head -100; echo IIO_TRACE_END; "
++                     "printf '0' > \"$tr/events/i2c/i2c_write/enable\"; "
++                     "printf '0' > \"$tr/events/i2c/i2c_read/enable\"")
++                wait(lambda:b"\r\nIIO_TRACE_END\r\n" in raw)
++                trace=re.search(rb"\r\nIIO_TRACE_BEGIN\r\n(.*?)\r\nIIO_TRACE_END\r\n",raw,re.S)
++                if trace:
++                    block=trace.group(1)
++                    r["native_i2c_read_lengths"]=[int(v) for v in re.findall(rb"i2c_read: .*?a=019 f=[0-9a-f]+ l=([0-9]+)",block)]
++                    r["native_i2c_write_registers"]=[int(v,16) for v in re.findall(rb"i2c_write: .*?a=019 f=[0-9a-f]+ l=1 \[([0-9a-f]{2})\]",block)]
++            if any(vec!=A for vec,_ in first):raise RuntimeError("native IIO first FIFO vector mismatch")
++            stimulus(STIM_B)
++            second=capture("IIO_B",24)
++            values=[vec for vec,_ in second]
++            r["second_native_xyz"]=[list(vec) for vec in values]
++            if any(v not in (A,B) for v in values) or values.count(B)<8 or any(v==A for v in values[values.index(B):]):
++                raise RuntimeError("native FIFO vector order/change mismatch")
++            combined=first+second;times=[t for _,t in combined]
++            if not all(b>a for a,b in zip(times,times[1:])):raise RuntimeError("native IIO scan timestamps not strictly monotonic")
++            send("printf 'IIO_IRQ_AFTER=%s\\n' \"$(irqsum)\"; "
++                 "printf '0' > \"$acc/buffer/enable\" && printf '%s' \"$oldrate\" > \"$acc/sampling_frequency\" && "
++                 "printf '%s' \"$oldmark\" > \"$acc/hwfifo_watermark\" && echo IIO_BUFFER_RESTORED=1")
++            (after,)=marker("IIO_IRQ_AFTER",rb"([0-9]+)")
++            if int(after)<=int(before):raise RuntimeError("real native IRQ count did not advance")
++            marker("IIO_BUFFER_RESTORED",rb"(1)")
++            stimulus(STIM_A)
++            direct("DIRECT_RECOVERY",A)
++            r.update(stock_iio_fifo="pass-exact-stock-diagnostic",native_scan_format=[x.decode() for x in formats],
++                     native_samples_a=len(first),native_samples_after_change_a=values.count(A),native_samples_after_change_b=values.count(B),
++                     native_irq_before=int(before),native_irq_after=int(after),native_timestamps_monotonic=True,
++                     native_buffer_restored=True)
++        finally:
++            if guest.poll() is None:
++                guest.terminate()
++                try:guest.wait(timeout=5)
++                except subprocess.TimeoutExpired:guest.kill();guest.wait(timeout=5)
++            (a.output/"guest.log").write_bytes(raw)
++            (a.output/"result.json").write_text(json.dumps(r,indent=2)+"\n")
++    print(json.dumps(r))
++
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for n in ("archive-root","fixture","qemu","output"):p.add_argument("--"+n,type=Path,required=True)
++    p.add_argument("--key",required=True);p.add_argument("--qemu-sha256",required=True);p.add_argument("--timeout",type=int,default=130);p.add_argument("--watermark",type=int,choices=(1,4),default=4)
++    p.add_argument("--tcg-threads",choices=("single","multi"),default="single")
++    run(p.parse_args())
