@@ -8,6 +8,7 @@ on:
       - imx93-usdhc1-dma-diagnostic.patch
       - imx93-usb-bound-observation.patch
       - imx93-edma-bus-errors.patch
+      - imx93-lcdif-dma-errors.patch
       - ci/run-imx93-native-digitizer.py
       - ci/build-imx93.sh
       - ci/test-imx93-source.sh

@@ -1,0 +1,487 @@
+diff --git a/docs/devel/imx93-stock-rom-handoff.rst b/docs/devel/imx93-stock-rom-handoff.rst
+index ea60c74..6b20861 100644
+--- a/docs/devel/imx93-stock-rom-handoff.rst
++++ b/docs/devel/imx93-stock-rom-handoff.rst
+@@ -1058,3 +1058,72 @@ prior descriptor and payload, and blocked rearm until W1C followed by
+ legitimate recovery. No original stock guest or security-policy proof.
+ Exact hashes and initial harness failures are preserved in
+ ``tests/guest/evidence/imx93-edma-bus-errors-diagnostic-2027-01-02.json``.
++
++Independent LCDIF DMA-error diagnostic (source candidate)
++----------------------------------------------------------
++
++Exact reMarkable 3.29 GPL sources
++``drivers/gpu/imx/lcdifv3/lcdifv3-regs.h`` and
++``drivers/gpu/drm/mxsfb/lcdif_regs.h`` define status at 0x24, enable at
++0x28, DMA_ERR bit8, DMA_DONE bit16 and low/high plane addresses at
++0x20c/0x210 (36-bit physical address). The existing board connects the
++LCDIF at 0x4ae30000 to GIC SPI176. The previous renderer uses
++``framebuffer_update_memory_section(...get_system_memory())`` and
++direct dirty RAM pointers; its separate trace samples do their own
++AddressSpace reads. Neither implements a DMA identity-aware route and
++invalid regions can leave stale pixels with no DMA-error status.
++
++Separate private source branch ``lab/imx93-lcdif-dma-errors`` adds
++``-global driver=imx93.lcdif,property=strict-dma-errors,value=on``.
++Defaults are unchanged. Diagnostic mode stages a complete packed-plane
++frame from one valid ordinary RAM section via checked system AddressSpace
++read at virtual vblank. Bad pitch/geometry, unsupported format, excess
++diagnostic length, 36-bit address overflow, unmapped/non-RAM/ROM/MMIO,
++allocation failure or failed bus result cannot publish partial pixels or
++successful trace words; the prior complete frame remains. Successful
++trace words come exclusively from that same staged frame. Error status
++sets DMA_ERR without adding DMA_DONE; prior unacknowledged status is
++preserved. Exact W1C and IRQ masking use existing registers. The normal
++vblank signal remains distinct. This deliberately conservative whole-frame
++behavior is not claimed to match undocumented physical transfer fault
++priority, per-beat scanout, shadow/timing or panel optics. The 4096x4096
++dimension, 4Mi-pixel and 16MiB payload allocation bounds are diagnostic
++limits, not silicon constants. No fake DID, ownership, secure state or
++ELE response is added. No stock authenticated boot improvement claimed.
++
++Source-only prepared Qtest uses explicit QOM readback, real 2x2 RGBA
++RAM and QMP screenshot + native raw trace, actual GIC SPI176, DMA_ERR
++versus DMA_DONE, W1C/mask/re-enable, unmapped DDR, MMIO, DDR boundary,
++bad pitch/geometry, high-address no-alias, prior frame preservation,
++valid recovery and disabled scanout. It has not been built or executed.
++
++NXP AN14561 and AN14022 document default DID7 for eDMA1/eDMA2,
++and DID10 for LCDIF with other masters. AN14721 documents MDAC changes,
++and the exact MIMX9322 MCUXpresso SDK describes per-channel DMA privilege
++and selectable master-ID replication. Existing eDMA CH_SBR is stored
++as guest-writable raw data and all transfers use unspecified transaction
++attributes. Treating MID as an authenticated identity or fixing DID7
++regardless of replication would be incorrect. Likewise no LCDIF
++AddressSpace identity or hardware secure/privileged provenance is
++inferred from default DID10. Future enforced routes require actual
++documented master mapping and attributes, fail-closed unknowns, and
++CPU/other DMA integration before any ELE release, not this diagnostic.
++
++Sources:
++https://docs.nxp.com/bundle/AN14561/page/topics/trdc_changes.html
++https://docs.nxp.com/bundle/AN14721/page/topics/dac_001.html
++https://www.nxp.com/docs/en/application-note/AN14022.pdf
++https://docs.mcuxpresso.nxp.com/mcuxsdk/25.06.00-pvw1/html/drivers/iMX/iMX93/MIMX9322/index.html
++
++Actual native incremental build and synthetic Qtest subsequently passed
++both default and strict profiles. The initial harness assumed packed
++PPM RGB rows, but the exact pinned QEMU ``ppm_save`` writes pixman's
++8-byte stride for two 3-byte RGB pixels. Actual observed bytes were the
++correct two RGB rows plus padding. Corrected harness to parse exact
++header, require exact 16-byte payload, and compare all 12 pixel bytes
++excluding only the two known padding bytes per row. No C source changes
++after the actual build. Both QOM flag states, exact console and raw
++trace, GIC SPI176, all listed negative cases, W1C/mask/recovery/disable
++were tested. The earlier unsuccessful result is retained by hash.
++Sanitized exact metadata:
++``tests/guest/evidence/imx93-lcdif-dma-errors-diagnostic-2027-01-02.json``.
+diff --git a/hw/display/imx93_lcdif.c b/hw/display/imx93_lcdif.c
+index 448acf4..8b9eb47 100644
+--- a/hw/display/imx93_lcdif.c
++++ b/hw/display/imx93_lcdif.c
+@@ -52,6 +52,7 @@
+ 
+ #define INT_STATUS_D0_VSYNC         (1u << 0)
+ #define INT_STATUS_D0_VS_BLANK      (1u << 2)
++#define INT_STATUS_D0_DMA_ERR       (1u << 8)
+ #define INT_STATUS_D0_DMA_DONE      (1u << 16)
+ 
+ #define CTRLDESCL0_5_EN             (1u << 31)
+@@ -113,7 +114,9 @@ static void lcdif_update_irq(IMX93LcdifState *s)
+     qemu_set_irq(s->irq, (d0 || d1) ? 1 : 0);
+ }
+ 
+-static void lcdif_trace_frame(IMX93LcdifState *s)
++static bool lcdif_strict_frame(IMX93LcdifState *s);
++
++static void lcdif_trace_frame(IMX93LcdifState *s, const uint8_t *frame)
+ {
+     uint32_t size = lcdif_reg(s, LCDC_V8_CTRLDESCL0_1);
+     unsigned width = size & 0xffff, height = size >> 16;
+@@ -143,10 +146,18 @@ static void lcdif_trace_frame(IMX93LcdifState *s)
+     for (unsigned i = 0; i < s->trace_count; i++) {
+         uint8_t raw[4] = {0};
+         unsigned x = s->trace_x[i], y = s->trace_y[i];
+-        if (x < width && y < height &&
+-            address_space_read(&address_space_memory,
+-                               base + (uint64_t)y * pitch + x * bpp,
+-                               MEMTXATTRS_UNSPECIFIED, raw, bpp) == MEMTX_OK) {
++        if (x < width && y < height) {
++            uint64_t offset = (uint64_t)y * pitch + x * bpp;
++            if (s->strict_dma_errors) {
++                if (!frame) {
++                    continue; /* Failed frame: never issue a second DMA read. */
++                }
++                memcpy(raw, frame + offset, bpp);
++            } else if (address_space_read(&address_space_memory, base + offset,
++                                          MEMTXATTRS_UNSPECIFIED, raw, bpp) !=
++                       MEMTX_OK) {
++                continue;
++            }
+             s->trace_values[s->trace_frames][i] = ldl_le_p(raw);
+             s->trace_valid[s->trace_frames] |= BIT(i);
+         }
+@@ -220,7 +231,16 @@ static void lcdif_vblank_tick(void *opaque)
+     }
+ 
+     s->vblank_count++;
+-    lcdif_trace_frame(s);
++    if (s->strict_dma_errors) {
++        if (lcdif_strict_frame(s)) {
++            s->regs[LCDC_V8_INT_STATUS_D0 >> 2] |= INT_STATUS_D0_DMA_DONE;
++        } else {
++            s->regs[LCDC_V8_INT_STATUS_D0 >> 2] |= INT_STATUS_D0_DMA_ERR;
++            lcdif_trace_frame(s, NULL);
++        }
++    } else {
++        lcdif_trace_frame(s, NULL);
++    }
+     s->regs[LCDC_V8_INT_STATUS_D0 >> 2] |=
+         INT_STATUS_D0_VS_BLANK | INT_STATUS_D0_VSYNC;
+     lcdif_update_irq(s);
+@@ -325,6 +345,77 @@ static drawfn lcdif_pick_drawfn(IMX93LcdifState *s, int *src_bpp)
+     }
+ }
+ 
++/*
++ * This opt-in diagnostic reads a complete bounded packed frame through the
++ * system AddressSpace at a virtual vblank; it is not a TRDC authorization
++ * model or a claim about physical beat scheduling/partial LCDIF scanout.
++ * Accept only one ordinary RAM section (never MMIO, RAM-device or ROM
++ * decode), and stage every byte before modifying the console or trace.
++ * BQL serializes the mapping and register state during this callback.
++ */
++static bool lcdif_strict_frame(IMX93LcdifState *s)
++{
++    const uint32_t geometry = lcdif_reg(s, LCDC_V8_CTRLDESCL0_1);
++    const unsigned width = geometry & 0xffff, height = geometry >> 16;
++    unsigned pitch = lcdif_reg(s, LCDC_V8_CTRLDESCL0_3) & 0xffff;
++    uint64_t base = lcdif_reg(s, LCDC_V8_CTRLDESCL_LOW0_4) |
++        ((uint64_t)(lcdif_reg(s, LCDC_V8_CTRLDESCL_HIGH0_4) & 0xf) << 32);
++    int bpp = 0;
++    drawfn fn = lcdif_pick_drawfn(s, &bpp);
++    DisplaySurface *surface;
++    uint64_t len;
++    MemoryRegionSection section;
++    g_autofree uint8_t *frame = NULL;
++
++    /* Diagnostic allocation cap, not an asserted silicon limitation. */
++    if (!fn || !width || !height || width > 4096 || height > 4096 ||
++        (uint64_t)width * height > 4 * MiB) {
++        return false;
++    }
++    if (!pitch) {
++        pitch = width * bpp;
++    }
++    if (pitch < width * bpp) {
++        return false;
++    }
++    len = (uint64_t)pitch * height;
++    if (len > 16 * MiB || len > (UINT64_C(1) << 36) - base) {
++        return false;
++    }
++    section = memory_region_find(get_system_memory(), base, len);
++    if (!section.mr) {
++        return false;
++    }
++    bool ram = int128_get64(section.size) >= len &&
++        memory_region_is_ram(section.mr) &&
++        !memory_region_is_ram_device(section.mr) &&
++        !memory_region_is_rom(section.mr);
++    memory_region_unref(section.mr);
++    if (!ram || !address_space_access_valid(&address_space_memory, base, len,
++                                            false, MEMTXATTRS_UNSPECIFIED)) {
++        return false;
++    }
++    frame = g_try_malloc(len);
++    if (!frame || address_space_read(&address_space_memory, base,
++                                     MEMTXATTRS_UNSPECIFIED, frame, len) !=
++                  MEMTX_OK) {
++        return false;
++    }
++
++    surface = qemu_console_surface(s->con);
++    if (surface_width(surface) != width || surface_height(surface) != height) {
++        qemu_console_resize(s->con, width, height);
++        surface = qemu_console_surface(s->con);
++    }
++    for (unsigned y = 0; y < height; y++) {
++        fn(s, surface_data(surface) + (size_t)y * surface_stride(surface),
++           frame + (size_t)y * pitch, width, 0);
++    }
++    lcdif_trace_frame(s, frame);
++    qemu_console_update(s->con, 0, 0, width, height);
++    return true;
++}
++
+ static bool lcdif_update_display(void *opaque)
+ {
+     IMX93LcdifState *s = opaque;
+@@ -339,6 +430,11 @@ static bool lcdif_update_display(void *opaque)
+     drawfn fn;
+     int first = 0, last = 0;
+ 
++    if (s->strict_dma_errors) {
++        /* The virtual-vblank callback exclusively owns strict DMA/rendering. */
++        return true;
++    }
++
+     if (getenv("LCDIF_DBG")) {
+         fprintf(stderr, "[lcdif] UPDATE en=%d w=%u h=%u descl5=0x%x\n",
+                 lcdif_is_enabled(s), width, height,
+@@ -586,6 +682,7 @@ static void lcdif_unrealize(DeviceState *dev)
+ 
+ static const Property lcdif_props[] = {
+     DEFINE_PROP_UINT32("pixel-clock-hz", IMX93LcdifState, pixel_clock_hz, 0),
++    DEFINE_PROP_BOOL("strict-dma-errors", IMX93LcdifState, strict_dma_errors, false),
+ };
+ 
+ static void lcdif_class_init(ObjectClass *klass, const void *data)
+diff --git a/include/hw/display/imx93_lcdif.h b/include/hw/display/imx93_lcdif.h
+index 89cf2eb..bda1395 100644
+--- a/include/hw/display/imx93_lcdif.h
++++ b/include/hw/display/imx93_lcdif.h
+@@ -39,6 +39,7 @@ struct IMX93LcdifState {
+     uint32_t regs[IMX93_LCDIF_NUM_REGS];
+     uint32_t pixel_clock_hz; /* Fixed-panel fixture, zero uses EVK fallback. */
+     uint64_t vblank_count;
++    bool strict_dma_errors; /* Bounded opt-in scanout diagnostic. */
+     /* Opt-in raw transport samples; diagnostic state is not migrated. */
+     unsigned trace_count, trace_frames;
+     uint64_t trace_start;
+diff --git a/tests/functional/aarch64/imx93_lcdif_dma_errors_qtest.py b/tests/functional/aarch64/imx93_lcdif_dma_errors_qtest.py
+new file mode 100644
+index 0000000..b18e71f
+--- /dev/null
++++ b/tests/functional/aarch64/imx93_lcdif_dma_errors_qtest.py
+@@ -0,0 +1,201 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Prepared (unrun) actual MMIO/vblank/console test for strict LCDIF DMA."""
++import argparse
++import json
++from pathlib import Path
++import socket
++import struct
++import subprocess
++import tempfile
++import time
++
++LCD = 0x4ae30000
++IRQ = 176
++DDR = 0x80000000
++END = DDR + 128 * 1024 * 1024
++ADDR = DDR + 0x1000
++UNMAPPED = 0x90000000
++MMIO = 0x70000000  # Existing virtio magic; not ordinary RAM.
++STAT, ENABLE = 0x24, 0x28
++ERR, DONE = 1 << 8, 1 << 16
++VS = (1 << 2) | 1
++PATH = '/machine/soc/lcdif'
++PIXELS = (0x00ff0000, 0x0000ff00, 0x000000ff, 0x00ffffff)
++RGB = bytes((255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255))
++
++
++def check(binary, strict):
++    with tempfile.TemporaryDirectory(prefix='imx93-lcdif-qtest-') as temp:
++        sock_path = str(Path(temp) / 'qmp.sock')
++        cmd = [binary, '-M', 'imx93-11x11-evk', '-m', '128M',
++               '-accel', 'qtest', '-nic', 'none', '-display', 'none',
++               '-monitor', 'none', '-serial', 'none', '-qtest', 'stdio',
++               '-qtest-log', '/dev/null', '-qmp',
++               f'unix:{sock_path},server=on,wait=off']
++        if strict:
++            cmd += ['-global',
++                    'driver=imx93.lcdif,property=strict-dma-errors,value=on']
++        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
++                             stderr=subprocess.DEVNULL, text=True, bufsize=1)
++        irq_level = {}
++
++        def qtest(command):
++            p.stdin.write(command + '\n')
++            p.stdin.flush()
++            while True:
++                line = p.stdout.readline().strip()
++                assert line, (command, p.poll())
++                if line.startswith('IRQ '):
++                    _, level, number = line.split()
++                    irq_level[int(number)] = level == 'raise'
++                    continue
++                parts = line.split()
++                assert parts[0] == 'OK', (command, line)
++                return parts[1] if len(parts) > 1 else None
++
++        def wr(off, value):
++            qtest(f'writel {LCD + off:#x} {value:#x}')
++
++        def rd(off):
++            return int(qtest(f'readl {LCD + off:#x}'), 0)
++
++        def ram(addr, data):
++            qtest(f'write {addr:#x} {len(data):#x} 0x{data.hex()}')
++
++        def setup(base, pitch=8, width=2, height=2):
++            wr(0x200, height << 16 | width)
++            wr(0x208, pitch)
++            wr(0x20c, base & 0xffffffff)
++            wr(0x210, base >> 32)
++
++        def tick():
++            qtest('clock_step 17000000')
++            return rd(STAT)
++
++        try:
++            for _ in range(100):
++                if Path(sock_path).exists():
++                    break
++                time.sleep(.01)
++            with socket.socket(socket.AF_UNIX) as sock:
++                sock.settimeout(5)
++                sock.connect(sock_path)
++                f = sock.makefile('rwb', buffering=0)
++                f.readline()
++
++                def rpc(command, args=None):
++                    req = {'execute': command}
++                    if args:
++                        req['arguments'] = args
++                    f.write(json.dumps(req).encode() + b'\r\n')
++                    while True:
++                        response = json.loads(f.readline())
++                        if 'event' in response:
++                            continue
++                        assert 'return' in response, response
++                        return response['return']
++
++                def prop(name):
++                    return rpc('qom-get', {'path': PATH, 'property': name})
++
++                def trace():
++                    return [x['words'] for x in json.loads(
++                        prop('trace-words'))['samples']]
++
++                def screen():
++                    path = str(Path(temp) / 'screen.ppm')
++                    rpc('screendump', {'filename': path})
++                    raw = Path(path).read_bytes()
++                    # This exact QEMU ppm_save writes pixman row stride,
++                    # not packed width*3. 2 RGB pixels occupy 6 data bytes
++                    # and 2 padding bytes per row with PIXMAN_BE_r8g8b8.
++                    header = b'P6\n2 2\n255\n'
++                    assert raw.startswith(header), raw[:64]
++                    rgb = raw[len(header):]
++                    assert len(rgb) == 16, rgb
++                    return rgb[:6] + rgb[8:14]
++
++                rpc('qmp_capabilities')
++                assert prop('strict-dma-errors') is strict
++                qtest('irq_intercept_in /machine/soc/gic')
++                rpc('qom-set', {'path': PATH, 'property': 'trace-pixels',
++                                'value': '0,0;1,1'})
++                ram(ADDR, struct.pack('<4I', *PIXELS))
++                setup(ADDR)
++                wr(ENABLE, ERR | DONE)
++                wr(0x10, 1 << 31)
++                wr(0x214, (1 << 31) | (9 << 24))
++                status = tick()
++                assert status & VS == VS
++                assert trace() == [[PIXELS[0]], [PIXELS[3]]], trace()
++                assert screen() == RGB, screen()
++                if not strict:
++                    assert not status & (ERR | DONE)
++                    assert not irq_level.get(IRQ, False)
++                    print('PASS default exact console/trace and previous IRQ behavior')
++                    return
++
++                assert status & (ERR | DONE) == DONE
++                assert irq_level.get(IRQ)
++                wr(STAT, DONE)
++                assert not irq_level.get(IRQ)
++
++                # No new pixels or successful trace when one whole frame is invalid.
++                for base, pitch, width, height in (
++                    (UNMAPPED, 8, 2, 2), (MMIO, 8, 2, 2),
++                    (END - 8, 8, 2, 2), (ADDR, 4, 2, 2),
++                    ((1 << 32) | ADDR, 8, 2, 2),  # 36-bit address, no alias
++                    (ADDR, 8, 0, 2), (ADDR, 0, 65535, 65535),
++                ):
++                    setup(base, pitch, width, height)
++                    status = tick()
++                    assert status & (ERR | DONE) == ERR, (hex(base), hex(status))
++                    assert irq_level.get(IRQ)
++                    assert screen() == RGB
++                    if width == height == 2:
++                        assert all(row[-1] is None for row in trace()), trace()
++                    wr(STAT, DONE)
++                    assert rd(STAT) & ERR and irq_level.get(IRQ)
++                    wr(STAT, ERR)
++                    assert not rd(STAT) & ERR and not irq_level.get(IRQ)
++
++                # Error status persists while masked, and enabling it asserts IRQ.
++                wr(ENABLE, 0)
++                setup(UNMAPPED)
++                assert tick() & ERR and not irq_level.get(IRQ)
++                wr(ENABLE, ERR)
++                assert irq_level.get(IRQ)
++                wr(STAT, ERR)
++                assert not irq_level.get(IRQ)
++
++                # Genuine subsequent valid read changes the console again.
++                setup(ADDR)
++                ram(ADDR, struct.pack('<4I', *reversed(PIXELS)))
++                wr(ENABLE, ERR | DONE)
++                assert tick() & (ERR | DONE) == DONE
++                assert irq_level.get(IRQ)
++                assert screen() == RGB[9:12] + RGB[6:9] + RGB[3:6] + RGB[:3]
++                assert [x[-1] for x in trace()] == [PIXELS[-1], PIXELS[0]]
++                wr(STAT, DONE)
++                wr(0x214, 9 << 24)
++                setup(UNMAPPED)
++                wr(STAT, 0xffffffff)
++                assert tick() == 0 and not irq_level.get(IRQ)
++                print('PASS strict whole-frame RAM read, bus error IRQ176, '
++                      'W1C/mask, preserved console/trace, recovery and disable')
++        finally:
++            p.terminate()
++            try:
++                p.wait(timeout=5)
++            except subprocess.TimeoutExpired:
++                p.kill()
++                p.wait()
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser()
++    parser.add_argument('qemu')
++    args = parser.parse_args()
++    check(args.qemu, False)
++    check(args.qemu, True)
+diff --git a/tests/guest/evidence/imx93-lcdif-dma-errors-diagnostic-2027-01-02.json b/tests/guest/evidence/imx93-lcdif-dma-errors-diagnostic-2027-01-02.json
+new file mode 100644
+index 0000000..23e17a4
+--- /dev/null
++++ b/tests/guest/evidence/imx93-lcdif-dma-errors-diagnostic-2027-01-02.json
+@@ -0,0 +1,23 @@
++{
++  "source_commit": "4eb923beb66d1a10aca9e3fc0c273c23a32de6b4",
++  "native_incremental_build_exit": 0,
++  "initial_qtest_exit": 1,
++  "final_qtest_exit": 0,
++  "initial_failure": "Exact pinned PPM writer produces 8-byte stride for 6-byte 2-pixel RGB rows; initial packed test rejected real correct pixels. Corrected harness only; no C source changes.",
++  "default_qom": false,
++  "strict_qom": true,
++  "passes": [
++    "default exact 2x2 QMP console and raw trace, prior IRQ behavior",
++    "strict valid staged frame, DMA_DONE and physical model GIC SPI176",
++    "strict unmapped/actual MMIO/cross-end/bad pitch/high-address no alias/zero/oversize negatives, DMA_ERR not DMA_DONE, prior exact screen preserved",
++    "strict W1C/mask/re-enable, valid recovery, disabled scanout no new error, null invalid trace"
++  ],
++  "scope": "synthetic stock-register hardware diagnostic only; no vendor firmware, native stock guest, physical display fidelity, TRDC/DID/ELE/TEE/secure ownership or authenticated boot claim",
++  "sha256": {
++    "qualified_binary": "f0f9bfb97479be95852a6bd6612156e933070834bf1b2f428d05c54b3814d5ea",
++    "build_log": "a28bafbfa96b0425247034d15ec283004fc2e11263610fcfe720a37be1f751a0",
++    "initial_qtest_log": "bfadc2b18ce3578c41d26cb4ca8ba50d73f7a72f4ff9dfd87c6c36abd4cd630b",
++    "final_qtest_log": "0cf70eed44320f767c31a4310884debc7a682307b009129fb14358bdc7bb9dd4",
++    "test_script": "bfc6e05bb5ba8f7291b0b2a3a55dac5df866d628cb8585b80f2c9ec75626b5e8"
++  }
++}
