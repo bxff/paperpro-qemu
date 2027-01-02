@@ -1,0 +1,24 @@
+{
+  "head": "3bfac290c3ad5b2d6b16f9682bd21e3251652b17",
+  "rm1": {
+    "run_id": 53234153628,
+    "job_id": 164854015557,
+    "status": "failed-before-guest-creation",
+    "ordered_source_and_protocol_tests": "passed",
+    "arm_runtime_build": "passed",
+    "exact_vendor_download_and_import": "passed",
+    "original_sha256": "d12390956ceea52a3cf6c8e412e8e489c2b4ef262f9cba66695bfc43d7cb1dff",
+    "original_rootfs_sha256": "995fa166e749f999b7f37f67d193fd701c923197e79c42d9db7e3b1427af74e5",
+    "original_bootloader_sha256": "59cf8aaa5a433583e005ca085653b9d8651030967bf7037a9001e2d00522cf9b",
+    "stock_xochitl_sha256": "d8e96d3d62f2c5a3b75b6b2f20595146a79674719463ba4b81f14196675fc1de",
+    "failure": "/usr/lib/systemd/system/serial-getty@.service is missing from the guest rootfs",
+    "native_guest": "not-run",
+    "source_correction": "Include previously native-tested stock_getty_template helper; exact /lib or /usr/lib stock unit, reject differing dual templates and unknown complete ExecStart."
+  },
+  "rm2_baseline": {
+    "run_id": 53234153563,
+    "status": "passed",
+    "jobs": {"armv7": 164854015441, "3.27.1.0-legacy": 164855387112, "3.29.2.1-current": 164855387117},
+    "limitation": "This unchanged workflow applies the base RM2 patch stack, not the new RM1 QEMU patches. The new explicit same-binary ECM gate is separate."
+  }
+}

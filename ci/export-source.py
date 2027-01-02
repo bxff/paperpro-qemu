@@ -22,6 +22,7 @@ def files():
            'evidence/qml-context-minimal.json','evidence/qml-ui-raw.json',
            'evidence/qml-ui-after-raw.json']
     fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('rm1-rndis-*.patch'))
+    fixed.extend(('rm1-stock-getty-layout.patch','evidence/rm1-hosted-first-2027-01-02.json'))
     fixed.extend(('evidence/rm1-native-stock-onboarding-2102356-2027-01-02.json','evidence/rm1-native-rndis-2102356-2027-01-02.json','.github/workflows/native-rm1-rndis.yml'))
     fixed.extend(str(x.relative_to(ROOT)) for x in ROOT.glob('test-*.py'))
     for pattern in ('ci/*.py','ci/*.sh','ci/*.ts','ci/*.c','ci/*.S','ci/scenarios/*.json',

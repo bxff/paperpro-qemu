@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/native-rm1-rndis.yml'
       - 'rm1-rndis-*.patch'
+      - 'rm1-stock-getty-layout.patch'
+      - 'ci/test_rm1_stock_getty.py'
       - 'ci/native-rm1-rndis.py'
       - 'ci/prepare-rm1-official-legacy.py'
       - 'ci/extract-legacy-rootfs.py'
@@ -33,7 +35,7 @@ jobs:
           git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
           git -C repo submodule update --init qemu
           test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
-          for patch in cloud-lab-guest.patch rm2-runtime-timing.patch rm2-modern-getty.patch rm2-waveform-container.patch; do
+          for patch in cloud-lab-guest.patch rm2-runtime-timing.patch rm2-modern-getty.patch rm2-waveform-container.patch rm1-stock-getty-layout.patch; do
             git -C repo apply --check "$PWD/$patch"
             git -C repo apply "$PWD/$patch"
           done
@@ -52,10 +54,18 @@ jobs:
           python3 -B ci/prepare-rm1-official-legacy.py
           (cd repo && ./eink create rm1-rndis-ci --model remarkable-1 --firmware 2.10.2.356)
           python3 -B ci/native-rm1-rndis.py --machine rm1-rndis-ci --firmware 2.10.2.356 --artifacts ci-artifacts/rm1-rndis --boot-timeout 450 --reconnect
+      - name: Regress original RM2 ECM on the same patched ARM runtime
+        run: |
+          set -euo pipefail
+          python3 -B ci/prepare-rm2-official-swu.py --version 3.27.1.0
+          (cd repo && ./eink create rm2-rndis-regression --model remarkable-2 --firmware 3.27.1.0)
+          python3 -B ci/native-rm2-usb.py --machine rm2-rndis-regression --artifacts ci-artifacts/rm2-ecm-regression --reconnect
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: rm1-rndis-metadata-only
-          path: ci-artifacts/rm1-rndis/rm1-rndis.json
+          path: |
+            ci-artifacts/rm1-rndis/rm1-rndis.json
+            ci-artifacts/rm2-ecm-regression/rm2-usb.json
           if-no-files-found: ignore
           retention-days: 3

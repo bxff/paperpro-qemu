@@ -331,3 +331,14 @@ Apply the five `rm1-rndis-*.patch` QEMU patches in the ordered CI workflow
 with `--reconnect`. Original firmware is downloaded only from the vendor,
 never committed, cached or uploaded. Default offline and other boards'
 USB routes are unchanged; their regression remains a separate CI gate.
+
+The initial hosted RM1 run [53234153628](https://github.com/bxff/paperpro-qemu/actions/runs/53234153628)
+passed source tests, ARM build, exact vendor download, all original partition
+and executable hashes, but failed before boot because the older original
+getty unit lives under `/lib/systemd/system`. The source wrapper now applies
+`rm1-stock-getty-layout.patch`, the already native-tested strict real-unit
+path lookup; differing dual templates or unknown commands are rejected.
+The unchanged #2 RM2 workflow [53234153563](https://github.com/bxff/paperpro-qemu/actions/runs/53234153563)
+passed all three jobs, but did not apply the RM1-specific QEMU patches. The
+RM1 workflow now explicitly exercises stock RM2 ECM on its same patched ARM
+binary as a separate gate. Hosted native RM1/this ECM test are pending.
