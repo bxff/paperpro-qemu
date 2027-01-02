@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - imx93-move-pure-models.patch
+      - imx93-elan-input.patch
+      - ci/run-imx93-native-digitizer.py
       - ci/build-imx93.sh
       - ci/test-imx93-source.sh
       - .github/workflows/imx93-source.yml
@@ -44,4 +46,14 @@ jobs:
         with:
           name: imx93-native-sanitized
           path: native-summary.json
+          if-no-files-found: warn
+
+      - name: Actual two exact original Move and Pure native digitizer gates
+        run: python3 ci/run-imx93-native-digitizer.py --qemu-tree repo-imx93 --output native-digitizer-summary.json
+      - name: Upload sanitized native digitizer gate metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imx93-native-digitizer-sanitized
+          path: native-digitizer-summary.json
           if-no-files-found: warn

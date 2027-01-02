@@ -70,3 +70,7 @@ See the applied patch:
 
 Intermediate historical identities remain pending, not silently marked
 qualified.
+
+## Opt-in ELAN input (separate stacked draft)
+
+Move and Pure current original 3.29.1.0 direct-root kernels independently registered actual marker and touch evdev devices and produced exact coordinates, 3072 pressure then release, touch tracking and release (9 native events each). The two profile register Qtests passed. Firmware metadata is read from exact local same-model original firmware; no MCU firmware execution, real factory serial, firmware update or calibrated panel identity is claimed. Pure D1HE LT test retains the genuine original missing panel-map/firmware-update errors; input operates despite those errors. The opt-in model does not change existing default behavior. Stock Xochitl remains blocked on genuine secure-world PKCS11 initialization in the direct-root route. Hosted gates independently download exact official vendor archives, keep extracted bytes and raw runtime logs temporary/private, and publish only sanitized status.

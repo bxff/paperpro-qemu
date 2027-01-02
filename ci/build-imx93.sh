@@ -11,6 +11,8 @@ git -C "$src" checkout --detach "$pin"
 test "$(git -C "$src" rev-parse HEAD)" = "$pin"
 git -C "$src" apply --check "$lab/imx93-move-pure-models.patch"
 git -C "$src" apply "$lab/imx93-move-pure-models.patch"
+git -C "$src" apply --check "$lab/imx93-elan-input.patch"
+git -C "$src" apply "$lab/imx93-elan-input.patch"
 mkdir "$src/build-lab"
 (cd "$src/build-lab" && ../configure --target-list=aarch64-softmmu \
     --disable-docs --disable-werror --disable-slirp -Dqom_cast_debug=false -Db_lto=false && \
