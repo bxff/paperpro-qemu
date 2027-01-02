@@ -3,6 +3,19 @@ from pathlib import Path
 import unittest
 spec=importlib.util.spec_from_file_location('bridge',Path(__file__).with_name('weft-native-bridge.py'));m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 class BridgeInputTests(unittest.TestCase):
+    def test_static_native_abi(self):
+        import struct
+        def sample(kind,arch,flags=0,interp=False):
+            raw=bytearray(4096);raw[:6]=b'\x7fELF'+bytes((kind,1));struct.pack_into('<H',raw,18,arch)
+            if kind==1:
+                struct.pack_into('<I',raw,28,52);struct.pack_into('<I',raw,36,flags);struct.pack_into('<HH',raw,42,32,1);off=52
+            else:
+                struct.pack_into('<Q',raw,32,64);struct.pack_into('<HH',raw,54,56,1);off=64
+            struct.pack_into('<I',raw,off,3 if interp else 1);return raw
+        m.validate_elf(sample(1,40,0x05000400),'remarkable-2',4096)
+        m.validate_elf(sample(2,183),'remarkable-paper-pro',4096)
+        for raw,model in [(sample(2,183),'remarkable-2'),(sample(1,40,0x05000200),'remarkable-2'),(sample(1,40,0x05000400,True),'remarkable-2'),(sample(2,183,interp=True),'remarkable-paper-pro')]:
+            with self.assertRaises(ValueError):m.validate_elf(raw,model,4096)
     def test_only_private_origin(self):
         self.assertEqual(m.private_origin('http://127.0.0.1:12345'),12345)
         for url in ('https://127.0.0.1:12345','http://example.com:9000','http://127.0.0.1:1/private','http://127.0.0.1:1?a=b','http://user:pass@127.0.0.1:8000'):

@@ -1,0 +1,33 @@
+{
+  "scope": "Exact public vendor object pins; stock native qualification is separate",
+  "versions": {
+    "3.27.1.0": {
+      "model": "remarkable-2",
+      "version": "3.27.1.0",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.27.1.0-rm2-public.swu",
+      "size": 99356672,
+      "url": "https://remarkable-software.s3.us-east-2.amazonaws.com/remarkable-production-image-3.27.1.0-rm2-public.swu",
+      "sha256": "40f4b69ff4b546a9177b44e0f1b00e0e7bdc1b9694398b00b4fbca6301181ac2",
+      "artifacts": {
+        "rootfs": "03b169fb118ed23c7a1dd4248d4ed1f7fc57841e080a7d260dfff928fb23205e",
+        "bootloader": "33cec3653f8475695811b8ef1d85cdf0ba3f6ca9bbd1c2e1ec2ee5efd80d95ed"
+      },
+      "xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112"
+    },
+    "3.29.2.1": {
+      "model": "remarkable-2",
+      "version": "3.29.2.1",
+      "channel": "stable",
+      "key": "remarkable-production-image-3.29.2.1-rm2-public.swu",
+      "size": 100275712,
+      "url": "https://remarkable-software.s3.us-east-2.amazonaws.com/remarkable-production-image-3.29.2.1-rm2-public.swu",
+      "sha256": "e0e5c17c0ba8af673265d937085cb40a8e1391b363a2d02261008e54d5be28c7",
+      "artifacts": {
+        "rootfs": "22dd8b8b2c1dac9c6f30127ed33baf210c03befe241bb6701d439e0661876e9d",
+        "bootloader": "590cca001b7ebd0e954fdbee4c558dd918ce07a72dc87ded985265670327db05"
+      },
+      "xochitl_sha256": "dec257e07b443685a612a058119a88ede6dcba5365b81e265180785851ada6cc"
+    }
+  }
+}

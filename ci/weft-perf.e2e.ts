@@ -133,7 +133,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
     const profile=page.waitForEvent('download');await button(page,'Save tablet profile').click()
     const profilePath=join(artifacts,'private-fixture-profile.json')
     writeFileSync(profilePath,readFileSync((await(await profile).path())!),{mode:0o600,flag:'wx'})
-    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest-perf')])
+    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--transport',process.env.PAPERPRO_TEST_TRANSPORT??'wifi','--model',process.env.PAPERPRO_TEST_MODEL??'remarkable-paper-pro','--firmware',process.env.PAPERPRO_TEST_FIRMWARE??'3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest-perf')])
     const status=()=>bridge.request({op:'perf-status',relative},180_000) as Promise<Status>
     const nativePens=async()=>{const r=await bridge.request({op:'perf-fast-page',relative},490_000);return r?pens(Buffer.from(r.base64,'base64')):[]}
     const rows:any[]=[]
@@ -160,7 +160,7 @@ test('dense browser clipboard to emulated tablet documentFinished', async({page,
             document.addEventListener('paste',()=>w.weftLabEvents.push({kind:'paste',ms:performance.now()}),{capture:true})
         })
         const report=()=>writeFileSync(join(artifacts,'performance.json'),JSON.stringify({
-            firmware:ready.firmware,weftSha256:ready.binary_sha256,source:'397bd0004900847f7656fc4d646f463d8eda87a5',
+            firmware:ready.firmware,model:process.env.PAPERPRO_TEST_MODEL??'remarkable-paper-pro',transport:ready.transport,dbusProfile:ready.dbus_profile,weftSha256:ready.binary_sha256,source:'397bd0004900847f7656fc4d646f463d8eda87a5',
             workload:'748 pinned paths, 16 incremental 22-path clipboards, 748–1078 prior strokes',
             excluded:'stock editor painting and physical display response',
             hostClock:'same-host monotonic key dispatch to first callback HTTP header; upper bound including monitor, shell, guest Wi-Fi; not the exact D-Bus emit time',

@@ -38,4 +38,16 @@ class EmptyAddTests(unittest.TestCase):
         self.assertEqual(case.empty_add_actions(snapshot(nodes),SELECTORS),[])
         self.assertEqual(case.empty_add_actions({'nodes':[node(i,i*100,100,100,100) for i in (1,2,3)]},SELECTORS),[])
 
+class PanelQuietTests(unittest.TestCase):
+    def samples(self,frames=(1,1,1),digests=('a','a','a'),times=(0,2,4)):
+        return [dict(active_frames=f,sha256=d,guest_uptime=t,host_elapsed=i*2)
+                for i,(f,d,t) in enumerate(zip(frames,digests,times))]
+    def test_real_guest_and_host_progress_required(self):
+        self.assertTrue(case.panel_quiet(self.samples()))
+        self.assertFalse(case.panel_quiet(self.samples(times=(10,10,10))))
+    def test_active_drive_or_pixel_change_restarts_stabilization(self):
+        self.assertFalse(case.panel_quiet(self.samples(frames=(1,2,2))))
+        self.assertFalse(case.panel_quiet(self.samples(digests=('b','a','a'))))
+        self.assertFalse(case.panel_quiet(self.samples(times=(0,1,3))))
+
 if __name__=='__main__':unittest.main()

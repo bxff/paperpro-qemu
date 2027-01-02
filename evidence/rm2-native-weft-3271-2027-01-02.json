@@ -1,0 +1,47 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "stock_xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+  "weft_source_sha": "397bd0004900847f7656fc4d646f463d8eda87a5",
+  "armv7_release_sha256": "521cb8fdf55ba6ffe5807f14f24b8165200e7bfdc37b64301b4af646abf035e6",
+  "browser_generated_artifact_sha256": "9b32edafa2aee4d2db3f3852188018b51e55f9a13cbeb49d8d46a59f2505da90",
+  "transport": "native-stock-usb-ecm",
+  "stock_usb_address": "10.11.99.1/27",
+  "stock_usb_udc_configured": true,
+  "native_icmp_received": 3,
+  "native_icmp_transmitted": 3,
+  "native_daemon_binary_sha_gate": true,
+  "native_relay_proxy_sha_gate": true,
+  "actual_native_dbus_preflight": "weft-dbus-profile=legacy",
+  "native_daemon_active_and_dbus_name_owned": true,
+  "first_native_strokes": 44,
+  "second_native_strokes": 94,
+  "first_second_exact_decoded_ink": true,
+  "matching_documentFinished_signals": 1,
+  "open_editor_panel_delta_pixels": 0,
+  "open_editor_ui_caveat": "Pencil tool popover was visible before/after second delivery; no normal clean-editor live repaint conclusion; next fixture asserts closed actual QML palette before baseline.",
+  "reopen_native_bytes_sha256": "bb0be2599db44483788cf13c29ee42160501b9e80cf592d3adaed9fa1a82ce48",
+  "reopen_before_after_byte_identical": true,
+  "reopen_roi_changed_pixels": 52370,
+  "offline_native_before_strokes": 94,
+  "offline_native_after_close_strokes": 95,
+  "offline_native_page_sha256": "e564a3793b20d78b599f901086bb1f6006b8035044c028f89767de3c1cd4fbdf",
+  "prior_strokes_unchanged": 94,
+  "native_offline_to_browser_exact_after_usb_reconnect": true,
+  "playwright_result": "1 passed",
+  "wall_minutes_test_reported": 4.5,
+  "latency": "not a timed benchmark",
+  "wifi_prior_attempts": [
+    {
+      "status": "failed native WLAN before wlan0 after exact firmware+CLM transfer"
+    },
+    {
+      "status": "stopped after native WLAN powered off before CLM transfer; no sync attempted"
+    }
+  ],
+  "native_panel_sha256": {
+    "native-first-canvas": "afc2351f65cb7454edbe5a98069f33eee26858c2b02d2977b15758e9282aae49",
+    "native-second-canvas": "afc2351f65cb7454edbe5a98069f33eee26858c2b02d2977b15758e9282aae49",
+    "native-reopened-canvas": "0a8398d04817b5e584e91da34d02074d313a27c45d787be2b6c3282c99257d22"
+  }
+}

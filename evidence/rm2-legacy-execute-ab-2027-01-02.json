@@ -1,0 +1,82 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "same_synthetic_signed_fixture": "44 browser seed, 94 after second edit, 95 after offline native pen and reconnect",
+  "baseline": {
+    "weft_git_sha": "397bd0004900847f7656fc4d646f463d8eda87a5",
+    "binary_sha256": "521cb8fdf55ba6ffe5807f14f24b8165200e7bfdc37b64301b4af646abf035e6",
+    "native_report": "rm2-native-signed-subscriber-3271-2027-01-02.json",
+    "execute": {
+      "reply_before_first_signal": true,
+      "reply_to_first_signal_guest_ms": 120.158,
+      "call_to_reply_guest_ms": 1.049,
+      "signal_members": [
+        "isSyncingChanged",
+        "isSyncingChanged",
+        "finished",
+        "pathsDeleted"
+      ],
+      "timing_scope": "guest D-Bus monitor realtime, synthetic empty execute; not physical/browser latency"
+    }
+  },
+  "candidate": {
+    "weft_git_sha": "1277204104ac140284d8c45db32fb83be11d8394",
+    "binary_sha256": "070c722c3c9e98f3355cea77f76b46158e59177a90e327bf83a63a0c40b2cd12",
+    "public_workflow_run": 53215813125,
+    "armv7_artifact_id": 18431419933,
+    "archive_sha256": "705a2e702848c43672098eef368f1d8926f49abfd4cd348cb55ec3bc8a2f2919",
+    "native_report": "rm2-native-677-execute-3271-2027-01-02.json",
+    "execute": {
+      "reply_before_first_signal": true,
+      "reply_to_first_signal_guest_ms": 0.02,
+      "call_to_reply_guest_ms": 3.042,
+      "signal_members": [
+        "isSyncingChanged",
+        "isSyncingChanged",
+        "finished",
+        "pathsDeleted"
+      ],
+      "timing_scope": "guest D-Bus monitor realtime, synthetic empty execute; not physical/browser latency"
+    }
+  },
+  "actual_binary_headers_identical": true,
+  "actual_binary_headers": [
+    {
+      "type": 1,
+      "serial": 2,
+      "member": "execute",
+      "signature": "s(asasasb)"
+    },
+    {
+      "type": 2,
+      "serial": 58,
+      "reply_serial": 2
+    },
+    {
+      "type": 4,
+      "serial": 59,
+      "member": "isSyncingChanged",
+      "signature": "b"
+    },
+    {
+      "type": 4,
+      "serial": 60,
+      "member": "isSyncingChanged",
+      "signature": "b"
+    },
+    {
+      "type": 4,
+      "serial": 61,
+      "member": "finished",
+      "signature": "(bb)"
+    },
+    {
+      "type": 4,
+      "serial": 62,
+      "member": "pathsDeleted",
+      "signature": "(aay)"
+    }
+  ],
+  "reply_to_signal_reduction_guest_ms": 120.138,
+  "scope": "one actual empty Legacy execute per exact build on software emulation, guest monitor realtime; not median/physical/full-browser latency. Private IDA finished before candidate timing. Both original no-Connect-account stock editors have no matching subscriber and live panel remains unqualified; both durable signed roundtrips pass. Both 50ms delivery waits unchanged."
+}

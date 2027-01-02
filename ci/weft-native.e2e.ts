@@ -71,7 +71,7 @@ class Bridge {
     }
 }
 
-test('stock Paper Pro downloads browser ink and publishes real offline pen ink after Wi-Fi reconnect',async({page,baseURL})=>{
+test('stock reMarkable downloads browser ink and publishes real offline pen ink after native network reconnect',async({page,baseURL})=>{
     test.setTimeout(2_400_000)
     if(!baseURL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL))throw Error('Private relay required')
     const root=required('PAPERPRO_REPO'),artifacts=required('PAPERPRO_TEST_ARTIFACTS')
@@ -102,7 +102,7 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
     await button(page,'Close').click();await page.getByRole('link',{name:'Settings'}).click();await button(page,'Add tablet').click()
     const profile=page.waitForEvent('download');await button(page,'Save tablet profile').click()
     writeFileSync(profilePath,readFileSync((await(await profile).path())!),{mode:0o600,flag:'wx'})
-    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--firmware','3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest')])
+    const bridge=new Bridge([join(root,'ci','weft-native-bridge.py'),'--machine',required('PAPERPRO_TEST_MACHINE'),'--transport',process.env.PAPERPRO_TEST_TRANSPORT??'wifi','--model',process.env.PAPERPRO_TEST_MODEL??'remarkable-paper-pro','--firmware',process.env.PAPERPRO_TEST_FIRMWARE??'3.29.1.0','--relay',baseURL,'--profile',profilePath,'--binary',required('PAPERPRO_TEST_BINARY'),'--relay-proxy',required('PAPERPRO_TEST_RELAY_PROXY'),'--artifacts',join(artifacts,'guest'),...(process.env.PAPERPRO_TEST_STOCK_DBUS_PROBE==='1'?['--stock-dbus-probe']:[]),...(process.env.PAPERPRO_TEST_WIRE_PROBE==='1'?['--dbus-wire-probe']:[]),...(process.env.PAPERPRO_TEST_QT_WIRE_HELPER?['--qt-wire-helper',process.env.PAPERPRO_TEST_QT_WIRE_HELPER]:[])])
     const nativePens=async()=>{const r=await bridge.request({op:'page',relative});return r?pens(Buffer.from(r.base64,'base64')):[]}
     try {
         const ready=await bridge.receive(900_000);expect(ready.ready).toBe(true);expect(ready.actual_stock_editor).toBe(true)
@@ -110,6 +110,7 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
         writeFileSync(join(artifacts,'ingress-milestones.json'),JSON.stringify({firmware:ready.firmware,binarySha256:ready.binary_sha256,firstStrokes:first.length,firstExact:true},null,2)+'\n')
         const opened=await bridge.request({op:'open',label:name},600_000);expect(opened.controls).toBeGreaterThan(0)
         const baseline=await bridge.request({op:'baseline'})
+        if(process.env.PAPERPRO_TEST_QT_WIRE_HELPER)await bridge.request({op:'qt-wire-evidence'},180_000)
         await bridge.request({op:'monitor-reload'})
         await page.goto('/library');await openNotebook(page,name);await save('Browser second',true)
         const second=pens(await exported(page));expect(second.length).toBeGreaterThan(first.length)
@@ -124,6 +125,7 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
             visual=await bridge.request({op:'visual-diff'})
             if(visual.changed_pixels<100)await new Promise(r=>setTimeout(r,2000))
         }
+        if(process.env.PAPERPRO_TEST_MODEL==='remarkable-2')visual=await bridge.request({op:'visual-stable'},180_000)
         const summarize=(value:any)=>value?{count:pens(Buffer.from(value.base64,'base64')).length,sha256:value.sha256}:null
         const reload=await bridge.request({op:'reload-evidence',relative})
         const diagnostics:any={visual,baseline,reload,secondStrokes:second.length}
@@ -148,6 +150,20 @@ test('stock Paper Pro downloads browser ink and publishes real offline pen ink a
         await bridge.request({op:'online'},600_000)
         await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
         await expect.poll(async()=>pens(await exported(page)),{timeout}).toEqual(offline)
-        writeFileSync(join(artifacts,'summary.json'),JSON.stringify({firstStrokes:first.length,secondStrokes:second.length,offlineStrokes:offline.length,openEditorVisualChangedPixels:visual.changed_pixels,actualStockEditor:true,firmware:ready.firmware,binarySha256:ready.binary_sha256},null,2)+'\n')
+        writeFileSync(join(artifacts,'summary.json'),JSON.stringify({firstStrokes:first.length,secondStrokes:second.length,offlineStrokes:offline.length,openEditorVisualChangedPixels:visual.changed_pixels,openEditorMatchesReopenedROI:reopen.visual.matches_open_roi,actualStockEditor:true,firmware:ready.firmware,binarySha256:ready.binary_sha256,transport:ready.transport,dbusProfile:ready.dbus_profile},null,2)+'\n')
+        if(process.env.PAPERPRO_TEST_EXECUTE_PROBE==='1')await bridge.request({op:'legacy-execute-probe'},240_000)
+        // Actual native D-Bus delivery is required independently of whether
+        // this original no-Connect-account editor has a live subscriber.
+        expect(reload.document_finished_count).toBe(1)
+        expect(reload.exact_relative_path_count).toBe(1)
+        if(process.env.PAPERPRO_TEST_WIRE_PROBE==='1'||process.env.PAPERPRO_TEST_STOCK_DBUS_PROBE==='1'){
+            const actualFinished=reload.actual_weft_wire_headers?.filter((h:any)=>h.type===4&&h.member==='documentFinished')
+            expect(actualFinished).toHaveLength(1)
+            expect(actualFinished[0].signature).toBe('(ay)(aay)(aay)')
+        }
+        if(process.env.PAPERPRO_TEST_REQUIRE_LIVE_PAINT==='1'){
+            expect(visual.changed_pixels).toBeGreaterThanOrEqual(100)
+            expect(reopen.visual.matches_open_roi).toBe(true)
+        }
     } finally {await bridge.close()}
 })

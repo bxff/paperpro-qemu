@@ -1,0 +1,1244 @@
+--- a/hw/arm/Kconfig
++++ b/hw/arm/Kconfig
+@@ -946,6 +946,7 @@
+ 
+ config FSL_IMX8MM
+     bool
++    select IMX_CAAM
+     select ARM_GIC
+     select FSL_IMX8MP_ANALOG
+     select FSL_IMX8MP_CCM
+@@ -1083,6 +1084,7 @@
+     bool
+     default y
+     depends on TCG && ARM
++    select IMX_CAAM if GNUTLS
+     select REMARKABLE_INPUT
+     select FSL_IMX7
+     select IMX7_DDRC
+@@ -1093,3 +1095,4 @@
+     select CYTTSP5
+     select WACOM_EMR
+     select SD
++    select BCM4343W_SDIO
+--- a/hw/arm/imx7d-remarkable2.c
++++ b/hw/arm/imx7d-remarkable2.c
+@@ -12,9 +12,11 @@
+ #include "hw/i2c/cyttsp5.h"
+ #include "hw/i2c/wacom_emr.h"
+ #include "hw/misc/imx7_ddrc.h"
++#include "hw/misc/imx_caam.h"
+ #include "hw/sd/sd.h"
+ #include "system/blockdev.h"
+ #include "system/reset.h"
++#include "net/net.h"
+ #define RM2_RAM_BASE 0x80000000
+ #define RM2_RAM_SIZE (1 * GiB)
+ #define TYPE_RM2_MACHINE MACHINE_TYPE_NAME("imx7d-remarkable2")
+@@ -23,6 +25,7 @@
+     MachineState parent_obj;
+     FslIMX7State *soc;
+     uint32_t entry;
++    bool caam;
+ };
+ static void rm2_reset(void *opaque)
+ {
+@@ -47,6 +50,15 @@
+     object_property_add_child(OBJECT(ms), "soc", OBJECT(s));
+     qdev_prop_set_bit(DEVICE(&s->usb[0]), "gadget", true);
+     qdev_prop_set_bit(DEVICE(&s->usb[1]), "gadget", true);
++    /*
++     * The original RM2 USB gadget publishes RNDIS (config 1) and CDC-ECM
++     * (config 2) on ci_hdrc.0 / 30b20000.usb. Ethernet host transport is
++     * opt-in; keep the original offline RNDIS configuration unchanged.
++     */
++    if (qemu_configure_nic_device(DEVICE(&s->usb[1]), false,
++                                  "remarkable2-usb")) {
++        qdev_prop_set_uint32(DEVICE(&s->usb[1]), "gadget-configuration", 2);
++    }
+     qdev_prop_set_uint32(DEVICE(&s->gpio[0]), "reset-psr", BIT(1) | BIT(7) | BIT(13) | BIT(14));
+     qdev_prop_set_uint32(DEVICE(&s->gpio[5]), "reset-psr", BIT(16) | BIT(17) | BIT(19) | BIT(20) | BIT(21));
+     for (unsigned i = 0; i < FSL_IMX7_NUM_USDHCS; i++) {
+@@ -55,6 +67,30 @@
+     }
+     qdev_realize(DEVICE(s), NULL, &error_fatal);
+     memory_region_add_subregion(get_system_memory(), RM2_RAM_BASE, ms->ram);
++    /* Board-local optional virtual thermal calibration and sensor registers. */
++    dev = qdev_new("imx7-rm2-thermal");
++    object_property_add_child(OBJECT(ms), "tempmon", OBJECT(dev));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map_overlap(SYS_BUS_DEVICE(dev), 0, 0x30360300, 1);
++    sysbus_mmio_map_overlap(SYS_BUS_DEVICE(dev), 1, 0x30350000, 1);
++    sysbus_connect_irq(SYS_BUS_DEVICE(dev), 0,
++                       qdev_get_gpio_in(DEVICE(&s->gpcv2), 49));
++    if (f->caam) {
++        if (!object_class_by_name(TYPE_IMX_CAAM)) {
++            error_report("RM2 experimental CAAM needs the GNUTLS build");
++            exit(EXIT_FAILURE);
++        }
++        static const unsigned irq[] = {105, 106, 114};
++        dev = qdev_new(TYPE_IMX_CAAM);
++        qdev_prop_set_bit(dev, "rm2-profile", true);
++        object_property_add_child(OBJECT(ms), "caam-engine", OBJECT(dev));
++        sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++        sysbus_mmio_map_overlap(SYS_BUS_DEVICE(dev), 0, 0x30900000, 1);
++        for (unsigned i = 0; i < ARRAY_SIZE(irq); i++) {
++            sysbus_connect_irq(SYS_BUS_DEVICE(dev), i,
++                               qdev_get_gpio_in(DEVICE(&s->gpcv2), irq[i]));
++        }
++    }
+     lcdif = DEVICE(&s->lcdif);
+     dev = qdev_new("remarkable2-panel");
+     object_property_add_child(OBJECT(ms), "panel", OBJECT(dev));
+@@ -115,6 +151,22 @@
+     qdev_realize_and_unref(dev, NULL, &error_fatal);
+     qdev_connect_gpio_out(dev, 3,
+         qdev_get_gpio_in_named(DEVICE(&s->snvs), "power-key", 0));
++    /* Exact stock board wiring: USDHC2, GPIO6_13 regulator enable,
++     * GPIO5_9 active-low reset. The stock DT uses in-band SDIO IRQ. */
++    dev = qdev_new(TYPE_CYW43455_SDIO);
++    if (qemu_configure_nic_device(dev, false, "remarkable2-wifi")) {
++        object_property_add_child(OBJECT(ms), "wifi-card", OBJECT(dev));
++        qdev_prop_set_bit(dev, "non-removable", true);
++        qdev_realize(dev, qdev_get_child_bus(DEVICE(&s->usdhc[1]), "sd-bus"),
++                     &error_fatal);
++        qdev_connect_gpio_out(DEVICE(&s->gpio[5]), 13,
++                             qdev_get_gpio_in_named(dev, "power", 0));
++        qdev_connect_gpio_out(DEVICE(&s->gpio[4]), 9,
++                             qdev_get_gpio_in_named(dev, "power", 1));
++        qdev_connect_gpio_out_named(dev, "irq", 0,
++            qdev_get_gpio_in_named(DEVICE(&s->usdhc[1]), "sdio-irq", 0));
++    }
++    object_unref(OBJECT(dev));
+     di = drive_get(IF_SD, 0, 2);
+     if (!di) {
+         error_report("reMarkable 2 requires an eMMC drive at index 2");
+@@ -179,6 +231,10 @@
+     }
+     qemu_register_reset(rm2_reset, f);
+ }
++static bool rm2_get_caam(Object *obj, Error **errp)
++{ return RM2_MACHINE(obj)->caam; }
++static void rm2_set_caam(Object *obj, bool v, Error **errp)
++{ RM2_MACHINE(obj)->caam = v; }
+ static void rm2_class_init(ObjectClass *oc, const void *data)
+ {
+     MachineClass *mc = MACHINE_CLASS(oc);
+@@ -192,6 +248,8 @@
+     mc->minimum_page_bits = 12;
+     mc->no_parallel = true;
+     mc->auto_create_sdcard = false;
++    object_class_property_add_bool(oc, "caam", rm2_get_caam, rm2_set_caam);
++    object_class_property_set_description(oc, "caam", "Experimental nonsecret i.MX7D job rings");
+ }
+ static const TypeInfo rm2_info = {
+     .name = TYPE_RM2_MACHINE, .parent = TYPE_MACHINE,
+--- a/hw/display/remarkable2-panel.c
++++ b/hw/display/remarkable2-panel.c
+@@ -15,6 +15,8 @@
+ #define PANEL_WIDTH 1404
+ #define PANEL_HEIGHT 1872
+ #define PANEL_PIXELS (PANEL_WIDTH * PANEL_HEIGHT)
++#define TRACE_MAX_POINTS 32
++#define TRACE_MAX_FRAMES 4096
+ OBJECT_DECLARE_SIMPLE_TYPE(RM2PanelState, RM2_PANEL)
+ struct RM2PanelState {
+     DeviceState parent_obj;
+@@ -23,6 +25,10 @@
+     uint8_t reflectance[PANEL_PIXELS];
+     bool dirty;
+     uint64_t frames, active_frames;
++    unsigned trace_count, trace_frames, trace_x[TRACE_MAX_POINTS], trace_y[TRACE_MAX_POINTS];
++    uint8_t trace_before[TRACE_MAX_POINTS];
++    char trace_codes[TRACE_MAX_POINTS][TRACE_MAX_FRAMES + 1];
++    uint64_t trace_start;
+ };
+ static void rm2_panel_frame(void *opaque, hwaddr buffer, unsigned width,
+                              unsigned height, unsigned word_length)
+@@ -41,6 +47,31 @@
+     if (dma_memory_read(&address_space_memory, buffer, wire,
+                         width * height * 4, MEMTXATTRS_UNSPECIFIED) != MEMTX_OK) {
+         return;
++    }
++    if (s->trace_count && s->trace_frames < TRACE_MAX_FRAMES) {
++        if (!s->trace_frames) {
++            s->trace_start = s->frames;
++        }
++        for (unsigned i = 0; i < s->trace_count; i++) {
++            unsigned col = PANEL_WIDTH - 1 - s->trace_x[i];
++            unsigned row = PANEL_HEIGHT - 1 - s->trace_y[i];
++            const uint8_t *line = wire + (col + prefix) * width * 4;
++            unsigned cell, position = 0;
++            char code = '?';
++            for (cell = 0; cell < width; cell++) {
++                uint32_t data = ldl_le_p(line + cell * 4);
++                if (!(data & BIT(20))) {
++                    continue;
++                }
++                if (row < position + 8) {
++                    code = '0' + ((data >> (14 - 2 * (row - position))) & 3);
++                    break;
++                }
++                position += 8;
++            }
++            s->trace_codes[i][s->trace_frames] = code;
++        }
++        s->trace_frames++;
+     }
+     for (unsigned col = 0; col < PANEL_WIDTH; col++) {
+         unsigned row = 0;
+@@ -132,11 +163,67 @@
+ static const Property rm2_panel_properties[] = {
+     DEFINE_PROP_LINK("lcdif", RM2PanelState, lcdif, TYPE_IMX_LCDIF, IMXLCDIFState *),
+ };
++static char *rm2_get_trace_points(Object *obj, Error **errp)
++{
++    RM2PanelState *s = RM2_PANEL(obj);
++    GString *str = g_string_new(NULL);
++    for (unsigned i = 0; i < s->trace_count; i++) {
++        g_string_append_printf(str, "%s%u,%u", i ? ";" : "",
++                               s->trace_x[i], s->trace_y[i]);
++    }
++    return g_string_free(str, false);
++}
++
++static void rm2_set_trace_points(Object *obj, const char *value, Error **errp)
++{
++    RM2PanelState *s = RM2_PANEL(obj);
++    unsigned x[TRACE_MAX_POINTS], y[TRACE_MAX_POINTS], n = 0;
++    g_auto(GStrv) points = g_strsplit(value, ";", -1);
++    if (*value) {
++        for (unsigned i = 0; points[i]; i++) {
++            char tail;
++            if (n >= TRACE_MAX_POINTS ||
++                sscanf(points[i], "%u,%u%c", &x[n], &y[n], &tail) != 2 ||
++                x[n] >= PANEL_WIDTH || y[n] >= PANEL_HEIGHT) {
++                error_setg(errp, "Use up to 32 valid x,y pixel coordinates");
++                return;
++            }
++            n++;
++        }
++    }
++    s->trace_count = n;
++    s->trace_frames = 0;
++    s->trace_start = 0;
++    memset(s->trace_codes, 0, sizeof(s->trace_codes));
++    for (unsigned i = 0; i < n; i++) {
++        s->trace_x[i] = x[i];
++        s->trace_y[i] = y[i];
++        s->trace_before[i] = s->reflectance[y[i] * PANEL_WIDTH + x[i]];
++    }
++}
++
++static char *rm2_get_trace_codes(Object *obj, Error **errp)
++{
++    RM2PanelState *s = RM2_PANEL(obj);
++    GString *str = g_string_new(NULL);
++    g_string_append_printf(str, "{\"start\":%" PRIu64 ",\"frames\":%u,\"samples\":[",
++                           s->trace_start, s->trace_frames);
++    for (unsigned i = 0; i < s->trace_count; i++) {
++        unsigned final = s->reflectance[s->trace_y[i] * PANEL_WIDTH + s->trace_x[i]];
++        g_string_append_printf(str, "%s{\"x\":%u,\"y\":%u,\"before\":%u,\"after\":%u,\"codes\":\"%s\"}",
++                               i ? "," : "", s->trace_x[i], s->trace_y[i],
++                               s->trace_before[i], final, s->trace_codes[i]);
++    }
++    g_string_append(str, "]}");
++    return g_string_free(str, false);
++}
+ static void rm2_panel_init(Object *obj)
+ {
+     RM2PanelState *s = RM2_PANEL(obj);
+     object_property_add_uint64_ptr(obj, "frames", &s->frames, OBJ_PROP_FLAG_READ);
+     object_property_add_uint64_ptr(obj, "active-frames", &s->active_frames, OBJ_PROP_FLAG_READ);
++    object_property_add_str(obj, "trace-pixels", rm2_get_trace_points, rm2_set_trace_points);
++    object_property_add_str(obj, "trace-codes", rm2_get_trace_codes, NULL);
+ }
+ static void rm2_panel_class_init(ObjectClass *oc, const void *data)
+ {
+--- a/hw/misc/Kconfig
++++ b/hw/misc/Kconfig
+@@ -281,3 +281,6 @@
+ 
+ config IMX6SLL_OCOTP
+     bool
++
++config IMX_CAAM
++    bool
+--- /dev/null
++++ b/hw/misc/imx7-rm2-thermal.c
+@@ -0,0 +1,196 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++/* i.MX7D temperature sensor and read-only virtual OCOTP calibration fixture.
++ * The calibration is synthetic and intentionally unrelated to physical fuses.
++ */
++#include "qemu/osdep.h"
++#include "qemu/timer.h"
++#include "qemu/log.h"
++#include "qapi/error.h"
++#include "hw/core/sysbus.h"
++#include "hw/core/qdev-properties.h"
++#include "hw/core/irq.h"
++#include "migration/vmstate.h"
++
++#define TYPE_RM2_THERMAL "imx7-rm2-thermal"
++OBJECT_DECLARE_SIMPLE_TYPE(RM2ThermalState, RM2_THERMAL)
++#define SENSOR_N25 256u
++#define SENSOR_FINISHED BIT(11)
++#define SENSOR_MEASURE BIT(10)
++#define SENSOR_POWER_DOWN BIT(9)
++#define SENSOR_VALUE_MASK 0x1ffu
++#define SENSOR_STATUS (SENSOR_FINISHED | SENSOR_VALUE_MASK)
++#define OTP_ERROR BIT(9)
++
++struct RM2ThermalState {
++    SysBusDevice parent;
++    MemoryRegion sensor, otp;
++    QEMUTimer *conversion;
++    qemu_irq irq;
++    uint32_t alarm, control, otp_control, otp_timing;
++    int32_t temperature_c;
++};
++
++static void sensor_irq(RM2ThermalState *s)
++{
++    unsigned n = s->control & SENSOR_VALUE_MASK;
++    unsigned high = (s->alarm >> 9) & SENSOR_VALUE_MASK;
++    unsigned low = s->alarm & SENSOR_VALUE_MASK;
++    qemu_set_irq(s->irq, (s->control & SENSOR_FINISHED) &&
++                 ((high && n >= high) || (low && n <= low)));
++}
++
++static void sensor_complete(void *opaque)
++{
++    RM2ThermalState *s = opaque;
++    unsigned n = SENSOR_N25 + s->temperature_c - 25;
++    s->control = (s->control & ~SENSOR_STATUS) | SENSOR_FINISHED | n;
++    sensor_irq(s);
++}
++
++static uint32_t alias_write(uint32_t old, hwaddr addr, uint32_t val)
++{
++    switch (addr & 0xf) {
++    case 0: return val;
++    case 4: return old | val;
++    case 8: return old & ~val;
++    case 12: return old ^ val;
++    default: return old;
++    }
++}
++
++static uint64_t sensor_read(void *opaque, hwaddr addr, unsigned size)
++{
++    RM2ThermalState *s = opaque;
++    return addr < 0x10 ? s->alarm : s->control;
++}
++
++static void sensor_write(void *opaque, hwaddr addr, uint64_t val, unsigned size)
++{
++    RM2ThermalState *s = opaque;
++    if (addr < 0x10) {
++        s->alarm = alias_write(s->alarm, addr, val) & 0x07ffffff;
++    } else {
++        uint32_t old = s->control;
++        s->control = (old & SENSOR_STATUS) |
++                     (alias_write(old, addr, val) & ~SENSOR_STATUS);
++        bool active = (s->control & (SENSOR_MEASURE | SENSOR_POWER_DOWN)) == SENSOR_MEASURE;
++        bool was_active = (old & (SENSOR_MEASURE | SENSOR_POWER_DOWN)) == SENSOR_MEASURE;
++        if (!active) {
++            timer_del(s->conversion);
++            s->control &= ~SENSOR_STATUS;
++        } else if (!was_active) {
++            s->control &= ~SENSOR_STATUS;
++            /* Stock Linux documents a conversion latency up to 17 us. */
++            timer_mod_ns(s->conversion, qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) + 17000);
++        }
++    }
++    sensor_irq(s);
++}
++
++static uint64_t otp_read(void *opaque, hwaddr addr, unsigned size)
++{
++    RM2ThermalState *s = opaque;
++    if (addr < 0x10) { return s->otp_control; }
++    if (addr == 0x10) { return s->otp_timing; }
++    /* Linux nvmem index 15, 25 C calibration in bits [17:9]. */
++    if (addr == 0x4f0) { return SENSOR_N25 << 9; }
++    /* Other calibration/identity words are not modeled. */
++    return 0;
++}
++
++static void otp_write(void *opaque, hwaddr addr, uint64_t val, unsigned size)
++{
++    RM2ThermalState *s = opaque;
++    if (addr < 0x10) {
++        uint32_t old = s->otp_control;
++        s->otp_control = (alias_write(old, addr, val) & 0xff) |
++                         ((addr == 8 && (val & OTP_ERROR)) ? 0 : old & OTP_ERROR);
++    } else if (addr == 0x10) {
++        s->otp_timing = val;
++    } else if ((addr >= 0x20 && addr <= 0x50) || addr >= 0x400) {
++        /* Read-only fixture: never model a successful fuse program. */
++        s->otp_control |= OTP_ERROR;
++        qemu_log_mask(LOG_GUEST_ERROR, "RM2 virtual OCOTP: programming unsupported\n");
++    }
++}
++
++static const MemoryRegionOps sensor_ops = {
++    .read = sensor_read, .write = sensor_write, .endianness = DEVICE_LITTLE_ENDIAN,
++    .valid = {.min_access_size = 4, .max_access_size = 4},
++};
++static const MemoryRegionOps otp_ops = {
++    .read = otp_read, .write = otp_write, .endianness = DEVICE_LITTLE_ENDIAN,
++    .valid = {.min_access_size = 4, .max_access_size = 4},
++};
++
++static void sensor_reset(DeviceState *dev)
++{
++    RM2ThermalState *s = RM2_THERMAL(dev);
++    timer_del(s->conversion);
++    s->alarm = s->otp_control = s->otp_timing = 0;
++    s->control = SENSOR_POWER_DOWN;
++    sensor_irq(s);
++}
++
++static void sensor_init(Object *obj)
++{
++    RM2ThermalState *s = RM2_THERMAL(obj);
++    SysBusDevice *sd = SYS_BUS_DEVICE(obj);
++    memory_region_init_io(&s->sensor, obj, &sensor_ops, s, TYPE_RM2_THERMAL ".sensor", 0x20);
++    memory_region_init_io(&s->otp, obj, &otp_ops, s, TYPE_RM2_THERMAL ".otp", 0x10000);
++    sysbus_init_mmio(sd, &s->sensor);
++    sysbus_init_mmio(sd, &s->otp);
++    sysbus_init_irq(sd, &s->irq);
++    s->conversion = timer_new_ns(QEMU_CLOCK_VIRTUAL, sensor_complete, s);
++}
++
++static void sensor_finalize(Object *obj)
++{
++    RM2ThermalState *s = RM2_THERMAL(obj);
++    timer_free(s->conversion);
++}
++
++static void sensor_realize(DeviceState *dev, Error **errp)
++{
++    RM2ThermalState *s = RM2_THERMAL(dev);
++    if (s->temperature_c < -40 || s->temperature_c > 125) {
++        error_setg(errp, "RM2 virtual temperature must be -40 to 125 C");
++    }
++}
++
++static int sensor_post_load(void *opaque, int version_id)
++{
++    sensor_irq(opaque);
++    return 0;
++}
++static const VMStateDescription sensor_vmstate = {
++    .name = TYPE_RM2_THERMAL, .version_id = 1, .minimum_version_id = 1,
++    .post_load = sensor_post_load,
++    .fields = (const VMStateField[]) {
++        VMSTATE_UINT32(alarm, RM2ThermalState),
++        VMSTATE_UINT32(control, RM2ThermalState),
++        VMSTATE_UINT32(otp_control, RM2ThermalState),
++        VMSTATE_UINT32(otp_timing, RM2ThermalState),
++        VMSTATE_INT32(temperature_c, RM2ThermalState),
++        VMSTATE_TIMER_PTR(conversion, RM2ThermalState),
++        VMSTATE_END_OF_LIST()
++    },
++};
++static const Property sensor_properties[] = {
++    DEFINE_PROP_INT32("temperature-c", RM2ThermalState, temperature_c, 30),
++};
++static void sensor_class_init(ObjectClass *klass, const void *data)
++{
++    DeviceClass *dc = DEVICE_CLASS(klass);
++    dc->realize = sensor_realize;
++    dc->vmsd = &sensor_vmstate;
++    device_class_set_legacy_reset(dc, sensor_reset);
++    device_class_set_props(dc, sensor_properties);
++}
++static const TypeInfo sensor_type = {
++    .name = TYPE_RM2_THERMAL, .parent = TYPE_SYS_BUS_DEVICE,
++    .instance_size = sizeof(RM2ThermalState), .instance_init = sensor_init,
++    .instance_finalize = sensor_finalize, .class_init = sensor_class_init,
++};
++static void sensor_register(void) { type_register_static(&sensor_type); }
++type_init(sensor_register)
+--- a/hw/misc/imx_caam.c
++++ b/hw/misc/imx_caam.c
+@@ -5,6 +5,7 @@
+ #include "qemu/osdep.h"
+ #include "hw/misc/imx_caam.h"
+ #include "hw/core/irq.h"
++#include "hw/core/qdev-properties.h"
+ #include "crypto/hash.h"
+ #include "crypto/cipher.h"
+ #include "exec/cpu-common.h"
+@@ -697,6 +698,9 @@
+         desc[i] = caam_ld32(address + 4 * i);
+     }
+     bool shared = desc[0] & BIT(12);
++    if (s->rm2_profile && (desc[0] & (BIT(24) | BIT(14) | BIT(13)))) {
++        return 0x40000004; /* Do not run / trusted descriptor */
++    }
+     if (shared) {
+         unsigned index = 1;
+         if (index + wide >= length) {
+@@ -725,10 +729,10 @@
+     unsigned start = shared ? 1 : MAX(1, (desc[0] >> 16) & 0x3f);
+     if (!shared && start < length &&
+         (desc[start] & 0xfeffffff) == 0x86140000) {
+-        return caam_mp_key(s, desc, length, start, wide);
++        return s->rm2_profile ? 0x40000004 : caam_mp_key(s, desc, length, start, wide);
+     }
+     if (!shared && start < length && (desc[start] & 0xffff0002) == 0x80140002) {
+-        return caam_ecc_keygen(s, desc, length, start, wide);
++        return s->rm2_profile ? 0x40000004 : caam_ecc_keygen(s, desc, length, start, wide);
+     }
+     if (!shared) {
+         uint32_t status = caam_pkha_xor(desc, length, start, wide);
+@@ -755,13 +759,16 @@
+             bool class2_key = type == 0 && ((command >> 25) & 3) == 2;
+             /* Only plaintext class-register keys. Encrypted, split-key,
+              * trusted-key, enhanced and SG forms have distinct semantics. */
+-            if (class2_key &&
++            if ((class2_key || (s->rm2_profile && type == 0)) &&
+                 (command & (BIT(24) | BIT(22) | BIT(20) | BIT(15) |
+                             (3U << 16)))) {
+                 return 0x40000004;
+             }
+             unsigned count = command & (type == 0 ? 0x3ff : 0xff);
+             bool cipher_key = type == 0 && ((command >> 25) & 3) == 1;
++            if (s->rm2_profile && type == 0 && !cipher_key && !class2_key) {
++                return 0x40000004;
++            }
+             bool cipher_iv = type == 2 && ((command >> 25) & 3) == 1 &&
+                              ((command >> 16) & 0x7f) == 0x20;
+             bool hash_state = type == 2 && ((command >> 25) & 3) == 2 &&
+@@ -868,13 +875,23 @@
+             }
+             break;
+         }
+-        case 0x10: op = command; break;
++        case 0x10:
++            if (s->rm2_profile && ((command & 0xff0000) == 0x0d0000 ||
++                ((command & 0xff0000) == 0x500000 && (command & 0x1000)))) {
++                return 0x40000004; /* secure blob or RNG4 secure key */
++            }
++            op = command;
++            break;
+         case 0x14: break; /* local completion barrier */
+         default:
+             qemu_log_mask(LOG_UNIMP, "CAAM descriptor command %#x\n", command);
+             return 0x40000004;
+         }
+         if (i > length) { return 0x40000004; }
++    }
++    /* No secure identity/provisioning support in the isolated RM2 model. */
++    if (s->rm2_profile && (op & 0xff0000) == 0x0d0000) {
++        return 0x40000004;
+     }
+     if ((op & 0x00ffffff) == 0x0d0002 && !input_length && output_length == 32) {
+         /* Stable master-key verification value for the unfused zero OTPMK. */
+@@ -893,13 +910,18 @@
+                           input_length, output, output_length, output_sg);
+     }
+     if (((op >> 16) & 0xff) == 0x50) {
++        if (s->rm2_profile && (!output || !output_length ||
++            (op != 0x82500000 && op != 0x82500002 &&
++             op != 0x82500010 && op != 0x82500012))) {
++            return 0x40000004; /* no secure RNG key generation */
++        }
+         if (output_length > 1024 * 1024) { return 0x40000004; }
+         if (output && output_length) {
+             g_autofree uint8_t *random = g_malloc(output_length);
+             qemu_guest_getrandom_nofail(random, output_length);
+             if (!caam_dma(output, random, output_length, output_sg, true)) { return 0x40000004; }
+         }
+-        s->registers[0x6c0 / 4] = 0x40000033;
++        s->registers[0x6c0 / 4] = s->rm2_profile ? 0x33 : 0x40000033;
+         return 0;
+     }
+     unsigned algorithm = (op >> 16) & 0xff;
+@@ -1010,9 +1032,24 @@
+     uint32_t *regs = s->registers + (ring + 1) * 0x1000 / 4;
+     qemu_set_irq(s->irq[ring], (regs[0x4c / 4] & 1) && !(regs[0x54 / 4] & 1));
+ }
++static void caam_rm2_mmio_trace(IMXCAAMState *s, hwaddr offset, bool write)
++{
++    if (s->rm2_profile && s->rm2_mmio_trace && s->rm2_access_count < UINT32_MAX) {
++        uint32_t n = ++s->rm2_access_count;
++        if (n <= 128 || !(n & (n - 1))) {
++            /* Deliberately no register data, descriptor addresses or keys. */
++            fprintf(stderr, "rm2-caam-mmio %u %c offset=0x%" HWADDR_PRIx "\n",
++                    n, write ? 'W' : 'R', offset);
++        }
++    }
++}
+ static uint64_t caam_read(void *opaque, hwaddr offset, unsigned size)
+ {
+     IMXCAAMState *s = opaque;
++    caam_rm2_mmio_trace(s, offset, false);
++    if (s->rm2_profile && offset >= 0x4000 && offset < 0x5000) {
++        return 0; /* no ring 3 */
++    }
+     if (offset >= 0x1000 && offset < 0x5000) {
+         unsigned ring = offset / 0x1000 - 1;
+         uint32_t *regs = s->registers + (ring + 1) * 0x1000 / 4;
+@@ -1032,9 +1069,34 @@
+     }
+     return s->registers[offset / 4];
+ }
++static void caam_reset(DeviceState *dev);
++
+ static void caam_write(void *opaque, hwaddr offset, uint64_t value, unsigned size)
+ {
+     IMXCAAMState *s = opaque;
++    caam_rm2_mmio_trace(s, offset, true);
++    if (s->rm2_profile && offset == 4 && (value & (BIT(31) | BIT(28)))) {
++        /* All modeled DMA is synchronous. Complete reset before clearing
++         * SWRESET/DMA_RESET; no outstanding jobs or secure keys are invented. */
++        if (value & BIT(31)) {
++            caam_reset(DEVICE(s));
++        } else {
++            for (unsigned ring = 0; ring < 3; ring++) {
++                memset(s->registers + (ring + 1) * 0x1000 / 4, 0, 0x1000);
++                s->input_index[ring] = s->output_index[ring] = s->pending[ring] = 0;
++                caam_irq(s, ring);
++            }
++        }
++        s->registers[1] = value & ~(BIT(31) | BIT(28));
++        return;
++    }
++    if (s->rm2_profile && offset >= 0x4000 && offset < 0x5000) {
++        return; /* no ring 3 */
++    }
++    if (s->rm2_profile && (offset == 0x6c0 ||
++        ((offset < 0x5000) && ((offset & 0xfff) >= 0xf00)))) {
++        return; /* read-only status/capabilities */
++    }
+     if (offset >= 0x1000 && offset < 0x5000) {
+         unsigned ring = offset / 0x1000 - 1;
+         uint32_t *regs = s->registers + (ring + 1) * 0x1000 / 4;
+@@ -1091,6 +1153,7 @@
+ static void caam_reset(DeviceState *dev)
+ {
+     IMXCAAMState *s = IMX_CAAM(dev);
++    s->rm2_access_count = 0;
+     memset(s->registers, 0, sizeof(s->registers));
+     memset(s->input_index, 0, sizeof(s->input_index));
+     memset(s->output_index, 0, sizeof(s->output_index));
+@@ -1106,7 +1169,19 @@
+     s->registers[0xfec / 4] = 4 << 16;
+     s->registers[0xff0 / 4] = 0x31000000;
+     s->registers[0xff4 / 4] = 0x10011011;
+-    qemu_guest_getrandom_nofail(s->jdkey, sizeof(s->jdkey));
++    if (s->rm2_profile) {
++        /* i.MX7D SABRE reference chip ID, Era 8 and 3 job rings.
++         * Neither the secure-memory nor key-valid bits may be asserted. */
++        s->registers[0x6c0 / 4] = 0x33; /* virtual RNG handles, no secure keys */
++        s->registers[0xfd8 / 4] = 0;
++        s->registers[0xfdc / 4] = 0;
++        s->registers[0xfe4 / 4] = 8 << 24;
++        s->registers[0xff8 / 4] = 0x0a160300;
++        s->registers[0xffc / 4] = 0;
++        memset(s->jdkey, 0, sizeof(s->jdkey)); /* inaccessible, never used */
++    } else {
++        qemu_guest_getrandom_nofail(s->jdkey, sizeof(s->jdkey));
++    }
+     for (unsigned i = 0; i < 4; i++) { caam_irq(s, i); }
+ }
+ static const VMStateDescription caam_vmstate = {
+@@ -1129,10 +1204,15 @@
+     sysbus_init_mmio(SYS_BUS_DEVICE(s), &s->memory);
+     for (unsigned i = 0; i < 4; i++) { sysbus_init_irq(SYS_BUS_DEVICE(s), &s->irq[i]); }
+ }
++static const Property caam_properties[] = {
++    DEFINE_PROP_BOOL("rm2-profile", IMXCAAMState, rm2_profile, false),
++    DEFINE_PROP_BOOL("rm2-mmio-trace", IMXCAAMState, rm2_mmio_trace, false),
++};
+ static void caam_class_init(ObjectClass *oc, const void *data)
+ {
+     DeviceClass *dc = DEVICE_CLASS(oc);
+     dc->vmsd = &caam_vmstate;
++    device_class_set_props(dc, caam_properties);
+     device_class_set_legacy_reset(dc, caam_reset);
+ }
+ static const TypeInfo caam_info = {
+--- a/hw/misc/meson.build
++++ b/hw/misc/meson.build
+@@ -62,8 +62,10 @@
+ system_ss.add(when: 'CONFIG_REALVIEW', if_true: files('arm_sysctl.c'))
+ system_ss.add(when: 'CONFIG_ECCMEMCTL', if_true: files('eccmemctl.c'))
+ system_ss.add(when: 'CONFIG_EXYNOS4', if_true: files('exynos4210_pmu.c', 'exynos4210_clk.c', 'exynos4210_rng.c'))
++system_ss.add(when: 'CONFIG_IMX7D_REMARKABLE2', if_true: files('imx7-rm2-thermal.c'))
+ system_ss.add(when: 'CONFIG_FSL_IMX8MP_ANALOG', if_true: files('imx8mp_analog.c'))
+-system_ss.add(when: 'CONFIG_FSL_IMX8MM', if_true: [files('imx_caam.c', 'imx8mm-board-peripherals.c', 'remarkable-hall.c'), gnutls, gmp])
++system_ss.add(when: 'CONFIG_IMX_CAAM', if_true: [files('imx_caam.c'), gnutls, gmp])
++system_ss.add(when: 'CONFIG_FSL_IMX8MM', if_true: files('imx8mm-board-peripherals.c', 'remarkable-hall.c'))
+ system_ss.add(when: 'CONFIG_FSL_IMX8MP_CCM', if_true: files('imx8mp_ccm.c'))
+ system_ss.add(when: 'CONFIG_IMX', if_true: files(
+   'imx25_ccm.c',
+--- a/hw/sd/bcm4343w-sdio.c
++++ b/hw/sd/bcm4343w-sdio.c
+@@ -8,6 +8,7 @@
+  * SPDX-License-Identifier: GPL-2.0-or-later
+  */
+ #include "qemu/osdep.h"
++#include "qapi/error.h"
+ #include "qemu/bswap.h"
+ #include "qemu/module.h"
+ #include "qemu/timer.h"
+@@ -22,6 +23,10 @@
+ #include "trace.h"
+ 
+ #define BCM_RAM_SIZE (512 * 1024)
++#define CYW43455_RAM_SIZE (800 * 1024)
++#define CYW43455_RAM_BASE 0x198000u
++#define CYW43455_ARM_WRAP 0x18102000u
++#define CYW43455_SDIO_BASE 0x18004000u
+ #define BCM_BP_BASE 0x18000000u
+ #define BCM_BP_SIZE 0x00200000u
+ #define BCM_SDIO_BASE 0x18002000u
+@@ -55,7 +60,13 @@
+     bool software_oob_active_low;
+     bool non_removable;
+     bool wlfc, wlfc_ready;
+-    bool bcm43362;
++    bool bcm43362, cyw43455;
++    bool supply_on, reset_released, last_inband_irq;
++    uint32_t firmware_prefix, reset_vector;
++    GByteArray *clm;
++    uint32_t expected_fw_size, expected_clm_size;
++    char *expected_fw_sha, *expected_clm_sha;
++    bool clm_loading, clm_complete;
+     uint8_t cccr[0x300];
+     uint8_t f1[0x100];
+     uint8_t cis[0x300];
+@@ -78,11 +89,16 @@
+ static void bcm_update_irq(BCM4343WState *s)
+ {
+     uint32_t status = s->intstatus;
+-    if (!g_queue_is_empty(&s->rx)) {
++    if (!s->cyw43455 && !g_queue_is_empty(&s->rx)) {
+         status |= BCM_FRAME_IND;
+     }
+     bool pending = s->powered && (status & s->hostintmask);
+-    qemu_set_irq(s->irq, pending && (s->cccr[4] & 1) && (s->cccr[4] & 6));
++    bool irq = pending && (s->cccr[4] & 1) && (s->cccr[4] & 6);
++    if (s->cyw43455 && s->last_inband_irq != irq) {
++        trace_bcm43455_irq(irq, status, s->hostintmask, s->cccr[4], s->rx.length);
++        s->last_inband_irq = irq;
++    }
++    qemu_set_irq(s->irq, irq);
+     /* OOB must stay disabled during probe while the driver holds its bus lock. */
+     if ((s->cccr[0xf2] & 3) == 3) {
+         qemu_set_irq(s->oob_irq, (s->cccr[0xf2] & 4) ? pending : !pending);
+@@ -111,6 +127,12 @@
+         memcpy(f->data + 12, data, len);
+     }
+     g_queue_push_tail(&s->rx, f);
++    if (s->cyw43455) {
++        /* Native host reads intstatus, acknowledges its latched event, then
++         * drains the FIFO in DPC. Do not reassert FRAME_IND simply because
++         * the acknowledged packet has not yet been read. */
++        s->intstatus |= BCM_FRAME_IND;
++    }
+     bcm_update_irq(s);
+ }
+ 
+@@ -283,6 +305,19 @@
+     return false;
+ }
+ 
++static bool bcm_digest_matches(const uint8_t *bytes, uint32_t length,
++                               uint32_t expected_size, const char *expected_sha)
++{
++    if (!expected_sha) {
++        return true; /* Unqualified protocol experiment, not strict fixture. */
++    }
++    if (length != expected_size) {
++        return false;
++    }
++    g_autofree char *sha = g_compute_checksum_for_data(G_CHECKSUM_SHA256, bytes, length);
++    return !strcmp(sha, expected_sha);
++}
++
+ static int bcm_iovar(BCM4343WState *s, const char *name, bool set,
+                      const uint8_t *in, unsigned inlen, uint8_t *out,
+                      unsigned *outlen)
+@@ -297,6 +332,43 @@
+         inlen -= 4;
+     }
+     if (set) {
++        if (s->cyw43455 && !strcmp(name, "clmload")) {
++            /* Linux FullMAC downloader v1, CLM type 2. The real driver
++             * sends CRC zero and may pad its final ioctl frame. Bound all
++             * chunks, reject invalid sequencing, retain received bytes to
++             * check the exact stock blob. No regulatory/RF emulation. */
++            if (inlen < 12) {
++                return -2;
++            }
++            uint16_t flag = lduw_le_p(in);
++            uint32_t len = ldl_le_p(in + 4);
++            if ((flag & ~6) != 0x1000 || lduw_le_p(in + 2) != 2 ||
++                ldl_le_p(in + 8) || !len || len > 1400 || len > inlen - 12) {
++                return -2;
++            }
++            if (flag & 2) {
++                g_byte_array_set_size(s->clm, 0);
++                s->clm_complete = false;
++                s->clm_loading = true;
++            }
++            if (!s->clm_loading || s->clm->len + len > 1024 * 1024) {
++                return -2;
++            }
++            g_byte_array_append(s->clm, in + 12, len);
++            if (flag & 4) {
++                g_autofree char *sha = g_compute_checksum_for_data(
++                    G_CHECKSUM_SHA256, s->clm->data, s->clm->len);
++                trace_bcm43455_clm_transfer(s->clm->len, sha);
++                s->clm_loading = false;
++                s->clm_complete = bcm_digest_matches(s->clm->data, s->clm->len,
++                    s->expected_clm_size, s->expected_clm_sha);
++                if (!s->clm_complete) {
++                    return -2;
++                }
++            }
++            *outlen = 0;
++            return 0;
++        }
+         if (!strcmp(name, "escan")) {
+             if (inlen < 8) {
+                 return -2;
+@@ -351,11 +423,15 @@
+         *outlen = 0;
+         return 0;
+     }
+-    if (!strcmp(name, "cur_etheraddr")) {
++    if (s->cyw43455 && !strcmp(name, "clmload_status")) {
++        stl_le_p(out, s->clm_complete ? 0 : 1);
++        *outlen = 4;
++    } else if (!strcmp(name, "cur_etheraddr")) {
+         memcpy(out, s->conf.macaddr.a, 6);
+         *outlen = 6;
+     } else if (!strcmp(name, "ver")) {
+-        const char *version = s->bcm43362 ?
++        const char *version = s->cyw43455 ?
++            "CYW43455/6 QEMU SDPCM FullMAC protocol model" : s->bcm43362 ?
+             "BCM43362/2 QEMU SDPCM FullMAC 5.90.113.2" :
+             "BCM43430/1 QEMU SDPCM FullMAC 7.45.41.26";
+         *outlen = strlen(version) + 1;
+@@ -543,10 +619,10 @@
+             stl_le_p(out + 4, 0x43e2);
+             stl_le_p(out + 8, 1);
+             stl_le_p(out + 12, 1);
+-            stl_le_p(out + 16, s->bcm43362 ? 30 : 39);
++            stl_le_p(out + 16, s->cyw43455 ? 54 : s->bcm43362 ? 30 : 39);
+             stl_le_p(out + 20, 0x1202);
+-            stl_le_p(out + 28, s->bcm43362 ? 43362 : 43430);
+-            stl_le_p(out + 32, s->bcm43362 ? 2 : 1);
++            stl_le_p(out + 28, s->cyw43455 ? 0x4345 : s->bcm43362 ? 43362 : 43430);
++            stl_le_p(out + 32, s->cyw43455 ? 6 : s->bcm43362 ? 2 : 1);
+             stl_le_p(out + 36, 5); /* SDIO bus */
+             stl_le_p(out + 44, 4);
+             stl_le_p(out + 48, 1);
+@@ -691,14 +767,59 @@
+     }
+ }
+ 
++static unsigned bcm_ram_size(BCM4343WState *s)
++{
++    return s->cyw43455 ? CYW43455_RAM_SIZE : BCM_RAM_SIZE;
++}
++
++static uint32_t bcm_ram_base(BCM4343WState *s)
++{
++    return s->cyw43455 ? CYW43455_RAM_BASE : 0;
++}
++
++static uint32_t bcm_sdio_base(BCM4343WState *s)
++{
++    return s->cyw43455 ? CYW43455_SDIO_BASE : BCM_SDIO_BASE;
++}
++
+ static void bcm_firmware_start(BCM4343WState *s)
+ {
+     if (!s->firmware_running) {
++        uint32_t shared = s->cyw43455 ? s->firmware_prefix : BCM_SHARED;
++        if (s->cyw43455) {
++            /* This is a FullMAC protocol device, not an ARM CR4 executor.
++             * Require a downloaded image and the real reset vector before
++             * publishing firmware-ready; retain the exact received digest. */
++            if (!s->reset_vector || s->firmware_prefix < 4 ||
++                s->firmware_prefix > bcm_ram_size(s) - 64 ||
++                s->reset_vector != ldl_le_p(s->ram)) {
++                return;
++            }
++            g_autofree char *sha = g_compute_checksum_for_data(
++                G_CHECKSUM_SHA256, s->ram, s->firmware_prefix);
++            trace_bcm43455_firmware_transfer(s->firmware_prefix, sha);
++            /* Linux SDIO aligns its final write to four bytes. The
++             * unused bus bytes need not be zero. Record candidate exact
++             * lengths; the test compares actual stock file SHA and size. */
++            for (unsigned trim = 1; trim <= 3 && trim < s->firmware_prefix; trim++) {
++                g_autofree char *trimmed = g_compute_checksum_for_data(
++                    G_CHECKSUM_SHA256, s->ram, s->firmware_prefix - trim);
++                trace_bcm43455_firmware_transfer(s->firmware_prefix - trim, trimmed);
++            }
++        }
++        if (s->cyw43455 && s->expected_fw_sha &&
++            (s->expected_fw_size > s->firmware_prefix ||
++             s->firmware_prefix - s->expected_fw_size > 3 ||
++             !bcm_digest_matches(s->ram, s->expected_fw_size,
++                                 s->expected_fw_size, s->expected_fw_sha))) {
++            trace_bcm43455_firmware_rejected(s->firmware_prefix);
++            return;
++        }
+         s->firmware_running = true;
+-        /* Firmware publishes SDPCM shared state in the last word of RAM. */
+-        memset(s->ram + BCM_SHARED, 0, 64);
+-        stl_le_p(s->ram + BCM_SHARED, 1);
+-        stl_le_p(s->ram + BCM_RAM_SIZE - 4, BCM_SHARED);
++        /* Publish protocol-model shared state outside the received image. */
++        memset(s->ram + shared, 0, 64);
++        stl_le_p(s->ram + shared, 1);
++        stl_le_p(s->ram + bcm_ram_size(s) - 4, bcm_ram_base(s) + shared);
+         s->mailbox = 0x0004000a; /* SDPCM v4, DEVREADY and FWREADY */
+         s->intstatus |= BCM_HOST_INT;
+         trace_bcm4343w_firmware_start();
+@@ -708,20 +829,22 @@
+ 
+ static uint32_t bcm_bp_read32(BCM4343WState *s, uint32_t addr)
+ {
+-    switch (addr) {
+-    case BCM_SDIO_BASE + 0x20:
+-        return s->intstatus | (g_queue_is_empty(&s->rx) ? 0 : BCM_FRAME_IND);
+-    case BCM_SDIO_BASE + 0x24: return s->hostintmask;
+-    case BCM_SDIO_BASE + 0x4c: return s->mailbox;
+-    default:
+-        if (addr < BCM_RAM_SIZE - 3) {
+-            return ldl_le_p(s->ram + addr);
+-        }
+-        if (addr >= BCM_BP_BASE && addr < BCM_BP_BASE + BCM_BP_SIZE - 3) {
+-            return ldl_le_p(s->bp + addr - BCM_BP_BASE);
+-        }
+-        return 0;
+-    }
++    uint32_t sdio = bcm_sdio_base(s);
++    uint32_t ram_base = bcm_ram_base(s);
++    if (s->cyw43455 && addr == 0) {
++        return s->reset_vector;
++    }
++    if (addr == sdio + 0x20)
++        { return s->intstatus | (s->cyw43455 || g_queue_is_empty(&s->rx) ? 0 : BCM_FRAME_IND); }
++    if (addr == sdio + 0x24) { return s->hostintmask; }
++    if (addr == sdio + 0x4c) { return s->mailbox; }
++    if (addr >= ram_base && addr - ram_base < bcm_ram_size(s) - 3) {
++        return ldl_le_p(s->ram + addr - ram_base);
++    }
++    if (addr >= BCM_BP_BASE && addr < BCM_BP_BASE + BCM_BP_SIZE - 3) {
++        return ldl_le_p(s->bp + addr - BCM_BP_BASE);
++    }
++    return 0;
+ }
+ 
+ static uint8_t bcm_bp_read(BCM4343WState *s, uint32_t addr)
+@@ -737,22 +860,33 @@
+ {
+     uint32_t aligned = addr & ~3u;
+     unsigned shift = (addr & 3) * 8;
+-    if (addr < BCM_RAM_SIZE) {
+-        s->ram[addr] = value;
++    uint32_t sdio = bcm_sdio_base(s);
++    uint32_t ram_base = bcm_ram_base(s);
++    if (s->cyw43455 && addr < 4) {
++        s->reset_vector = (s->reset_vector & ~(0xffu << shift)) |
++                          ((uint32_t)value << shift);
++        return;
++    }
++    if (addr >= ram_base && addr - ram_base < bcm_ram_size(s)) {
++        uint32_t offset = addr - ram_base;
++        s->ram[offset] = value;
++        if (s->cyw43455 && offset == s->firmware_prefix) {
++            s->firmware_prefix++;
++        }
+         return;
+     }
+     if (addr < BCM_BP_BASE || addr >= BCM_BP_BASE + BCM_BP_SIZE) {
+         return;
+     }
+-    switch (aligned) {
+-    case BCM_SDIO_BASE + 0x20:
++    switch (aligned - sdio) {
++    case 0x20:
+         s->intstatus &= ~((uint32_t)value << shift);
+         break;
+-    case BCM_SDIO_BASE + 0x24:
++    case 0x24:
+         s->hostintmask = (s->hostintmask & ~(0xffu << shift)) |
+                          ((uint32_t)value << shift);
+         break;
+-    case BCM_SDIO_BASE + 0x40:
++    case 0x40:
+         if (shift == 0 && (value & 4)) {
+             s->software_oob = true;
+         }
+@@ -771,12 +905,18 @@
+         break;
+     default:
+         s->bp[addr - BCM_BP_BASE] = value;
+-        if (addr == BCM_ARM_WRAP + 0x800 && !(value & 1) && ldl_le_p(s->ram + 4)) {
++        if (!s->cyw43455 && addr == BCM_ARM_WRAP + 0x800 &&
++            !(value & 1) && ldl_le_p(s->ram + 4)) {
++            bcm_firmware_start(s);
++        }
++        if (s->cyw43455 && addr == CYW43455_ARM_WRAP + 0x408 &&
++            !(value & 0x20) && (value & 1) &&
++            !(ldl_le_p(s->bp + CYW43455_ARM_WRAP + 0x800 - BCM_BP_BASE) & 1)) {
+             bcm_firmware_start(s);
+         }
+         /* Clock requests complete synchronously; status bits are read-only. */
+         if (aligned == BCM_BP_BASE + 0x1e0 ||
+-            aligned == BCM_SDIO_BASE + 0x1e0) {
++            aligned == sdio + 0x1e0) {
+             uint32_t val = ldl_le_p(s->bp + aligned - BCM_BP_BASE);
+             stl_le_p(s->bp + aligned - BCM_BP_BASE, val | 0x30000);
+         }
+@@ -797,6 +937,9 @@
+         switch (addr) {
+         case 3: return s->cccr[2] & 6;
+         case 5:
++            if (s->cyw43455) {
++                return (s->intstatus & s->hostintmask) ? 2 : 0;
++            }
+             return (s->intstatus || !g_queue_is_empty(&s->rx)) ? 2 : 0;
+         default: return addr < sizeof(s->cccr) ? s->cccr[addr] : 0;
+         }
+@@ -953,6 +1096,9 @@
+             trace_bcm4343w_frame(false, f->data[5] & 15, f->len, f->data[4]);
+             g_free(g_queue_pop_head(&s->rx));
+             s->rx_position = 0;
++            if (s->cyw43455 && !g_queue_is_empty(&s->rx)) {
++                s->intstatus |= BCM_FRAME_IND;
++            }
+             bcm_update_irq(s);
+             qemu_flush_queued_packets(qemu_get_queue(s->nic));
+         }
+@@ -1056,7 +1202,12 @@
+     timer_del(s->join_timer);
+     g_queue_clear_full(&s->rx, g_free);
+     g_hash_table_remove_all(s->iovars);
+-    memset(s->ram, 0, BCM_RAM_SIZE);
++    memset(s->ram, 0, bcm_ram_size(s));
++    s->firmware_prefix = s->reset_vector = 0;
++    if (s->clm) {
++        g_byte_array_set_size(s->clm, 0);
++    }
++    s->clm_loading = s->clm_complete = false;
+     memset(s->bp, 0, BCM_BP_SIZE);
+     memset(s->cccr, 0, sizeof(s->cccr));
+     memset(s->f1, 0, sizeof(s->f1));
+@@ -1081,6 +1232,29 @@
+         stl_le_p(s->cccr + base + 9, 0x1000 + base);
+         stw_le_p(s->cccr + base + 0x10, 512);
+     }
++    if (s->cyw43455) {
++        /* CYW43455/rev6 SDIO core layout and reported size. The logical
++         * bank split supplies the actual 800 KiB aggregate, rather than
++         * claiming a measured physical bank layout. */
++        stl_le_p(s->bp, 0x15264345);
++        stl_le_p(s->bp + 4, 0x39d05f1b);
++        stl_le_p(s->bp + 0xfc, BCM_EROM);
++        stl_le_p(s->bp + 0x604, 27);
++        stl_le_p(s->bp + 0x608, 0x13c);
++        stl_le_p(s->bp + 0x1e0, 0x30000);
++        bcm_core(s, &pos, 0x800, 51, 0);
++        bcm_core(s, &pos, 0x812, 54, 1);
++        bcm_core(s, &pos, 0x83e, 9, 2);
++        bcm_core(s, &pos, 0x83c, 14, 3);
++        bcm_core(s, &pos, 0x829, 21, 4);
++        stl_le_p(s->bp + BCM_EROM - BCM_BP_BASE + pos * 4, 0xf);
++        stl_le_p(s->bp + 0x2004, 2); /* two logical TCM banks */
++        stl_le_p(s->bp + 0x2044, 49); /* 50 * 8192 bytes each */
++        stl_le_p(s->bp + 0x4000, 5);
++        stl_le_p(s->bp + 0x41e0, 0x30000);
++        bcm_update_irq(s);
++        return;
++    }
+     stl_le_p(s->bp, s->bcm43362 ? 0x1502a962 : 0x1501a9a6);
+     /* AI, five cores; BCM43362 revision 2 or BCM43430 revision 1. */
+     stl_le_p(s->bp + 4, 0x10000000); /* PMU */
+@@ -1105,6 +1279,14 @@
+ static void bcm_power(void *opaque, int line, int level)
+ {
+     BCM4343WState *s = opaque;
++    if (s->cyw43455) {
++        if (line == 0) {
++            s->supply_on = !!level;
++        } else {
++            s->reset_released = !!level;
++        }
++        level = s->supply_on && s->reset_released;
++    }
+     if (s->powered != !!level) {
+         s->powered = !!level;
+         trace_bcm4343w_power(s->powered);
+@@ -1166,6 +1348,17 @@
+ static void bcm_realize(DeviceState *dev, Error **errp)
+ {
+     BCM4343WState *s = BCM4343W_SDIO(dev);
++    if (s->cyw43455) {
++        if (!!s->expected_fw_sha != !!s->expected_fw_size ||
++            !!s->expected_clm_sha != !!s->expected_clm_size ||
++            s->expected_fw_size > CYW43455_RAM_SIZE - 64 ||
++            s->expected_clm_size > 1024 * 1024 ||
++            (s->expected_fw_sha && strlen(s->expected_fw_sha) != 64) ||
++            (s->expected_clm_sha && strlen(s->expected_clm_sha) != 64)) {
++            error_setg(errp, "Invalid CYW43455 expected firmware/CLM identity");
++            return;
++        }
++    }
+     qemu_macaddr_default_if_unset(&s->conf.macaddr);
+     s->nic = qemu_new_nic(&bcm_net_info, &s->conf,
+                           object_get_typename(OBJECT(s)), dev->id,
+@@ -1189,7 +1382,7 @@
+                                      (GDestroyNotify)g_bytes_unref);
+     s->scan_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, bcm_scan_done, s);
+     s->join_timer = timer_new_ns(QEMU_CLOCK_VIRTUAL, bcm_join_done, s);
+-    qdev_init_gpio_in_named(DEVICE(s), bcm_power, "power", 1);
++    qdev_init_gpio_in_named(DEVICE(s), bcm_power, "power", 2);
+     qdev_init_gpio_out_named(DEVICE(s), &s->irq, "irq", 1);
+     qdev_init_gpio_out_named(DEVICE(s), &s->oob_irq, "oob-irq", 1);
+     memset(s->cis, 0xff, sizeof(s->cis));
+@@ -1214,6 +1407,9 @@
+     timer_free(s->join_timer);
+     g_queue_clear_full(&s->rx, g_free);
+     g_hash_table_unref(s->iovars);
++    if (s->clm) {
++        g_byte_array_unref(s->clm);
++    }
+     g_free(s->ram);
+     g_free(s->bp);
+ }
+@@ -1226,6 +1422,10 @@
+ 
+ static const Property bcm_properties[] = {
+     DEFINE_NIC_PROPERTIES(BCM4343WState, conf),
++    DEFINE_PROP_UINT32("firmware-size", BCM4343WState, expected_fw_size, 0),
++    DEFINE_PROP_STRING("firmware-sha256", BCM4343WState, expected_fw_sha),
++    DEFINE_PROP_UINT32("clm-size", BCM4343WState, expected_clm_size, 0),
++    DEFINE_PROP_STRING("clm-sha256", BCM4343WState, expected_clm_sha),
+     DEFINE_PROP_BOOL("non-removable", BCM4343WState, non_removable, false),
+     DEFINE_PROP_BOOL("software-oob-active-low", BCM4343WState,
+                      software_oob_active_low, false),
+@@ -1289,11 +1489,29 @@
+     .instance_init = bcm43362_init,
+ };
+ 
++static void cyw43455_init(Object *obj)
++{
++    BCM4343WState *s = BCM4343W_SDIO(obj);
++    s->cyw43455 = true;
++    s->clm = g_byte_array_new();
++    s->ram = g_realloc(s->ram, CYW43455_RAM_SIZE);
++    for (unsigned fn = 0; fn <= 2; fn++) {
++        stw_le_p(s->cis + fn * 0x100 + 4, 0xa9bf);
++    }
++}
++
++static const TypeInfo cyw43455_type = {
++    .name = TYPE_CYW43455_SDIO,
++    .parent = TYPE_BCM4343W_SDIO,
++    .instance_init = cyw43455_init,
++};
++
+ static void bcm_register_types(void)
+ {
+     type_register_static(&bcm_type);
+     type_register_static(&bcm43430_type);
+     type_register_static(&bcm43362_type);
++    type_register_static(&cyw43455_type);
+ }
+ 
+ type_init(bcm_register_types)
+--- a/hw/sd/sdhci.c
++++ b/hw/sd/sdhci.c
+@@ -232,11 +232,16 @@
+ {
+     SDHCIState *s = opaque;
+ 
++    bool changed = s->sdio_irq_level != !!level;
+     s->sdio_irq_level = !!level;
+     if (level && (s->norintstsen & SDHC_NISEN_CARDINT)) {
+         s->norintsts |= SDHC_NIS_CARDINT;
+     } else if (!level) {
+         s->norintsts &= ~SDHC_NIS_CARDINT;
++    }
++    if (changed) {
++        trace_sdhci_sdio_state(object_get_canonical_path_component(OBJECT(s)),
++            "input", s->sdio_irq_level, s->norintsts, s->norintstsen, s->norintsigen);
+     }
+     sdhci_update_irq(s);
+ }
+@@ -1490,11 +1495,19 @@
+             s->norintsts |= SDHC_NIS_INSERT;
+             s->pending_insert_state = false;
+         }
++        if (s->sdio_irq_level || (value & SDHC_NISEN_CARDINT)) {
++            trace_sdhci_sdio_state(object_get_canonical_path_component(OBJECT(s)),
++                "status-enable", s->sdio_irq_level, s->norintsts, s->norintstsen, s->norintsigen);
++        }
+         sdhci_update_irq(s);
+         break;
+     case SDHC_NORINTSIGEN:
+         MASKED_WRITE(s->norintsigen, mask, value);
+         MASKED_WRITE(s->errintsigen, mask >> 16, value >> 16);
++        if (s->sdio_irq_level || (value & SDHC_NISEN_CARDINT)) {
++            trace_sdhci_sdio_state(object_get_canonical_path_component(OBJECT(s)),
++                "signal-enable", s->sdio_irq_level, s->norintsts, s->norintstsen, s->norintsigen);
++        }
+         sdhci_update_irq(s);
+         break;
+     case SDHC_ADMAERR:
+--- a/hw/sd/trace-events
++++ b/hw/sd/trace-events
+@@ -23,6 +23,7 @@
+ 
+ # sdhci.c
+ sdhci_set_inserted(const char *level) "card state changed: %s"
++sdhci_sdio_state(const char *name, const char *event, bool level, uint16_t status, uint16_t enable, uint16_t signal) "%s %s level=%d status=0x%x enable=0x%x signal=0x%x"
+ sdhci_send_command(uint8_t cmd, uint32_t arg) "CMD%02u ARG[0x%08x]"
+ sdhci_error(const char *msg) "%s"
+ sdhci_response4(uint32_t r0) "RSPREG[31..0]=0x%08x"
+@@ -88,6 +89,10 @@
+ bcm4343w_frame(bool tx, unsigned channel, unsigned size, unsigned seq) "tx=%d channel=%u size=%u seq=%u"
+ bcm4343w_event(uint32_t event, uint32_t status, unsigned len) "event=%u status=%u len=%u"
+ bcm4343w_firmware_start(void) "firmware started"
++bcm43455_firmware_transfer(uint32_t length, const char *sha256) "bytes=%u sha256=%s"
++bcm43455_clm_transfer(uint32_t length, const char *sha256) "bytes=%u sha256=%s"
++bcm43455_firmware_rejected(uint32_t length) "bytes=%u"
++bcm43455_irq(bool asserted, uint32_t status, uint32_t mask, uint8_t enable, unsigned queued) "asserted=%d status=0x%x mask=0x%x cccr=0x%x queued=%u"
+ bcm4343w_power(bool on) "on=%d"
+ 
+ # rtl8192es-sdio.c
+--- a/include/hw/misc/imx_caam.h
++++ b/include/hw/misc/imx_caam.h
+@@ -12,5 +12,8 @@
+     uint32_t input_index[4], output_index[4], pending[4];
+     uint8_t jdkey[16];
+     uint8_t mpkey[66], mpcurve;
++    bool rm2_profile;
++    bool rm2_mmio_trace;
++    uint32_t rm2_access_count;
+ };
+ #endif
+--- a/include/hw/sd/sd.h
++++ b/include/hw/sd/sd.h
+@@ -106,6 +106,7 @@
+ #define TYPE_BCM4343W_SDIO "bcm4343w-sdio"
+ #define TYPE_BCM43430_SDIO "bcm43430-sdio"
+ #define TYPE_BCM43362_SDIO "bcm43362-sdio"
++#define TYPE_CYW43455_SDIO "cyw43455-sdio"
+ 
+ struct SDCardClass {
+     /*< private >*/

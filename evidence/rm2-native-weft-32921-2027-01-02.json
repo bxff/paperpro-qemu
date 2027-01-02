@@ -1,0 +1,28 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.29.2.1",
+  "weft_git_sha": "397bd0004900847f7656fc4d646f463d8eda87a5",
+  "native_binary_sha256": "521cb8fdf55ba6ffe5807f14f24b8165200e7bfdc37b64301b4af646abf035e6",
+  "transport": "usb",
+  "actual_native_dbus_profile": "current",
+  "durable_signed_roundtrip": "pass",
+  "first_strokes": 44,
+  "second_strokes": 94,
+  "native_offline_strokes": 95,
+  "prior_native_strokes_unchanged": 94,
+  "native_reopen_sha256": "27e9fdefd7d50d2f84c52ec971db9bf87eee21af659725a6ccf3d6949729f858",
+  "offline_return_sha256": "e97612c0ae555f0e4745c4886b2eecbc9045dd3d89840de2e21242e2aa8c4763",
+  "native_dbus_delivery": {
+    "observed_documentFinished_count": 1,
+    "exact_relative_path_count": 1,
+    "binary_signature": "(ay)(aay)(aay)"
+  },
+  "live_stock_repaint": {
+    "status": "unqualified-live-repaint-not-observed",
+    "open_changed_pixels": 0,
+    "open_matches_reopened_roi": false,
+    "possible_matching_subscriber_observed": null
+  },
+  "legacy_execute": null,
+  "scope": "synthetic actual stock QEMU native receiver, not physical latency or original cloud account; no vendor binaries or raw payloads"
+}

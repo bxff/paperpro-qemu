@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Headless Paper Pro control over local QMP and UART; optional loopback-only SSH.
+"""Headless reMarkable control over local QMP and UART; optional loopback-only SSH.
 The underlying disk must be a synthetic test instance, never a real tablet.
 """
 from pathlib import Path
@@ -17,12 +17,28 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parent
+# These dimensions describe the upstream modeled native panel, not a
+# display scale. Add new boards only after their QEMU machine exists.
 WIDTH, HEIGHT = 1620, 2160
+MODELS = {
+    'remarkable-paper-pro': ('imx8mm-remarkable-paper-pro', WIDTH, HEIGHT),
+    'remarkable-2': ('imx7d-remarkable2', 1404, 1872),
+}
 
-def isolated_nic(usb=False,wifi_ap=False,service_forward=None,ssh_forward=None):
-    nic=('user,model=paperpro-usb,id=usb-lab,restrict=on,'
+
+def model_geometry(model):
+    try:
+        return MODELS[model]
+    except KeyError:
+        raise ValueError(f'unsupported QEMU tablet model: {model}') from None
+
+def isolated_nic(usb=False,wifi_ap=False,service_forward=None,ssh_forward=None,*,rm2=False):
+    board='remarkable2' if rm2 else 'paperpro'
+    usb_id='rm2-usb' if rm2 else 'usb-lab'
+    wifi_id='rm2-wifi' if rm2 else 'wifi-lab'
+    nic=(f'user,model={board}-usb,id={usb_id},restrict=on,'
          'net=10.11.99.0/29,host=10.11.99.2,dhcpstart=10.11.99.4') if usb else (
-         'user,model=paperpro-wifi,id=wifi-lab,restrict=on,net=10.11.98.0/24,host=10.11.98.2,dhcpstart=10.11.98.4' if wifi_ap else 'none')
+         f'user,model={board}-wifi,id={wifi_id},restrict=on,net=10.11.98.0/24,host=10.11.98.2,dhcpstart=10.11.98.4' if wifi_ap else 'none')
     if ssh_forward is not None:
         if not usb or wifi_ap or type(ssh_forward) is not int or not 1024<=ssh_forward<=65535:
             raise ValueError('SSH requires a valid local USB-only high port')
@@ -50,15 +66,73 @@ class NativeSuspendAborted(RuntimeError):
 
 
 class TabletVM:
-    def __init__(self, name, *, repo='repo', clock='icount2', usb=False,
-                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, power_trace=False, service_forward=None, ssh_forward=None):
+    def __init__(self, name, *, repo='repo', clock=None, usb=False,
+                 wifi_probe=False, wifi_firmware=None, wifi_control=False, wifi_station=False, wifi_ap=False, bt_firmware=None, panel_firmware=None, elan_update=None, nfc_update=None, timeout=2400, artifacts=None, snapshot=False, allow_initial_reboot=False, pcba_revision=None, caam_trace=False, charger_trace=False, wifi_trace=False, power_trace=False, service_forward=None, ssh_forward=None, rm2_socket_port=None, rm2_wifi_socket_port=None, rm2_wifi_identity=None, rm2_wifi_irq_trace=False, rm2_wifi_service_port=None, rm2_wifi_service_forwards=None, rm2_usb_ssh_port=None, rm2_usb_service_forwards=None, rm2_caam=False):
         self.name = name
         self.repo = ROOT / repo
+        manifest = json.loads((self.repo / 'machines' / name / 'machine.json').read_text())
+        self.model = manifest['model']
+        self.machine_type, self.width, self.height = model_geometry(self.model)
+        # These device properties and native network backends belong to
+        # Ferrari. A valid RM2 boot must not be made to appear compatible
+        # by quietly accepting another board's peripherals.
+        if self.model != 'remarkable-paper-pro' and any((
+            usb, wifi_probe, wifi_firmware, wifi_control, wifi_station, wifi_ap,
+            bt_firmware, panel_firmware, elan_update, nfc_update, pcba_revision,
+            caam_trace, charger_trace, wifi_trace, power_trace,
+            service_forward, ssh_forward,
+        )):
+            raise ValueError('Paper Pro-specific peripherals cannot be enabled for this model')
+        if rm2_caam and (self.model != 'remarkable-2' or not snapshot):
+            raise ValueError('RM2 CAAM requires isolated RM2 snapshot')
+        self.rm2_caam = rm2_caam
         self.artifacts = Path(artifacts or ROOT / 'ci-artifacts' / name).resolve()
         if not self.artifacts.is_relative_to(ROOT):
             raise ValueError('artifact directory must be under laboratory root')
         self.artifacts.mkdir(parents=True, exist_ok=True)
-        self.clock = clock
+        if rm2_socket_port is not None and (
+            self.model != 'remarkable-2' or not snapshot or type(rm2_socket_port) is not int
+            or not 1024 <= rm2_socket_port <= 65535
+        ):
+            raise ValueError('RM2 USB socket requires a disposable RM2 snapshot and high loopback port')
+        if rm2_wifi_socket_port is not None and (
+            self.model != 'remarkable-2' or not snapshot or
+            type(rm2_wifi_socket_port) is not int or
+            not 1024 <= rm2_wifi_socket_port <= 65535 or
+            rm2_socket_port is not None
+        ):
+            raise ValueError('RM2 Wi-Fi socket requires a separate disposable RM2 snapshot')
+        if any(port is not None and (self.model!='remarkable-2' or not snapshot or
+                                    type(port) is not int or not 1024<=port<=65535)
+               for port in (rm2_wifi_service_port,rm2_usb_ssh_port)):
+            raise ValueError('RM2 userspace transport requires a disposable exact RM2 and high loopback port')
+        for forwards,usb_transport in ((rm2_wifi_service_forwards,False),(rm2_usb_service_forwards,True)):
+            if forwards is None:continue
+            if self.model != 'remarkable-2' or not snapshot or not isinstance(forwards,(list,tuple)) or not 1<=len(forwards)<=8 or not all(isinstance(pair,(list,tuple)) and len(pair)==2 and all(type(port) is int and 1024<=port<=65535 for port in pair) for pair in forwards):
+                raise ValueError('RM2 forwarding requires a disposable RM2 snapshot and high ports')
+            isolated_nic(usb=usb_transport,wifi_ap=not usb_transport,service_forward=forwards,rm2=True)
+        if sum(p is not None for p in (rm2_socket_port,rm2_wifi_socket_port,rm2_wifi_service_port,rm2_wifi_service_forwards,rm2_usb_ssh_port,rm2_usb_service_forwards))>1:
+            raise ValueError('choose exactly one isolated RM2 transport')
+        self.rm2_wifi_service_port=rm2_wifi_service_port
+        self.rm2_wifi_service_forwards=rm2_wifi_service_forwards
+        self.rm2_usb_ssh_port=rm2_usb_ssh_port
+        self.rm2_usb_service_forwards=rm2_usb_service_forwards
+        self.rm2_wifi_active=(rm2_wifi_socket_port is not None or rm2_wifi_service_port is not None or rm2_wifi_service_forwards is not None)
+        if rm2_wifi_irq_trace and not self.rm2_wifi_active:
+            raise ValueError('RM2 WLAN trace requires a native WLAN fixture')
+        if rm2_wifi_identity is not None:
+            if not self.rm2_wifi_active or not isinstance(rm2_wifi_identity,dict) or set(rm2_wifi_identity)!= {'firmware','clm'}:
+                raise ValueError('RM2 WLAN identity needs both local firmware and CLM')
+            for identity in rm2_wifi_identity.values():
+                if (not isinstance(identity,(tuple,list)) or len(identity)!=2 or
+                    type(identity[0]) is not int or not 0<identity[0]<=1024*1024 or
+                    not isinstance(identity[1],str) or not re.fullmatch('[0-9a-f]{64}',identity[1])):
+                    raise ValueError('invalid RM2 firmware identity')
+        self.rm2_wifi_identity = rm2_wifi_identity
+        self.rm2_wifi_irq_trace = bool(rm2_wifi_irq_trace)
+        self.rm2_wifi_socket_port = rm2_wifi_socket_port
+        self.rm2_socket_port = rm2_socket_port
+        self.clock = ('icount1' if self.model=='remarkable-2' else 'icount2') if clock is None else clock
         self.usb, self.wifi_probe = usb, wifi_probe
         self.wifi_control = wifi_control
         self.wifi_station = wifi_station
@@ -108,15 +182,31 @@ class TabletVM:
         self.close()
 
     def start(self):
-        nic = isolated_nic(self.usb,self.wifi_ap,self.service_forward,self.ssh_forward)
+        nic = (f'socket,model=remarkable2-usb,id=rm2-usb,listen=127.0.0.1:{self.rm2_socket_port}'
+               if self.rm2_socket_port is not None else
+               f'socket,model=remarkable2-wifi,id=rm2-wifi,listen=127.0.0.1:{self.rm2_wifi_socket_port}'
+               if self.rm2_wifi_socket_port is not None else
+               isolated_nic(wifi_ap=True,service_forward=self.rm2_wifi_service_forwards,rm2=True)
+               if self.rm2_wifi_service_forwards is not None else
+               isolated_nic(wifi_ap=True,service_forward=(8080,self.rm2_wifi_service_port),rm2=True)
+               if self.rm2_wifi_service_port is not None else
+               isolated_nic(usb=True,service_forward=self.rm2_usb_service_forwards,rm2=True)
+               if self.rm2_usb_service_forwards is not None else
+               isolated_nic(usb=True,ssh_forward=self.rm2_usb_ssh_port,rm2=True)
+               if self.rm2_usb_ssh_port is not None else
+               isolated_nic(self.usb,self.wifi_ap,self.service_forward,self.ssh_forward))
         argv = shlex.split(subprocess.check_output(
             ['./eink','run',self.name,'--headless','--dry-run','--','-nic',nic],
             cwd=self.repo, text=True).strip())
+        if argv[argv.index('-machine')+1].partition(',')[0] != self.machine_type:
+            raise RuntimeError('machine launcher does not match selected model')
         if argv.count('mon:stdio') != 1:
             raise RuntimeError('unexpected board launcher serial configuration')
         if self.pcba_revision is not None:
             if self.pcba_revision not in ('E','F'):raise ValueError('unsupported PCBA revision')
             argv[argv.index('-machine')+1] += f',pcba-revision={self.pcba_revision}'
+        if self.rm2_caam:
+            argv[argv.index('-machine')+1] += ',caam=on'
         if self.panel_firmware:
             argv[argv.index('-machine')+1] += f',panel-firmware={self.panel_firmware}'
         if self.bt_firmware:
@@ -140,22 +230,49 @@ class TabletVM:
         i=argv.index('mon:stdio')
         argv[i:i+1] = ['chardev:guest-uart','-chardev',f'pipe,id=guest-uart,path={pipe}',
                        '-qmp','stdio','-monitor','none']
+        # The optional RM2 wrapper profile supplies a direct-launch clock.
+        # CI still owns its explicit clock choice; avoid duplicate -accel or
+        # -icount. Reject unexpected duplicates instead of changing semantics.
+        for option in ('-accel','-icount'):
+            if argv.count(option)>1:raise RuntimeError('duplicate launcher timing option')
+            if option in argv:
+                if self.model!='remarkable-2':raise RuntimeError('unexpected model-specific timing option')
+                idx=argv.index(option)
+                del argv[idx:idx+2]
         argv += ['-accel','tcg,thread=single']
         if not self.allow_initial_reboot: argv.append('-no-reboot')
         if self.snapshot: argv.append('-snapshot')
-        if self.caam_trace: argv += ['-trace','enable=imx_caam_*']
+        if self.caam_trace or self.rm2_caam: argv += ['-trace','enable=imx_caam_*']
+        if self.rm2_caam: argv += ['-global','imx-caam.rm2-mmio-trace=on']
         if self.charger_trace: argv += ['-trace','enable=rm3_charger_*']
         if self.bt_firmware: argv += ['-trace','enable=rm_bt_*']
         if self.panel_firmware: argv += ['-trace','enable=rm_cumulus_*']
         if self.wifi_trace: argv += ['-trace','enable=w61x_*']
+        if self.rm2_wifi_active:
+            argv += ['-trace','enable=bcm4343w_power',
+                     '-trace','enable=bcm43455_firmware_transfer',
+                     '-trace','enable=bcm43455_clm_transfer',
+                     '-trace','enable=bcm43455_firmware_rejected',
+                     '-trace','enable=bcm4343w_firmware_start',
+                     '-trace','enable=bcm4343w_ioctl',
+                     '-trace','enable=bcm4343w_event',
+                     '-trace','enable=bcm4343w_frame',
+                     '-trace','enable=bcm43455_irq',
+                     '-object',f'filter-dump,id=rm2-wifi-pcap,netdev=rm2-wifi,file={self.artifacts}/wifi.pcap']
+        if self.rm2_wifi_irq_trace: argv += ['-trace','enable=sdhci_sdio_state']
+        if self.rm2_wifi_identity:
+            for name,(length,digest) in self.rm2_wifi_identity.items():
+                argv += ['-global',f'cyw43455-sdio.{name}-size={length}',
+                         '-global',f'cyw43455-sdio.{name}-sha256={digest}']
         if self.power_trace: argv += ['-trace','enable=imx8mm_gpc_*']
         if self.clock!='host':
             shift='auto' if self.clock=='auto' else self.clock.removeprefix('icount')
             if shift not in ('auto','1','2','3','4'):
                 raise ValueError(f'invalid clock: {self.clock}')
             argv+=['-icount',f'shift={shift},sleep=on']
-        if self.usb:
-            argv+=['-object',f'filter-dump,id=usb-pcap,netdev=usb-lab,file={self.artifacts}/usb.pcap']
+        if self.usb or self.rm2_socket_port is not None or self.rm2_usb_ssh_port is not None or self.rm2_usb_service_forwards is not None:
+            netdev = 'rm2-usb' if self.rm2_socket_port is not None or self.rm2_usb_ssh_port is not None or self.rm2_usb_service_forwards is not None else 'usb-lab'
+            argv+=['-object',f'filter-dump,id=usb-pcap,netdev={netdev},file={self.artifacts}/usb.pcap']
         if self.wifi_ap:
             argv+=['-object',f'filter-dump,id=wifi-pcap,netdev=wifi-lab,file={self.artifacts}/wifi.pcap']
         self._stderr=(self.artifacts/'qemu-stderr.log').open('wb')
@@ -520,11 +637,10 @@ echo 'Native RPMB authenticated data, two-block read, monotonic counter and wron
                 try:self.guest_run('echo off > /sys/power/autosleep',timeout=30)
                 except Exception:pass
 
-    @staticmethod
-    def _absolute(x,y):
-        if not (0<=x<WIDTH and 0<=y<HEIGHT): raise ValueError('coordinate outside panel')
-        return [{'type':'abs','data':{'axis':'x','value':round(x*32767/(WIDTH-1))}},
-                {'type':'abs','data':{'axis':'y','value':round(y*32767/(HEIGHT-1))}}]
+    def _absolute(self,x,y):
+        if not (0<=x<self.width and 0<=y<self.height): raise ValueError('coordinate outside panel')
+        return [{'type':'abs','data':{'axis':'x','value':round(x*32767/(self.width-1))}},
+                {'type':'abs','data':{'axis':'y','value':round(y*32767/(self.height-1))}}]
 
     @staticmethod
     def _btn(down): return {'type':'btn','data':{'button':'left','down':down}}

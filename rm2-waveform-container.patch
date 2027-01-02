@@ -1,0 +1,55 @@
+--- a/eink_emulator/images/remarkable.py
++++ b/eink_emulator/images/remarkable.py
+@@ -261,6 +261,20 @@
+     return "".join(lines)
+ 
+ 
++def rm2_waveform_from_archive(collection: Path) -> tuple[str, bytes]:
++    """Select the exact ED103TC2M1 factory WBF, never another panel type."""
++    name = "320_R259_AFAB21_ED103TC2M1_TC.wbf"
++    with tarfile.open(collection, mode="r:*") as archive:
++        matches = [member for member in archive if Path(member.name).name == name]
++        if (len(matches) != 1 or not matches[0].isfile()
++                or not 0 < matches[0].size <= 2 * MIB):
++            raise ValueError(f"Missing, duplicate, or invalid reMarkable 2 waveform {name}")
++        data = archive.extractfile(matches[0]).read()
++        if len(data) != matches[0].size:
++            raise ValueError("Truncated reMarkable 2 waveform")
++        return name, data
++
++
+ def build(output: Path, artifacts: dict[str, Path], *, model: str = "remarkable1") -> None:
+     validate_firmware(artifacts)
+     rm2 = model == "remarkable2"
+@@ -303,17 +317,20 @@
+         )
+     factory_files = {}
+     if rm2:
+-        collection = output.with_name("waveforms.tar.gz")
+-        dump_file(prepared, "/usr/share/remarkable/waveforms.tar.gz", collection)
+-        # The emulated ED103TC2M1 panel uses the corresponding factory WBF.
+-        # Real devices keep one selected waveform, rather than the OTA bundle.
+-        waveform_name = "320_R259_AFAB21_ED103TC2M1_TC.wbf"
+-        with tarfile.open(collection) as archive:
+-            for member in archive:
+-                if member.isfile() and Path(member.name).name == waveform_name:
+-                    factory_files[Path(member.name).name] = archive.extractfile(member).read()
+-        if not factory_files:
+-            raise ValueError(f"reMarkable 2 firmware is missing {waveform_name}")
++        # The stock OTA changed its compression container, not the selected
++        # ED103TC2M1 panel waveform. Exactly one recognized archive is allowed.
++        collections = []
++        for name in ("waveforms.tar.gz", "waveforms.tar.xz"):
++            collection = output.with_name(name)
++            try:
++                dump_file(prepared, "/usr/share/remarkable/" + name, collection)
++            except ValueError:
++                continue
++            collections.append(collection)
++        if len(collections) != 1:
++            raise ValueError("Missing or ambiguous reMarkable 2 waveform archive")
++        name, waveform = rm2_waveform_from_archive(collections[0])
++        factory_files[name] = waveform
+     else:
+         waveform = output.with_name("waveform.bin")
+         dump_file(prepared, "/lib/firmware/imx/epdc/epdc_ES103CS1.fw", waveform)
