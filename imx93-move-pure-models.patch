@@ -14178,10 +14178,10 @@ index 0000000000000000000000000000000000000000..20e9f59254b2853dfb3e35d8488be2df
 +    run(p.parse_args())
 diff --git a/tests/guest/run-imx93-stock-usb-ecm.py b/tests/guest/run-imx93-stock-usb-ecm.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..a6fe95d800dc080df07b0e1a2be26eb4050bc28b
+index 0000000000000000000000000000000000000000..77052b35e60356a71fa7512ed36de7fe1eba186c
 --- /dev/null
 +++ b/tests/guest/run-imx93-stock-usb-ecm.py
-@@ -0,0 +1,202 @@
+@@ -0,0 +1,234 @@
 +#!/usr/bin/env python3
 +# SPDX-License-Identifier: GPL-2.0-or-later
 +"""Original Move/Pure USB gadget script and real isolated packet evidence.
@@ -14221,6 +14221,17 @@ index 0000000000000000000000000000000000000000..a6fe95d800dc080df07b0e1a2be26eb4
 +                if "error" in result:raise RuntimeError(result)
 +        rpc("qmp_capabilities")
 +        return rpc(action,args)
++
++
++def wait_actual_host_ready(check,deadline,clock=time.monotonic,sleep=time.sleep):
++    """Return only an actual positive state, bounded polling otherwise."""
++    while True:
++        if check() is True:
++            return True
++        remaining=deadline-clock()
++        if remaining<=0:
++            return False
++        sleep(min(0.05,remaining))
 +
 +
 +def run(a):
@@ -14287,18 +14298,39 @@ index 0000000000000000000000000000000000000000..a6fe95d800dc080df07b0e1a2be26eb4
 +            result["stock_role_after_setup"]=[x.decode(errors="replace") for x in re.findall(rb"\r\nUSB_ROLE_AFTER=([^\r\n]+)",raw)]
 +            result["stock_udc_after_setup"]=[x.decode(errors="replace") for x in re.findall(rb"\r\nUDC_STATE_AFTER=([^\r\n]+)",raw)]
 +            result["original_script_returned_zero"]=b"\r\nORIGINAL_GADGET_SCRIPT_RC=0\r\n" in raw
-+            if (b"\r\nSOC_SERIAL_SOURCE_PRESENT\r\n" not in raw or
-+                not result["original_script_returned_zero"] or
-+                not any(role.endswith(":device") for role in result["stock_role_after_setup"]) or
-+                not any(state.endswith(":configured") for state in result["stock_udc_after_setup"]) or
-+                result["runtime_after_setup"]["ecm-bus-resets"]<1 or
-+                result["runtime_after_setup"]["ecm-setup-packets"]<1):
-+                raise RuntimeError("original stock USB control/enumeration gate failed")
++            result["stock_soc_source_present"]=b"\r\nSOC_SERIAL_SOURCE_PRESENT\r\n" in raw
++            result["stock_role_device"]=any(role.endswith(":device") for role in result["stock_role_after_setup"])
++            result["stock_udc_configured"]=any(state.endswith(":configured") for state in result["stock_udc_after_setup"])
++            for predicate,reason in (
++                (result["stock_soc_source_present"],"stock-soc-source-absent"),
++                (result["original_script_returned_zero"],"stock-gadget-script-failed"),
++                (result["stock_role_device"],"stock-role-not-device"),
++                (result["stock_udc_configured"],"stock-udc-not-configured"),
++                (result["runtime_after_setup"]["ecm-bus-resets"]>=1,"no-actual-bus-reset"),
++                (result["runtime_after_setup"]["ecm-setup-packets"]>=1,"no-actual-setup-packets"),
++            ):
++                if not predicate:
++                    result["control_failure"]=reason
++                    raise RuntimeError("original stock USB control/enumeration gate failed")
++            # Linux reports UDC configured at SET_CONFIGURATION; the
++            # virtual host must still await the actual subsequent
++            # interface/packet-filter control status completion. A
++            # fast guest may print its configured UDC before this
++            # final host transition. Poll real state, never force it.
++            args={"path":"/machine/soc/usb1","property":"ecm-host-configured"}
++            control_deadline=min(deadline,time.monotonic()+5)
++            configured=wait_actual_host_ready(lambda:qmp(path,"qom-get",args),control_deadline)
++            result["actual_host_configured_after_wait"]=configured
++            if not configured:
++                result["control_failure"]="actual-host-not-configured"
++                raise RuntimeError("actual host control status did not complete")
 +            mac=qmp(path,"qom-get",{"path":"/machine/soc/usb1","property":"ecm-host-mac"})
-+            configured=qmp(path,"qom-get",{"path":"/machine/soc/usb1","property":"ecm-host-configured"})
 +            guest_mac=re.search(rb"\r\nNATIVE_ECM_MAC=([0-9a-fA-F:]+)\r\n",raw)
-+            if (not configured or not re.fullmatch(r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}",mac) or
-+                not guest_mac or guest_mac.group(1).decode().lower()!=mac.lower()):
++            result["actual_descriptor_mac_valid"]=bool(re.fullmatch(r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}",mac))
++            result["stock_mac_marker_present"]=bool(guest_mac)
++            result["actual_descriptor_mac_matches"]=bool(guest_mac and guest_mac.group(1).decode().lower()==mac.lower())
++            if not (result["actual_descriptor_mac_valid"] and result["actual_descriptor_mac_matches"]):
++                result["control_failure"]="stock-vs-actual-descriptor-mac-mismatch"
 +                raise RuntimeError("actual descriptor-driven native host MAC/configuration missing")
 +            result["stock_usb_gadget_control"]="pass-exact-stock-diagnostic"
 +            # Native guest's own gadget advertised this exact MAC. It is
@@ -14794,6 +14826,39 @@ index 0000000000000000000000000000000000000000..ed10e679d0224946ac0533e32dd642a3
 +    except ValueError:pass
 +    else:raise AssertionError("unknown/ambiguous policy accepted")
 +print("PASS exact stock USB policy and five rejection cases")
+diff --git a/tests/guest/test-imx93-usb-ready.py b/tests/guest/test-imx93-usb-ready.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd628eb91bf935fd94221806e9b57106503b3b5e
+--- /dev/null
++++ b/tests/guest/test-imx93-usb-ready.py
+@@ -0,0 +1,27 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Bounded host readiness predicate tests (synthetic QMP results)."""
++from pathlib import Path
++import runpy
++
++wait=runpy.run_path(str(Path(__file__).with_name("run-imx93-stock-usb-ecm.py")))["wait_actual_host_ready"]
++
++def run(values,limit):
++    now=[0.0];calls=[0]
++    def clock():return now[0]
++    def sleep(duration):
++        assert 0<duration<=0.05
++        now[0]+=duration
++    def read():
++        i=calls[0];calls[0]+=1
++        return values[min(i,len(values)-1)]
++    return wait(read,limit,clock,sleep),calls[0],now[0]
++
++assert run([True],1)==(True,1,0.0)
++ok,calls,elapsed=run([False,False,True],1)
++assert ok and calls==3 and elapsed==0.1
++ok,calls,elapsed=run([False],0.11)
++assert not ok and calls==4 and elapsed==0.11
++ok,calls,elapsed=run(["true",1,None],0.11)
++assert not ok and calls==4 and elapsed==0.11
++print("PASS exact positive readiness, delayed completion, deadline and invalid values")
 diff --git a/tests/guest/verify-imx93-kms-ppm.py b/tests/guest/verify-imx93-kms-ppm.py
 new file mode 100644
 index 0000000000000000000000000000000000000000..5ea3d8aab9cb9242b2ab28c544bb49bfcd0efe97

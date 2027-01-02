@@ -183,8 +183,14 @@ def main(a):
                     u=json.loads(usb.read_text())
                     row["usb"]={k:u.get(k) for k in ("stock_address_prefix","stock_ip_up",
                         "stock_carrier","controller_counters","arp_replies","icmp_roundtrips",
-                        "independent_pcap")}
-                    row["usb"]["actual_setup_packets"]=u.get("runtime_after_setup",{}).get("ecm-setup-packets")
+                        "independent_pcap","original_script_returned_zero","stock_soc_source_present",
+                        "stock_role_device","stock_udc_configured","actual_host_configured_after_wait",
+                        "actual_descriptor_mac_valid","stock_mac_marker_present",
+                        "actual_descriptor_mac_matches","control_failure")}
+                    runtime=u.get("runtime_after_setup",{})
+                    row["usb"]["actual_setup_packets"]=runtime.get("ecm-setup-packets")
+                    row["usb"]["actual_bus_resets"]=runtime.get("ecm-bus-resets")
+                    row["usb"]["actual_host_configured_at_initial_sample"]=runtime.get("ecm-host-configured")
                 row["result"]="pass-exact-stock-diagnostic" if (
                     rc==0 and all(row["gates"][g]=="pass" for g in REQUIRED)) else "native-gate-failed"
             except Exception as e:
