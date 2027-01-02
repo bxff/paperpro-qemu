@@ -1,0 +1,225 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "original_swu_sha256": "40f4b69ff4b546a9177b44e0f1b00e0e7bdc1b9694398b00b4fbca6301181ac2",
+  "stock_xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+  "native_mac_apple_silicon": true,
+  "qt": {
+    "home_native_nodes": 11,
+    "editor_native_nodes": 41,
+    "native_saved_reopened_ink_sha256": "561a62da1d050d6f4c6d8f38f24c261e069434dc34e8767d30249595d4167919"
+  },
+  "panel": {
+    "factory_wbf_sha256": "dd79b39c0e026d3af863b64563df339be4c5a3e0744743f7e70ad728bd034e77",
+    "modes": 8,
+    "temperature_bins": 14,
+    "verified_tables": 112,
+    "unique_tables": 79,
+    "phases_min": 10,
+    "phases_max": 159,
+    "cases": [
+      {
+        "case": "rm2-3271-qt-editor-stable",
+        "clock": "icount2",
+        "blank_canvas_rect": [
+          520,
+          1100,
+          800,
+          680
+        ],
+        "blank_canvas": {
+          "pixels": 544000,
+          "dark_pixels": 7425,
+          "black_pixels": 5807,
+          "nonwhite_pixels": 18096,
+          "min": 0,
+          "mean": 249.58473529411765
+        },
+        "screenshot_sha256": "34df4bc666a8dd9d920fd5bcae7cb95f040bd48b72d65c41f40514becc68e7ce",
+        "stable_samples": 4,
+        "active_frames": 360,
+        "guest_quiet_seconds": 5.950000000000017,
+        "host_quiet_seconds": 6.140779457999088
+      },
+      {
+        "case": "rm2-3271-panel-settled-actions",
+        "clock": "icount2",
+        "blank_canvas_rect": [
+          520,
+          1100,
+          800,
+          680
+        ],
+        "blank_canvas": {
+          "pixels": 544000,
+          "dark_pixels": 1863,
+          "black_pixels": 1617,
+          "nonwhite_pixels": 61468,
+          "min": 0,
+          "mean": 250.37957536764705
+        },
+        "screenshot_sha256": "d5bc8a1d0a691f402f42e4f1f8e5e0b9d47e9424071d96ecb7a6312fc74c4c42",
+        "stable_samples": 3,
+        "active_frames": 393,
+        "guest_quiet_seconds": 4.170000000000016,
+        "host_quiet_seconds": 4.30690549999963,
+        "source_frames": 736,
+        "sampled_pixels": 12,
+        "pixels_with_complete_lut_match": 3,
+        "linear_replay_exact": 12
+      },
+      {
+        "case": "rm2-3271-panel-icount1",
+        "clock": "icount1",
+        "blank_canvas_rect": [
+          520,
+          1100,
+          800,
+          680
+        ],
+        "blank_canvas": {
+          "pixels": 544000,
+          "dark_pixels": 0,
+          "black_pixels": 0,
+          "nonwhite_pixels": 0,
+          "min": 255,
+          "mean": 255.0
+        },
+        "screenshot_sha256": "d37d7ae4931b193dbc3e8f73a20b8e107fb8812bf613af27128b458c0ee4cc22",
+        "stable_samples": 4,
+        "active_frames": 367,
+        "guest_quiet_seconds": 5.530000000000001,
+        "host_quiet_seconds": 6.225390999999945,
+        "source_frames": 561,
+        "sampled_pixels": 12,
+        "pixels_with_complete_lut_match": 12,
+        "linear_replay_exact": 12
+      },
+      {
+        "case": "rm2-3271-panel-final-confirm",
+        "clock": "icount1",
+        "blank_canvas_rect": [
+          520,
+          1100,
+          800,
+          680
+        ],
+        "blank_canvas": {
+          "pixels": 544000,
+          "dark_pixels": 0,
+          "black_pixels": 0,
+          "nonwhite_pixels": 0,
+          "min": 255,
+          "mean": 255.0
+        },
+        "screenshot_sha256": "e4e88413c9fc822edd32f586ca31bff70408f63ce10600f7b5f75e8810a18278",
+        "stable_samples": 4,
+        "active_frames": 426,
+        "guest_quiet_seconds": 5.1699999999999875,
+        "host_quiet_seconds": 6.1482012500000565,
+        "settled_actions": false,
+        "saved_reopened_ink_sha256": "df714b1b98ea73fafcb0fe3cc9d89c4c6fcb3429282f1096dd5ce346ee011fe9"
+      }
+    ],
+    "remaining": "one repeat icount1 run stalled before login; two corrected blank canvas cases passed including default no-settle repeat; physical optical fidelity not qualified"
+  },
+  "wifi": [
+    {
+      "case": "rm2-3271-wifi-strict-irq",
+      "status": "association-passed",
+      "native_sdio": [
+        "0x02d0",
+        "0xa9bf",
+        "0x02d0",
+        "0xa9bf"
+      ],
+      "exact_firmware": [
+        {
+          "bytes": 636847,
+          "sha256": "c0d970e5a1d27b7c7461440c57799ddc096d5f7bcff07b95ef90f9d82479771b"
+        }
+      ],
+      "exact_clm": [
+        {
+          "bytes": 1349,
+          "sha256": "5bfcb8a6638ef69cdb92616164cfda0df4abed394cbc33367a398b0cab6af99a"
+        }
+      ],
+      "stock_wlan0_present": true,
+      "wpa_state": "COMPLETED",
+      "frequency_mhz": 2412,
+      "scope": "isolated open FullMAC protocol model, not RF"
+    },
+    {
+      "case": "rm2-3271-wifi-latched",
+      "status": "association-passed",
+      "native_sdio": [
+        "0x02d0",
+        "0xa9bf",
+        "0x02d0",
+        "0xa9bf"
+      ],
+      "exact_firmware": [
+        {
+          "bytes": 636847,
+          "sha256": "c0d970e5a1d27b7c7461440c57799ddc096d5f7bcff07b95ef90f9d82479771b"
+        }
+      ],
+      "exact_clm": [
+        {
+          "bytes": 1349,
+          "sha256": "5bfcb8a6638ef69cdb92616164cfda0df4abed394cbc33367a398b0cab6af99a"
+        }
+      ],
+      "stock_wlan0_present": true,
+      "wpa_state": "COMPLETED",
+      "frequency_mhz": 2412,
+      "scope": "isolated open FullMAC protocol model, not RF"
+    }
+  ],
+  "limits": "No physical latency, RF performance, secure provisioning or all firmware-version claims. No raw vendor waveform or firmware bytes included.",
+  "wifi_network": {
+    "status": "native-network-passed",
+    "complete_dhcp_dora_transactions": 3,
+    "ethernet_frames": 83,
+    "icmp_roundtrips": 6,
+    "loopback_http_responses": 2,
+    "all_http_clients_loopback": true,
+    "native_reassociation": true,
+    "native_dhcp_leases": 2,
+    "slirp_version": "4.7.0",
+    "slirp_commit": "26be815b86e8d49add8c9a8b320239b9594ff03d",
+    "scope": "restricted synthetic isolated network"
+  },
+  "usb_ssh": {
+    "status": "pass",
+    "model": "remarkable-2",
+    "firmware": "3.27.1.0",
+    "steps": [
+      {
+        "name": "stock guest booted",
+        "passed": true
+      },
+      {
+        "name": "stock USB Ethernet ready",
+        "passed": true
+      },
+      {
+        "name": "ephemeral stock Dropbear key pinned from UART",
+        "passed": true
+      },
+      {
+        "name": "authenticated host SSH reached original stock guest",
+        "passed": true
+      },
+      {
+        "name": "unapproved key rejected",
+        "passed": true
+      },
+      {
+        "name": "guest shut down cleanly",
+        "passed": true
+      }
+    ]
+  }
+}

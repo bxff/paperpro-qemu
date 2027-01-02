@@ -132,7 +132,7 @@ def run_step(vm,step):
             path=vm.screenshot(step['file']);stats=roi_stats(path,step['rect'])
             ok=all(stats[k]>=v for k,v in step.get('min',{}).items()) and all(stats[k]<=v for k,v in step.get('max',{}).items())
             if 'screen_min' in step:
-                full=roi_stats(path,[0,0,1620,2160]);ok=ok and all(full[k]>=v for k,v in step['screen_min'].items())
+                full=roi_stats(path,[0,0,vm.width,vm.height]);ok=ok and all(full[k]>=v for k,v in step['screen_min'].items())
                 stats['screen']=full
             count=count+1 if ok else 0
             if count>=step.get('stable_samples',1):return stats

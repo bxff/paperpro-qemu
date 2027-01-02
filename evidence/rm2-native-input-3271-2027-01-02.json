@@ -1,0 +1,49 @@
+{
+  "pen": {
+    "events": 36,
+    "pressure": [
+      1234,
+      3210,
+      2080
+    ],
+    "stock_tilt": [
+      [
+        -1200,
+        2300
+      ],
+      [
+        3400,
+        -4500
+      ]
+    ],
+    "eraser_and_release": true,
+    "invalid_controls_rejected": true
+  },
+  "touch": {
+    "frames": 5,
+    "simultaneous_tracking_ids": {
+      "0": 0,
+      "1": 1
+    },
+    "retained_tracking_id": {
+      "1": 1
+    },
+    "final_release": true
+  },
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "original_swu_sha256": "40f4b69ff4b546a9177b44e0f1b00e0e7bdc1b9694398b00b4fbca6301181ac2",
+  "scope": "actual stock Linux evdev from modeled Wacom and Parade I2C/IRQ; synthetic input, not physical pressure/tilt timing or optical fidelity",
+  "source_patch_sha256": "01ee52ef0c83f88c41035173f322564c0128728e9527ac6897c49d3d14aab070",
+  "capture_sha256": {
+    "pen.raw": "4e7ff41896e54c37877ccd5fb1cb8440a96f1d30d96df842d09875666a95547a",
+    "touch.raw": "a86b55cd9752ea07d5b1ffc3c933e5156c410758f5084a2741e2bd8802c19e85"
+  },
+  "runtime_candidate_sha256": {
+    "hw/i2c/wacom_emr.c": "5b3a61ea378b256fc5e218e035ac0692b165e99c6aca1746468bfb5323c5b641",
+    "include/hw/i2c/wacom_emr.h": "b173c8e16a7762bb8bd59e4e97ab1636c909cbf38d2b1d17e8e2fe91d512e1fe",
+    "hw/i2c/cyttsp5.c": "ef81251a5413ce7a229462a8dde04d6ea7e85b25ffa04aba66f70d4602b78899",
+    "include/hw/i2c/cyttsp5.h": "ac7941372f28f9477c8b3dbc4ff9f0fa6430f530f585667a34888341a0c3b977",
+    "hw/input/remarkable-input.c": "6c4ea7726b9ac74839cd05a7e964f263a1a1abcb8490f4cb39af3eae385c4264"
+  }
+}

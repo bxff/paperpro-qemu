@@ -1,0 +1,230 @@
+{
+  "model": "remarkable-2",
+  "version": "3.0.4.1305",
+  "package_format": "CrAU v1 full",
+  "official_object_key": "omaha/rm2/3.0.4.1305_reMarkable2-tdwbuIzhYP-.signed",
+  "outer_sha256": "dbfa0ae483b0f9fe4b8f96a809b05c95615e294607af600fc3dc75b01a2ed8ab",
+  "rootfs_bytes": 283115520,
+  "rootfs_sha256": "bfb1d25c47f0beef70f461942f575cea79c3e53608575f95574c267f3547e8ee",
+  "rootfs_replace_operations": 270,
+  "embedded_rootfs_manifest_sha256_verified": true,
+  "native_stock_sync_executable": "/usr/bin/sync",
+  "native_stock_sync_executable_bytes": 1452356,
+  "native_stock_sync_executable_sha256": "a9dd1152f47c2dc8f0c775b325602adbfc0648ac089fb1bcccb6d0c4181c31f0",
+  "native_stock_service": "sync.service",
+  "original_contract": {
+    "execute": [
+      "s",
+      "s",
+      "s",
+      "as",
+      "s"
+    ],
+    "documentFinished": [
+      "s",
+      "as"
+    ],
+    "releaseEntryLock": [
+      "s"
+    ],
+    "isSyncingChanged": [
+      "b"
+    ]
+  },
+  "reviewed_weft_sha": "397bd0004900847f7656fc4d646f463d8eda87a5",
+  "classification": "outside current supported Legacy and Current profiles; static stock contract inspection only",
+  "native_boot": "not yet attempted",
+  "native_weft": "not yet attempted; current daemon rejects unrecognized interface, no bypass",
+  "representative_3_11_2_5": {
+    "official_object_key": "omaha/rm2/3.11.2.5_reMarkable2-qLFGoqPtPL.signed",
+    "outer_sha256": "a86afd842c6f1e5b33f4bbc10ec8360ce1789ab1c6caef75324619e0ab859cdb",
+    "rootfs_sha256": "cd25ff57b470d3cc0858d44716f766c9509773c092e22de3cbe52173a0b66705",
+    "rootfs_bytes": 283115520,
+    "rootfs_replace_operations": 270,
+    "native_stock_sync_executable": "/usr/bin/rm-sync",
+    "native_stock_service": "rm-sync.service",
+    "native_stock_sync_executable_sha256": "4727fcac0403bb49be3940022a6e4bfc40945a2b8e22571d6deda728536e56c0",
+    "original_contract": {
+      "execute": [
+        "s",
+        "a(asasasb)"
+      ],
+      "documentFinished": [
+        "s",
+        "as"
+      ],
+      "releaseEntryLock": [
+        "s"
+      ],
+      "isSyncingChanged": [
+        "b"
+      ]
+    },
+    "classification": "outside current supported Legacy and Current profiles; static original contract only",
+    "native_boot": "not tested",
+    "native_weft": "not tested"
+  },
+  "representative_3_27_1_0": {
+    "native_stock_sync_executable": "/usr/bin/rm-sync",
+    "native_stock_sync_executable_sha256": "35416c554dc09450e3e7dafe1247419ea0babd3079e7478745d7e2efe6fe2f9d",
+    "original_contract": {
+      "execute": [
+        "s",
+        "(asasasb)"
+      ],
+      "documentFinished": [
+        "(ay)",
+        "a(ay)",
+        "a(ay)"
+      ],
+      "releaseEntryLock": [
+        "s"
+      ],
+      "isSyncingChanged": [
+        "b"
+      ]
+    },
+    "classification": "matches reviewed Legacy profile by original static XML contract; actual native preflight pending"
+  },
+  "reviewed_armv7_release": {
+    "source_archive_sha256": "9be8a5806bdb5a8c5da2c31891dd46623f10f1d6842561c768988934800ce1df",
+    "sha": "397bd0004900847f7656fc4d646f463d8eda87a5",
+    "rustc": "1.97.1",
+    "cargo_zigbuild": "0.20.1",
+    "zig": "0.15.2",
+    "target": "armv7-unknown-linux-musleabihf",
+    "flags": [
+      "--locked",
+      "--no-default-features",
+      "--release"
+    ],
+    "elf_sha256": "521cb8fdf55ba6ffe5807f14f24b8165200e7bfdc37b64301b4af646abf035e6",
+    "elf_bytes": 10450656,
+    "elf_flags": "0x05000400",
+    "static_no_interp": true,
+    "build_seconds_reported": 187
+  },
+  "latest_static_profiles": {
+    "e0e5c17c0ba8af673265d937085cb40a8e1391b363a2d02261008e54d5be28c7": {
+      "aliases": [
+        {
+          "version": "3.29.2.1",
+          "channel": "beta",
+          "key": "beta/remarkable-production-image-3.29.2.1-rm2-public.swu"
+        },
+        {
+          "version": "3.29.2.1",
+          "channel": "stable",
+          "key": "remarkable-production-image-3.29.2.1-rm2-public.swu"
+        }
+      ],
+      "firmware_sha256": "e0e5c17c0ba8af673265d937085cb40a8e1391b363a2d02261008e54d5be28c7",
+      "authoritative_native_preflight": "not-run",
+      "native_sync": "not-run",
+      "outer_sha256": "e0e5c17c0ba8af673265d937085cb40a8e1391b363a2d02261008e54d5be28c7",
+      "rootfs_sha256": "22dd8b8b2c1dac9c6f30127ed33baf210c03befe241bb6701d439e0661876e9d",
+      "rootfs_bytes": 283115520,
+      "rootfs_digest_source": "locally derived from exact archived original",
+      "classification": "static-only",
+      "native_preflight": "not-run",
+      "stock_candidates": [
+        {
+          "service": "rm-sync.service",
+          "executable": "/usr/bin/rm-sync",
+          "executable_sha256": "9a21998b536a979ca0a9a8060bfc6e63c4999a7a61889f462bb9f1449bc27d3d",
+          "bytes": 3828696,
+          "expected_xml_profile": "current",
+          "interfaces_found": 1,
+          "selected_signatures": [
+            {
+              "execute": [
+                [
+                  "(asasasb)"
+                ]
+              ],
+              "releaseEntryLock": [
+                [
+                  "(ay)"
+                ]
+              ],
+              "documentFinished": [
+                [
+                  "(ay)",
+                  "a(ay)",
+                  "a(ay)"
+                ]
+              ],
+              "isSyncingChanged": []
+            }
+          ]
+        }
+      ],
+      "reviewed_weft_expected_profile": "current",
+      "status": "static-classified"
+    },
+    "0566f14f212c7711ca0676559e256eb552db21c5d16ae8e35b18c01083bcb1fe": {
+      "aliases": [
+        {
+          "version": "3.30.0.121",
+          "channel": "beta",
+          "key": "beta/remarkable-production-image-3.30.0.121-rm2-public.swu"
+        }
+      ],
+      "firmware_sha256": "0566f14f212c7711ca0676559e256eb552db21c5d16ae8e35b18c01083bcb1fe",
+      "authoritative_native_preflight": "not-run",
+      "native_sync": "not-run",
+      "outer_sha256": "0566f14f212c7711ca0676559e256eb552db21c5d16ae8e35b18c01083bcb1fe",
+      "rootfs_sha256": "bf63cf560fc1d0f062babd66ab9ff6abbdfb3bff421dd9526c4a603d17abc941",
+      "rootfs_bytes": 283115520,
+      "rootfs_digest_source": "locally derived from exact archived original",
+      "classification": "static-only",
+      "native_preflight": "not-run",
+      "stock_candidates": [
+        {
+          "service": "rm-sync.service",
+          "executable": "/usr/bin/rm-sync",
+          "executable_sha256": "794a324a0d25ddf55a8bf3eb09b60321ba31804f0b98cb63507bb3157b1e262d",
+          "bytes": 3690908,
+          "expected_xml_profile": "unsupported",
+          "interfaces_found": 1,
+          "selected_signatures": [
+            {
+              "execute": [
+                [
+                  "(asasasbi)"
+                ]
+              ],
+              "releaseEntryLock": [
+                [
+                  "(ay)"
+                ]
+              ],
+              "documentFinished": [
+                [
+                  "(ay)",
+                  "a(ay)",
+                  "a(ay)"
+                ]
+              ],
+              "isSyncingChanged": []
+            }
+          ]
+        }
+      ],
+      "reviewed_weft_expected_profile": "unsupported",
+      "status": "static-classified"
+    }
+  },
+  "legacy_wait_history": {
+    "initial_public_release": "5d552473fc079cf7a07e4fefbfdf9e151095aa21",
+    "initial_waits_ms": [
+      100,
+      50,
+      50
+    ],
+    "current_profile_added_at": "9cf702aa73a36744b30260f9bde6c0860e79dca4",
+    "current_profile_pr": "https://github.com/bxff/weft/pull/90",
+    "signature_classifier_introduced_at": "cf542833fdd4267b6fc3affb244d297a541a51c2",
+    "reason_for_legacy_waits": "not explained in initial public source; preserved when Current profile added"
+  }
+}

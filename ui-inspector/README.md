@@ -4,14 +4,22 @@ The stock QML tree supplies visible text, enabled state, roles and native
 bounds; the action resolver uses ordinary touchscreen input. Screenshots remain
 useful for visual assertions, not finding controls. No page-specific map.
 
-In a synthetic Paper Pro guest, the optional tested developer profile uses a
-minimal ARM64 helper to enable Qt's public debugger ABI and starts the stock
+In a synthetic Paper Pro or reMarkable 2 guest, the optional tested developer
+profile uses a minimal matching ARM64 or ARMv7 helper to enable Qt's public debugger ABI and starts the stock
 editor through the dynamic loader's `--preload` option. Do not export
 `LD_PRELOAD`: it may break child processes. The profile must remain temporary
 (`/run/systemd/system`), bind Qt debugger to **127.0.0.1 only**, and be removed
 before ordinary operation. The Qt debug protocol itself is privileged; never
 expose it on a network. The client accepts only a fixed read-only UI projection,
 not arbitrary QML expressions, and rejects stale or disabled target IDs.
+
+RM2 3.27.1.0 was qualified on a native Apple Silicon-hosted ARM guest.
+Build the source-only helper with `./ui-inspector/build.sh armv7` (GNU armhf
+binutils), then use `ci/native-ui-case.py --model remarkable-2`. The generic
+native tree is independent of the panel scanout. For display evidence the
+RM2 smoke observes actual active LCDIF drive counts and exact screenshot
+hashes while guest and host time advance; it retains transitional frames
+separately from stable frames. This is not optical hardware qualification.
 
 For a future physically validated integration, use the existing `weft-tablet`
 SSH alias and native touch helper. `weft_backend.py` is a pre-integration adapter

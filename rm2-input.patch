@@ -1,0 +1,604 @@
+--- a/hw/i2c/wacom_emr.c
++++ b/hw/i2c/wacom_emr.c
+@@ -6,6 +6,8 @@
+  * SPDX-License-Identifier: GPL-2.0-or-later
+  */
+ #include "qemu/osdep.h"
++#include "qapi/error.h"
++#include "qapi/visitor.h"
+ #include "hw/i2c/wacom_emr.h"
+ #include "hw/core/irq.h"
+ #include "hw/core/qdev-properties.h"
+@@ -156,6 +158,10 @@
+     uint8_t report_rate;
+     bool sending, reading, response_input;
+     WacomPenSample samples[WACOM_PEN_QUEUE];
++    int16_t sample_tilt_x[WACOM_PEN_QUEUE], sample_tilt_y[WACOM_PEN_QUEUE];
++    uint16_t pen_pressure;
++    int16_t pen_tilt_x, pen_tilt_y;
++    bool pen_inverted;
+     uint8_t sample_head, sample_count, input_flags;
+     bool reset_level;
+     bool asleep;
+@@ -186,12 +192,15 @@
+     stw_le_p(s->response + 4, sample->x);
+     stw_le_p(s->response + 6, sample->y);
+     stw_le_p(s->response + 8, sample->pressure);
++    stw_le_p(s->response + 11, s->sample_tilt_x[s->sample_head]);
++    stw_le_p(s->response + 13, s->sample_tilt_y[s->sample_head]);
+     qemu_set_irq(s->pen_detect, !(sample->flags & 0x20));
+     qemu_set_irq(s->irq, 0);
+ }
+ 
+ static void wacom_queue_input(WacomEMRState *s, uint16_t x, uint16_t y,
+-                               uint16_t pressure, uint8_t flags)
++                               uint16_t pressure, uint8_t flags,
++                               int16_t tilt_x, int16_t tilt_y)
+ {
+     unsigned tail;
+     if (s->asleep || !s->reset_level) {
+@@ -201,6 +210,8 @@
+         tail = (s->sample_head + s->sample_count - 1) % WACOM_PEN_QUEUE;
+         if (s->samples[tail].flags == flags) {
+             s->samples[tail] = (WacomPenSample) { x, y, pressure, flags };
++            s->sample_tilt_x[tail] = tilt_x;
++            s->sample_tilt_y[tail] = tilt_y;
+             return;
+         }
+     }
+@@ -209,11 +220,14 @@
+     }
+     tail = (s->sample_head + s->sample_count++) % WACOM_PEN_QUEUE;
+     s->samples[tail] = (WacomPenSample) { x, y, pressure, flags };
++    s->sample_tilt_x[tail] = tilt_x;
++    s->sample_tilt_y[tail] = tilt_y;
+     wacom_deliver_input(s);
+ }
+ 
+-void wacom_emr_set_input(DeviceState *dev, uint16_t x, uint16_t y,
+-                         uint16_t pressure, bool proximity, bool eraser)
++static void wacom_set_input_full(DeviceState *dev, uint16_t x, uint16_t y,
++                                 uint16_t pressure, bool proximity, bool eraser,
++                                 int16_t tilt_x, int16_t tilt_y)
+ {
+     WacomEMRState *s = WACOM_EMR(dev);
+     uint8_t flags = (proximity ? 0x20 : 0) |
+@@ -221,15 +235,31 @@
+     bool entering = proximity && !(s->input_flags & 0x20);
+     /* Tool identity is latched by the Linux driver on proximity entry. */
+     if ((s->input_flags & 0x20) && ((s->input_flags ^ flags) & 8)) {
+-        wacom_queue_input(s, x, y, 0, 0);
++        wacom_queue_input(s, x, y, 0, 0, 0, 0);
+         entering = proximity;
+     }
+     if (pressure && (entering || !(s->input_flags & 5))) {
+         /* Report the current position in hover before contact. */
+-        wacom_queue_input(s, x, y, 0, flags & ~5);
++        wacom_queue_input(s, x, y, 0, flags & ~5, tilt_x, tilt_y);
+     }
+     s->input_flags = flags;
+-    wacom_queue_input(s, x, y, pressure, flags);
++    wacom_queue_input(s, x, y, pressure, flags, tilt_x, tilt_y);
++}
++
++void wacom_emr_set_input(DeviceState *dev, uint16_t x, uint16_t y,
++                         uint16_t pressure, bool proximity, bool eraser)
++{
++    wacom_set_input_full(dev, x, y, pressure, proximity, eraser, 0, 0);
++}
++
++void wacom_emr_set_configured_input(DeviceState *dev, uint16_t x, uint16_t y,
++                                    bool down, bool proximity)
++{
++    WacomEMRState *s = WACOM_EMR(dev);
++    /* Values are controller coordinates and raw signed tilt. The RM2
++     * stock DT flips both tilt axes before emitting evdev events. */
++    wacom_set_input_full(dev, x, y, down ? s->pen_pressure : 0, proximity,
++                         s->pen_inverted, s->pen_tilt_x, s->pen_tilt_y);
+ }
+ 
+ static void wacom_response(WacomEMRState *s, const uint8_t *data, size_t len)
+@@ -394,7 +424,9 @@
+     if (s->command_len > sizeof(s->command) ||
+         s->response_len > sizeof(s->response) ||
+         s->response_pos > s->response_len ||
+-        s->sample_head >= WACOM_PEN_QUEUE || s->sample_count > WACOM_PEN_QUEUE) {
++        s->sample_head >= WACOM_PEN_QUEUE || s->sample_count > WACOM_PEN_QUEUE ||
++        s->pen_pressure > 4095 || s->pen_tilt_x < -9000 || s->pen_tilt_x > 9000 ||
++        s->pen_tilt_y < -9000 || s->pen_tilt_y > 9000) {
+         return -EINVAL;
+     }
+     qemu_set_irq(s->irq, !s->response_input);
+@@ -414,7 +446,7 @@
+ };
+ 
+ static const VMStateDescription wacom_vmstate = {
+-    .name = TYPE_WACOM_EMR, .version_id = 2, .minimum_version_id = 2,
++    .name = TYPE_WACOM_EMR, .version_id = 3, .minimum_version_id = 2,
+     .post_load = wacom_post_load,
+     .fields = (const VMStateField[]) {
+         VMSTATE_I2C_SLAVE(parent_obj, WacomEMRState),
+@@ -439,14 +471,76 @@
+         VMSTATE_UINT64(resets, WacomEMRState),
+         VMSTATE_UINT64(sleep_commands, WacomEMRState),
+         VMSTATE_UINT64(unsupported_commands, WacomEMRState),
++        VMSTATE_INT16_ARRAY_V(sample_tilt_x, WacomEMRState, WACOM_PEN_QUEUE, 3),
++        VMSTATE_INT16_ARRAY_V(sample_tilt_y, WacomEMRState, WACOM_PEN_QUEUE, 3),
++        VMSTATE_UINT16_V(pen_pressure, WacomEMRState, 3),
++        VMSTATE_INT16_V(pen_tilt_x, WacomEMRState, 3),
++        VMSTATE_INT16_V(pen_tilt_y, WacomEMRState, 3),
++        VMSTATE_BOOL_V(pen_inverted, WacomEMRState, 3),
+         VMSTATE_END_OF_LIST()
+     },
+ };
+ 
++static void wacom_get_pressure(Object *obj, Visitor *v, const char *name,
++                               void *opaque, Error **errp)
++{
++    uint16_t value = WACOM_EMR(obj)->pen_pressure;
++    visit_type_uint16(v, name, &value, errp);
++}
++static void wacom_set_pressure(Object *obj, Visitor *v, const char *name,
++                               void *opaque, Error **errp)
++{
++    uint16_t value;
++    if (!visit_type_uint16(v, name, &value, errp)) { return; }
++    if (value > 4095) {
++        error_setg(errp, "Wacom pressure must be 0..4095");
++        return;
++    }
++    WACOM_EMR(obj)->pen_pressure = value;
++}
++static void wacom_get_tilt(Object *obj, Visitor *v, const char *name,
++                           void *opaque, Error **errp)
++{
++    int16_t val = *(int16_t *)opaque;
++    visit_type_int16(v, name, &val, errp);
++}
++static void wacom_set_tilt(Object *obj, Visitor *v, const char *name,
++                           void *opaque, Error **errp)
++{
++    int16_t val;
++    if (!visit_type_int16(v, name, &val, errp)) { return; }
++    if (val < -9000 || val > 9000) {
++        error_setg(errp, "Wacom tilt must be -9000..9000");
++        return;
++    }
++    *(int16_t *)opaque = val;
++}
++static bool wacom_get_invert(Object *obj, Error **errp)
++{
++    return WACOM_EMR(obj)->pen_inverted;
++}
++static void wacom_set_invert(Object *obj, bool value, Error **errp)
++{
++    WacomEMRState *s = WACOM_EMR(obj);
++    if ((s->input_flags & 5) && value != s->pen_inverted) {
++        error_setg(errp, "Release Wacom pen before switching its tool");
++        return;
++    }
++    s->pen_inverted = value;
++}
+ static void wacom_init(Object *obj)
+ {
+     WacomEMRState *s = WACOM_EMR(obj);
+     s->reset_level = true;
++    s->pen_pressure = 3072;
++    object_property_add(obj, "pen-pressure", "uint16", wacom_get_pressure,
++                        wacom_set_pressure, NULL, NULL);
++    object_property_add(obj, "pen-tilt-x", "int16", wacom_get_tilt,
++                        wacom_set_tilt, NULL, &s->pen_tilt_x);
++    object_property_add(obj, "pen-tilt-y", "int16", wacom_get_tilt,
++                        wacom_set_tilt, NULL, &s->pen_tilt_y);
++    object_property_add_bool(obj, "pen-inverted", wacom_get_invert,
++                             wacom_set_invert);
+     qdev_init_gpio_out_named(DEVICE(obj), &s->irq, "irq", 1);
+     qdev_init_gpio_out_named(DEVICE(obj), &s->pen_detect, "pen-detect", 1);
+     qdev_init_gpio_in_named(DEVICE(obj), wacom_gpio_reset, "reset", 1);
+--- a/include/hw/i2c/wacom_emr.h
++++ b/include/hw/i2c/wacom_emr.h
+@@ -7,4 +7,6 @@
+ OBJECT_DECLARE_SIMPLE_TYPE(WacomEMRState, WACOM_EMR)
+ void wacom_emr_set_input(DeviceState *dev, uint16_t x, uint16_t y,
+                          uint16_t pressure, bool proximity, bool eraser);
++void wacom_emr_set_configured_input(DeviceState *dev, uint16_t x, uint16_t y,
++                                    bool down, bool proximity);
+ #endif
+--- a/hw/i2c/cyttsp5.c
++++ b/hw/i2c/cyttsp5.c
+@@ -5,6 +5,7 @@
+ #include "hw/i2c/i2c.h"
+ #include "hw/i2c/cyttsp5.h"
+ #include "qemu/bswap.h"
++#include "qemu/host-utils.h"
+ #include "hw/core/irq.h"
+ #include "hw/core/qdev-properties.h"
+ #include "qemu/module.h"
+@@ -39,6 +40,15 @@
+     uint8_t sequence;
+     CYTTSP5Touch touches[CYTTSP5_TOUCH_QUEUE_SIZE];
+     uint8_t touch_head, touch_count;
++    /* Packed PIP1 optional complete contact snapshots, sharing the existing
++     * ordered report queue with the ordinary single-contact path. */
++    bool multitouch_mode, multitouch_reset;
++    bool frame_valid[CYTTSP5_TOUCH_QUEUE_SIZE];
++    uint16_t frame_mask[CYTTSP5_TOUCH_QUEUE_SIZE];
++    uint16_t frame_active[CYTTSP5_TOUCH_QUEUE_SIZE];
++    uint16_t frame_x[CYTTSP5_TOUCH_QUEUE_SIZE * CYTTSP5_FRAME_SLOTS];
++    uint16_t frame_y[CYTTSP5_TOUCH_QUEUE_SIZE * CYTTSP5_FRAME_SLOTS];
++    uint8_t frame_event[CYTTSP5_TOUCH_QUEUE_SIZE * CYTTSP5_FRAME_SLOTS];
+ };
+ static void cyttsp5_deliver_touch(CYTTSP5State *s);
+ static void cyttsp5_input_sync(DeviceState *dev);
+@@ -161,6 +171,7 @@
+             if (cmd == 8) { /* HID SET_POWER */
+                 s->sleeping = (s->tx[2] & 3) != 0;
+                 s->touch_head = s->touch_count = 0;
++                s->multitouch_reset = true;
+                 s->input_dirty = true;
+             }
+             s->rx[2] = 0xf0;
+@@ -214,6 +225,7 @@
+         case 4: /* resume scanning */
+             s->scanning = cmd == 4;
+             s->touch_head = s->touch_count = 0;
++            s->multitouch_reset = true;
+             s->input_dirty = true;
+             cyttsp5_queue(s, 6);
+             break;
+@@ -306,6 +318,7 @@
+                 CYTTSP5Touch *touch = &s->touches[s->touch_head];
+ 
+                 s->reported = touch->event < 3;
++                s->frame_valid[s->touch_head] = false;
+                 if (touch->event == 3) {
+                     /*
+                      * Kobo needs explicit lift-off to clear its suspend
+@@ -341,6 +354,7 @@
+         s->sleeping = false;
+         s->scanning = true;
+         s->touch_head = s->touch_count = 0;
++        s->multitouch_reset = true;
+         s->pressed = s->reported = s->input_dirty = false;
+         s->rx_is_touch = false;
+         memset(s->rx, 0, sizeof(s->rx));
+@@ -377,7 +391,7 @@
+         return;
+     }
+     s->input_dirty = false;
+-    if (s->bootloader || s->sleeping || !s->scanning) {
++    if (s->multitouch_mode || s->bootloader || s->sleeping || !s->scanning) {
+         return;
+     }
+     if (s->touch_count) {
+@@ -397,8 +411,9 @@
+ 
+     /* Coalesce motion only; a down/up pair must survive unread replies. */
+     if (touch.event == 2 && s->touch_count > 1 &&
+-        s->touches[tail].event == 2) {
++        !s->frame_valid[tail] && s->touches[tail].event == 2) {
+         s->touches[tail] = touch;
++        s->frame_valid[tail] = false;
+     } else {
+         if (s->touch_count == CYTTSP5_TOUCH_QUEUE_SIZE) {
+             /* Keep the active report and reconcile the latest host state. */
+@@ -411,6 +426,7 @@
+         }
+         tail = (s->touch_head + s->touch_count) % CYTTSP5_TOUCH_QUEUE_SIZE;
+         s->touches[tail] = touch;
++        s->frame_valid[tail] = false;
+         s->touch_count++;
+     }
+     cyttsp5_deliver_touch(s);
+@@ -434,7 +450,29 @@
+     s->rx[6] = s->sequence++;
+     uint16_t x = s->invert_x ? s->width - touch->x : touch->x;
+     uint16_t y = s->invert_y ? s->height - touch->y : touch->y;
+-    if (s->packed_reports) {
++    if (s->packed_reports && s->frame_valid[s->touch_head]) {
++        unsigned head = s->touch_head;
++        unsigned pos = 7;
++        s->rx[5] = ctpop16(s->frame_mask[head]);
++        s->rx[6] = (s->sequence & 3) << 6;
++        for (unsigned slot = 0; slot < CYTTSP5_FRAME_SLOTS; slot++) {
++            if (!(s->frame_mask[head] & BIT(slot))) { continue; }
++            unsigned index = head * CYTTSP5_FRAME_SLOTS + slot;
++            bool down = s->frame_active[head] & BIT(slot);
++            uint16_t fx = s->frame_x[index], fy = s->frame_y[index];
++            if (s->invert_x) { fx = s->width - fx; }
++            if (s->invert_y) { fy = s->height - fy; }
++            s->rx[pos] = 0;
++            s->rx[pos + 1] = slot | (s->frame_event[index] << 5) |
++                             (down ? BIT(7) : 0);
++            stw_le_p(s->rx + pos + 2, fx);
++            stw_le_p(s->rx + pos + 4, fy);
++            s->rx[pos + 6] = down ? 64 : 0;
++            s->rx[pos + 7] = s->rx[pos + 8] = 2;
++            pos += 10;
++        }
++        cyttsp5_queue(s, pos);
++    } else if (s->packed_reports) {
+         /* PIP1 packed record: object, ID/event/tip, X, Y, pressure,
+          * major, minor, orientation. Header is seven bytes. */
+         s->rx[6] = (s->sequence & 3) << 6;
+@@ -465,11 +503,56 @@
+ void cyttsp5_set_input(DeviceState *dev, int x, int y, bool down)
+ {
+     CYTTSP5State *s = CYTTSP5(dev);
++    s->multitouch_mode = false;
+     s->input_dirty |= s->input_x != x || s->input_y != y || s->pressed != down;
+     s->input_x = x;
+     s->input_y = y;
+     s->pressed = down;
+     cyttsp5_input_sync(dev);
++}
++
++void cyttsp5_set_multitouch_frame(DeviceState *dev, const int32_t *x,
++                                 const int32_t *y, uint16_t active, uint16_t previous)
++{
++    CYTTSP5State *s = CYTTSP5(dev);
++    unsigned tail;
++    const uint16_t allowed = (1 << CYTTSP5_FRAME_SLOTS) - 1;
++    if (!s->packed_reports || ((active | previous) & ~allowed)) { return; }
++    s->multitouch_mode = true;
++    if (s->bootloader || s->sleeping || !s->scanning) {
++        s->multitouch_reset = true;
++        return;
++    }
++    if (s->multitouch_reset) {
++        previous = 0;
++        s->multitouch_reset = false;
++    }
++    if (!(active | previous)) { return; }
++    if (s->touch_count == CYTTSP5_TOUCH_QUEUE_SIZE) {
++        /* Only the active IRQ report may be partially read. Reconcile to
++         * that complete snapshot rather than to a dropped queued frame. */
++        unsigned head = s->touch_head;
++        previous = s->frame_valid[head] ? s->frame_active[head] :
++                   (s->touches[head].event < 3 ? 1 : 0);
++        s->touch_count = 1;
++    }
++    if (!(active | previous)) { return; }
++    tail = (s->touch_head + s->touch_count++) % CYTTSP5_TOUCH_QUEUE_SIZE;
++    s->touches[tail] = (CYTTSP5Touch){0, 0, active ? 2 : 3};
++    s->frame_valid[tail] = true;
++    s->frame_mask[tail] = active | previous;
++    s->frame_active[tail] = active;
++    for (unsigned slot = 0; slot < CYTTSP5_FRAME_SLOTS; slot++) {
++        unsigned index = tail * CYTTSP5_FRAME_SLOTS + slot;
++        if (!(s->frame_mask[tail] & BIT(slot))) { continue; }
++        s->frame_x[index] = qemu_input_scale_axis(s->swap_axes ? y[slot] : x[slot],
++                                     INPUT_EVENT_ABS_MIN, INPUT_EVENT_ABS_MAX, 0, s->width - 1);
++        s->frame_y[index] = qemu_input_scale_axis(s->swap_axes ? x[slot] : y[slot],
++                                     INPUT_EVENT_ABS_MIN, INPUT_EVENT_ABS_MAX, 0, s->height - 1);
++        s->frame_event[index] = (active & BIT(slot)) ?
++                               ((previous & BIT(slot)) ? 2 : 1) : 3;
++    }
++    cyttsp5_deliver_touch(s);
+ }
+ 
+ static void cyttsp5_reset(DeviceState *dev)
+@@ -487,6 +570,8 @@
+     s->pressed = s->reported = false;
+     s->rx_pending = s->rx_is_touch = false;
+     s->touch_head = s->touch_count = 0;
++    memset(s->frame_valid, 0, sizeof(s->frame_valid));
++    s->multitouch_mode = s->multitouch_reset = false;
+     s->input_dirty = false;
+     s->irq_level = true;
+     s->reading = false;
+@@ -504,6 +589,19 @@
+         s->touch_count > CYTTSP5_TOUCH_QUEUE_SIZE ||
+         (s->rx_is_touch && (!s->rx_pending || !s->touch_count))) {
+         return -EINVAL;
++    }
++    for (unsigned i = 0; i < CYTTSP5_TOUCH_QUEUE_SIZE; i++) {
++        if (!s->frame_valid[i]) { continue; }
++        if (!s->packed_reports || (s->frame_mask[i] & ~((1 << CYTTSP5_FRAME_SLOTS) - 1)) ||
++            (s->frame_active[i] & ~s->frame_mask[i])) { return -EINVAL; }
++        for (unsigned slot = 0; slot < CYTTSP5_FRAME_SLOTS; slot++) {
++            unsigned n = i * CYTTSP5_FRAME_SLOTS + slot;
++            if (!(s->frame_mask[i] & BIT(slot))) { continue; }
++            if (s->frame_x[n] >= s->width || s->frame_y[n] >= s->height ||
++                ((s->frame_active[i] & BIT(slot)) ?
++                 (s->frame_event[n] < 1 || s->frame_event[n] > 2) :
++                 s->frame_event[n] != 3)) { return -EINVAL; }
++        }
+     }
+     qemu_set_irq(s->irq, s->irq_level);
+     return 0;
+@@ -521,7 +619,7 @@
+ };
+ static const VMStateDescription cyttsp5_vmstate = {
+     .name = TYPE_CYTTSP5,
+-    .version_id = 3,
++    .version_id = 4,
+     .minimum_version_id = 3,
+     .post_load = cyttsp5_post_load,
+     .fields = (const VMStateField[]) {
+@@ -551,6 +649,14 @@
+                              0, cyttsp5_touch_vmstate, CYTTSP5Touch),
+         VMSTATE_UINT8(sequence, CYTTSP5State),
+         VMSTATE_TIMER_PTR(ready_timer, CYTTSP5State),
++        VMSTATE_BOOL_V(multitouch_mode, CYTTSP5State, 4),
++        VMSTATE_BOOL_V(multitouch_reset, CYTTSP5State, 4),
++        VMSTATE_BOOL_ARRAY_V(frame_valid, CYTTSP5State, CYTTSP5_TOUCH_QUEUE_SIZE, 4),
++        VMSTATE_UINT16_ARRAY_V(frame_mask, CYTTSP5State, CYTTSP5_TOUCH_QUEUE_SIZE, 4),
++        VMSTATE_UINT16_ARRAY_V(frame_active, CYTTSP5State, CYTTSP5_TOUCH_QUEUE_SIZE, 4),
++        VMSTATE_UINT16_ARRAY_V(frame_x, CYTTSP5State, CYTTSP5_TOUCH_QUEUE_SIZE * CYTTSP5_FRAME_SLOTS, 4),
++        VMSTATE_UINT16_ARRAY_V(frame_y, CYTTSP5State, CYTTSP5_TOUCH_QUEUE_SIZE * CYTTSP5_FRAME_SLOTS, 4),
++        VMSTATE_UINT8_ARRAY_V(frame_event, CYTTSP5State, CYTTSP5_TOUCH_QUEUE_SIZE * CYTTSP5_FRAME_SLOTS, 4),
+         VMSTATE_END_OF_LIST()
+     },
+ };
+--- a/include/hw/i2c/cyttsp5.h
++++ b/include/hw/i2c/cyttsp5.h
+@@ -5,4 +5,8 @@
+ #define TYPE_CYTTSP5 "cyttsp5"
+ /* Coordinates use QEMU's absolute input range (0..0x7fff). */
+ void cyttsp5_set_input(DeviceState *dev, int x, int y, bool down);
++/* One complete PIP1 frame; controller IDs correspond to host slots. */
++#define CYTTSP5_FRAME_SLOTS 10
++void cyttsp5_set_multitouch_frame(DeviceState *dev, const int32_t *x,
++                                 const int32_t *y, uint16_t active, uint16_t previous);
+ #endif
+--- a/hw/input/remarkable-input.c
++++ b/hw/input/remarkable-input.c
+@@ -16,6 +16,9 @@
+     DeviceState *pen, *touch;
+     int32_t x, y;
+     bool left, touch_mode, dirty;
++    bool mt_mode, mt_dirty;
++    int32_t mt_x[CYTTSP5_FRAME_SLOTS], mt_y[CYTTSP5_FRAME_SLOTS];
++    uint16_t mt_active, mt_valid_x, mt_valid_y, mt_reported;
+ };
+ static void remarkable_input_update(RemarkableInputState *s)
+ {
+@@ -26,6 +29,16 @@
+ static void remarkable_input_sync(DeviceState *dev)
+ {
+     RemarkableInputState *s = REMARKABLE_INPUT(dev);
++    if (s->mt_mode) {
++        if (s->mt_dirty) {
++            uint16_t active = s->mt_active & s->mt_valid_x & s->mt_valid_y;
++            cyttsp5_set_multitouch_frame(s->touch, s->mt_x, s->mt_y,
++                                          active, s->mt_reported);
++            s->mt_reported = active;
++            s->mt_dirty = false;
++        }
++        return;
++    }
+     if (!s->dirty) {
+         return;
+     }
+@@ -44,7 +57,11 @@
+                                        INPUT_EVENT_ABS_MIN, INPUT_EVENT_ABS_MAX,
+                                        0, 15725);
+         }
+-        wacom_emr_set_input(s->pen, x, y, s->left ? 3072 : 0, true, false);
++        if (s->generation == 2) {
++            wacom_emr_set_configured_input(s->pen, x, y, s->left, true);
++        } else {
++            wacom_emr_set_input(s->pen, x, y, s->left ? 3072 : 0, true, false);
++        }
+     }
+ }
+ 
+@@ -53,6 +70,53 @@
+     RemarkableInputState *s = REMARKABLE_INPUT(dev);
+     InputKeyEvent *key;
+     unsigned i;
++    if (evt->type == INPUT_EVENT_KIND_MTT) {
++        InputMultiTouchEvent *mt = evt->u.mtt.data;
++        if (s->generation != 2 || mt->slot < 0 || mt->slot >= CYTTSP5_FRAME_SLOTS) {
++            return;
++        }
++        unsigned slot = mt->slot;
++        uint16_t bit = BIT(slot);
++        if (!s->mt_mode) {
++            if (mt->type != INPUT_MULTI_TOUCH_TYPE_BEGIN) { return; }
++            cyttsp5_set_input(s->touch, s->x, s->y, false);
++            wacom_emr_set_input(s->pen, 0, 0, 0, false, false);
++            s->left = s->dirty = false;
++            s->touch_mode = s->mt_mode = true;
++        }
++        switch (mt->type) {
++        case INPUT_MULTI_TOUCH_TYPE_BEGIN:
++            if (s->mt_active & bit) { return; }
++            s->mt_active |= bit;
++            s->mt_valid_x &= ~bit;
++            s->mt_valid_y &= ~bit;
++            break;
++        case INPUT_MULTI_TOUCH_TYPE_UPDATE:
++            if (!(s->mt_active & bit)) { return; }
++            break;
++        case INPUT_MULTI_TOUCH_TYPE_END:
++        case INPUT_MULTI_TOUCH_TYPE_CANCEL:
++            if (!(s->mt_active & bit)) { return; }
++            s->mt_active &= ~bit;
++            break;
++        case INPUT_MULTI_TOUCH_TYPE_DATA:
++            if (!(s->mt_active & bit) || mt->value < INPUT_EVENT_ABS_MIN ||
++                mt->value > INPUT_EVENT_ABS_MAX) { return; }
++            if (mt->axis == INPUT_AXIS_X) {
++                s->mt_x[slot] = mt->value;
++                s->mt_valid_x |= bit;
++            } else if (mt->axis == INPUT_AXIS_Y) {
++                s->mt_y[slot] = mt->value;
++                s->mt_valid_y |= bit;
++            } else { return; }
++            break;
++        default: return;
++        }
++        s->mt_dirty = true;
++        return;
++    }
++    if (s->mt_mode && (evt->type == INPUT_EVENT_KIND_ABS ||
++                       evt->type == INPUT_EVENT_KIND_BTN)) { return; }
+     if (evt->type == INPUT_EVENT_KIND_ABS) {
+         if (evt->u.abs.data->axis == INPUT_AXIS_X) {
+             s->x = evt->u.abs.data->value;
+@@ -83,6 +147,12 @@
+     case Q_KEY_CODE_P:
+         if (key->down) {
+             bool touch = qemu_input_key_value_to_qcode(key->key) == Q_KEY_CODE_T;
++            if (s->mt_mode) {
++                cyttsp5_set_multitouch_frame(s->touch, s->mt_x, s->mt_y, 0, s->mt_reported);
++                s->mt_mode = s->mt_dirty = false;
++                s->mt_active = s->mt_reported = s->mt_valid_x = s->mt_valid_y = 0;
++                cyttsp5_set_input(s->touch, s->x, s->y, false);
++            }
+             if (touch != s->touch_mode) {
+                 cyttsp5_set_input(s->touch, s->x, s->y, false);
+                 wacom_emr_set_input(s->pen, 0, 0, 0, false, false);
+@@ -101,7 +171,8 @@
+ }
+ static const QemuInputHandler remarkable_input_handler = {
+     .name = "reMarkable pen, touch and buttons",
+-    .mask = INPUT_EVENT_MASK_KEY | INPUT_EVENT_MASK_ABS | INPUT_EVENT_MASK_BTN,
++    .mask = INPUT_EVENT_MASK_KEY | INPUT_EVENT_MASK_ABS | INPUT_EVENT_MASK_BTN |
++            INPUT_EVENT_MASK_MTT,
+     .event = remarkable_input_event,
+     .sync = remarkable_input_sync,
+ };
+@@ -120,16 +191,23 @@
+     RemarkableInputState *s = REMARKABLE_INPUT(dev);
+     s->pressed = 0;
+     s->left = s->touch_mode = s->dirty = false;
++    s->mt_mode = s->mt_dirty = false;
++    s->mt_active = s->mt_reported = s->mt_valid_x = s->mt_valid_y = 0;
+     remarkable_input_update(s);
+ }
+ static int remarkable_input_post_load(void *opaque, int version)
+ {
+-    remarkable_input_update(opaque);
++    RemarkableInputState *s = opaque;
++    const uint16_t allowed = (1 << CYTTSP5_FRAME_SLOTS) - 1;
++    if ((s->mt_active | s->mt_valid_x | s->mt_valid_y | s->mt_reported) & ~allowed) {
++        return -EINVAL;
++    }
++    remarkable_input_update(s);
+     return 0;
+ }
+ static const VMStateDescription remarkable_input_vmstate = {
+     .name = TYPE_REMARKABLE_INPUT,
+-    .version_id = 1, .minimum_version_id = 1,
++    .version_id = 2, .minimum_version_id = 1,
+     .post_load = remarkable_input_post_load,
+     .fields = (const VMStateField[]) {
+         VMSTATE_UINT8(pressed, RemarkableInputState),
+@@ -138,6 +216,14 @@
+         VMSTATE_BOOL(left, RemarkableInputState),
+         VMSTATE_BOOL(touch_mode, RemarkableInputState),
+         VMSTATE_BOOL(dirty, RemarkableInputState),
++        VMSTATE_BOOL_V(mt_mode, RemarkableInputState, 2),
++        VMSTATE_BOOL_V(mt_dirty, RemarkableInputState, 2),
++        VMSTATE_INT32_ARRAY_V(mt_x, RemarkableInputState, CYTTSP5_FRAME_SLOTS, 2),
++        VMSTATE_INT32_ARRAY_V(mt_y, RemarkableInputState, CYTTSP5_FRAME_SLOTS, 2),
++        VMSTATE_UINT16_V(mt_active, RemarkableInputState, 2),
++        VMSTATE_UINT16_V(mt_valid_x, RemarkableInputState, 2),
++        VMSTATE_UINT16_V(mt_valid_y, RemarkableInputState, 2),
++        VMSTATE_UINT16_V(mt_reported, RemarkableInputState, 2),
+         VMSTATE_END_OF_LIST()
+     },
+ };

@@ -1,0 +1,43 @@
+--- a/eink_emulator/images/remarkable.py
++++ b/eink_emulator/images/remarkable.py
+@@ -240,6 +240,27 @@
+         disk.write(ebr)
+ 
+ 
++def serial_login(contents: str) -> str:
++    """Enable root serial login solely in the disposable emulator rootfs."""
++    # Older and modern util-linux stock systemd units. Match the complete
++    # command, including tty and baud arguments, and reject unknown variants.
++    commands = (
++        "ExecStart=-/sbin/agetty -8 -L %I 115200 $TERM",
++        "ExecStart=-/usr/sbin/agetty --noreset --noclear --issue-file=/etc/issue:/etc/issue.d:/run/issue.d:/usr/lib/issue.d --keep-baud 115200,57600,38400,9600 - ${TERM}",
++    )
++    lines = contents.splitlines(keepends=True)
++    starts = [i for i, line in enumerate(lines) if line.startswith("ExecStart=")]
++    if len(starts) != 1:
++        raise ValueError("Unexpected reMarkable serial getty configuration")
++    i = starts[0]
++    text = lines[i].rstrip("\r\n")
++    if text not in commands:
++        raise ValueError("Unexpected reMarkable serial getty configuration")
++    binary, arguments = text.split(" ", 1)
++    lines[i] = binary + " --autologin root " + arguments + lines[i][len(text):]
++    return "".join(lines)
++
++
+ def build(output: Path, artifacts: dict[str, Path], *, model: str = "remarkable1") -> None:
+     validate_firmware(artifacts)
+     rm2 = model == "remarkable2"
+@@ -260,12 +281,6 @@
+         check=True,
+         stdout=subprocess.DEVNULL,
+     )
+-
+-    def serial_login(contents: str) -> str:
+-        command = "ExecStart=-/sbin/agetty -8 -L"
+-        if contents.count(command) != 1:
+-            raise ValueError("Unexpected reMarkable serial getty configuration")
+-        return contents.replace(command, "ExecStart=-/sbin/agetty --autologin root -8 -L")
+ 
+     rootfs.transform_file(
+         prepared, "/usr/lib/systemd/system/serial-getty@.service", "0100644", serial_login

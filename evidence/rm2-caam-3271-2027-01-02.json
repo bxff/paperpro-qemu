@@ -1,0 +1,130 @@
+{
+  "id": "0x0a16030000000000",
+  "era": 8,
+  "rings": [
+    {
+      "ring": 0,
+      "sha256_abc": "pass",
+      "irq": 105,
+      "aes128_ecb": "pass",
+      "hmac_sha256": "pass",
+      "unsupported_secure_requests": "rejected; output unchanged"
+    },
+    {
+      "ring": 1,
+      "sha256_abc": "pass",
+      "irq": 106,
+      "aes128_ecb": "pass",
+      "hmac_sha256": "pass",
+      "unsupported_secure_requests": "rejected; output unchanged"
+    },
+    {
+      "ring": 2,
+      "sha256_abc": "pass",
+      "irq": 114,
+      "aes128_ecb": "pass",
+      "hmac_sha256": "pass",
+      "unsupported_secure_requests": "rejected; output unchanged"
+    }
+  ],
+  "ring3_absent": true,
+  "software_and_dma_reset": true,
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "stock_boot": {
+    "reached": "original U-Boot, Linux kernel, systemd, pre-shell login UI",
+    "timed_out_at_seconds": 180,
+    "successful_job_ring0": 18,
+    "successful_job_ring1": 7,
+    "native_sha256_af_alg": "pending",
+    "system_hardening": "failed (secure identity unsupported)"
+  },
+  "scope": "opt-in experimental nonsecret descriptor engine; no secure memory, real fuses, secure boot or hardware-backed identity",
+  "clean_stock_probe": {
+    "status": "native-driver-registered",
+    "original_stock_linux_device_id": "0x0a16030000000000",
+    "era": 8,
+    "rings": 3,
+    "qi": 0,
+    "native_crypto_registered": true,
+    "native_pkc_registered": true,
+    "native_rng_registered": true,
+    "native_sha256_driver_registered": true,
+    "native_hmac_sha256_driver_registered": true,
+    "successful_ring0_jobs": 18,
+    "successful_ring1_jobs": 7,
+    "native_af_alg_kat": {
+      "status": "failed at native bind; no digest executed",
+      "helper_exit": 11,
+      "helper_sha256": "8c4a9aab212533c3b52d7fe45197901fa5108df1953120489b39a05e3b45d57a",
+      "stock_modules_builtin": [
+        "kernel/crypto/af_alg.ko",
+        "kernel/crypto/algif_skcipher.ko"
+      ],
+      "algif_hash_in_modules_builtin_or_dep": false
+    },
+    "secure_hardening": "not qualified",
+    "native_af_alg_aes_kat": {
+      "driver_aes_available": true,
+      "aes_helper_sha256": "e7fbff9bf2f6c31397dc2272aaa3ca811f09be2e1a5b44d2b0444620f70ae1eb",
+      "aes_kat": 14,
+      "aes_descriptor_results": [
+        [
+          "1",
+          "0x40000004"
+        ]
+      ],
+      "aes_descriptor_commands": [
+        [
+          "1",
+          "0xf0400000"
+        ],
+        [
+          "4",
+          "0xf8400000"
+        ],
+        [
+          "7",
+          "0xa1004006"
+        ],
+        [
+          "8",
+          "0x02800010"
+        ],
+        [
+          "13",
+          "0xa1004003"
+        ],
+        [
+          "14",
+          "0x82100204"
+        ],
+        [
+          "15",
+          "0xa0000002"
+        ],
+        [
+          "16",
+          "0x82101204"
+        ],
+        [
+          "17",
+          "0xa8080b04"
+        ],
+        [
+          "18",
+          "0xa8080a04"
+        ],
+        [
+          "19",
+          "0x2b120000"
+        ],
+        [
+          "20",
+          "0x69300000"
+        ]
+      ],
+      "scope": "Explicit ecb-aes-caam binding, set key and sendmsg passed; original kernel descriptor submitted to modeled CAAM, read failed stage14 with descriptor error. No native AES digest claim."
+    }
+  }
+}

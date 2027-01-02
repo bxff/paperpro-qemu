@@ -1,0 +1,30 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "original_swu_sha256": "40f4b69ff4b546a9177b44e0f1b00e0e7bdc1b9694398b00b4fbca6301181ac2",
+  "qtest": [
+    {
+      "temperature_c": 30,
+      "programmed": false,
+      "conversion_ns": 17000,
+      "continuous_measurement_valid": true,
+      "power_down_invalidates": true,
+      "high_low_threshold_irq": true
+    },
+    {
+      "temperature_c": -20,
+      "programmed": false,
+      "conversion_ns": 17000,
+      "continuous_measurement_valid": true,
+      "power_down_invalidates": true,
+      "high_low_threshold_irq": true
+    }
+  ],
+  "stock_thermal_zone_millidegrees": {
+    "imx_thermal_zone": 30000,
+    "epd-thermal": 25000,
+    "max77818_battery": 25000
+  },
+  "stock_thermal_driver": "Commercial CPU temperature grade, max95C, critical90C, passive85C",
+  "scope": "synthetic read-only calibration and fixed simulated temperature; no physical fuse identities, security provisioning, or thermal/analog fidelity; CAAM and OPP still unqualified"
+}

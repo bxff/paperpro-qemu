@@ -1,0 +1,12 @@
+diff --git a/models.json b/models.json
+--- a/models.json
++++ b/models.json
+@@ -1349,6 +1349,8 @@
+     "description": "reMarkable 2",
+     "qemu_machine": "imx7d-remarkable2",
+     "memory": "1G",
++    "accel": "tcg,thread=single",
++    "icount": "shift=1,sleep=on",
+     "builder": "remarkable2",
+     "drive_index": 2,
+     "allow_reboot": true,

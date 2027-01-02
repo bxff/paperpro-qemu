@@ -1,0 +1,36 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "qt_version": "6.8.2",
+  "xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+  "rm_sync_sha256": "35416c554dc09450e3e7dafe1247419ea0babd3079e7478745d7e2efe6fe2f9d",
+  "helper_sha256": "c58c11606a2e43b5a61af574dcd3f40ab466c4af7759dbfbeb94ae3d1d44d343",
+  "scope": "actual stock original process Qt type registries; fixture preload diagnostic only; no signal sends or account",
+  "actual_stock_marshalling_registry": {
+    "xochitl": {
+      "QByteArray": "ay",
+      "QString": "s",
+      "bool": "b",
+      "dot_lab_no_such_qt_type": "UNREGISTERED",
+      "entry::Id": "UNREGISTERED",
+      "entry::file::Paths": "UNREGISTERED",
+      "rmsync::BatchStatus": "UNREGISTERED",
+      "rmsync::ProgressStats": "UNREGISTERED",
+      "rmsync::ExecuteRequest": "UNREGISTERED"
+    },
+    "rm-sync": {
+      "QByteArray": "ay",
+      "QString": "s",
+      "bool": "b",
+      "dot_lab_no_such_qt_type": "UNREGISTERED",
+      "entry::Id": "(ay)",
+      "entry::file::Paths": "(aay)",
+      "rmsync::BatchStatus": "(y)",
+      "rmsync::ProgressStats": "(iidiii)",
+      "rmsync::ExecuteRequest": "(asasasb)"
+    }
+  },
+  "abi_controls_pass": true,
+  "guest_shutdown": "actual kernel powerdown logged; host health verified no QEMU process, Aurral HTTP200",
+  "interpretation": "Stock rm-sync actual registered Paths is (aay), despite original embedded/runtime advertised a(ay). Existing Weft nested documentFinished matches sender registry; do not change to advertised shape. Original no-account Xochitl home returned all five custom names UNREGISTERED; could be lazy sync initialization or aliases. Does not establish consumer wire acceptance or production live-reload failure. Next actual signed fixture with real bus subscriber trace."
+}

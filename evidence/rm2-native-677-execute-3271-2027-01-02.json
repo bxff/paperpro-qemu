@@ -1,0 +1,39 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "weft_git_sha": "1277204104ac140284d8c45db32fb83be11d8394",
+  "native_binary_sha256": "070c722c3c9e98f3355cea77f76b46158e59177a90e327bf83a63a0c40b2cd12",
+  "transport": "usb",
+  "actual_native_dbus_profile": "legacy",
+  "durable_signed_roundtrip": "pass",
+  "first_strokes": 44,
+  "second_strokes": 94,
+  "native_offline_strokes": 95,
+  "prior_native_strokes_unchanged": 94,
+  "native_reopen_sha256": "5ec908f4a6746c797ba6b5d53bda314ed0a458e471c7411b38b6936b665f9dcd",
+  "offline_return_sha256": "632191b12115ef6b92a48dbafe8c57e8ee36d14e3e284b41ccd0462bfdc81da1",
+  "native_dbus_delivery": {
+    "observed_documentFinished_count": 1,
+    "exact_relative_path_count": 1,
+    "binary_signature": "(ay)(aay)(aay)"
+  },
+  "live_stock_repaint": {
+    "status": "unqualified-no-matching-subscriber-observed",
+    "open_changed_pixels": 0,
+    "open_matches_reopened_roi": false,
+    "possible_matching_subscriber_observed": false
+  },
+  "legacy_execute": {
+    "reply_before_first_signal": true,
+    "reply_to_first_signal_guest_ms": 0.02,
+    "call_to_reply_guest_ms": 3.042,
+    "signal_members": [
+      "isSyncingChanged",
+      "isSyncingChanged",
+      "finished",
+      "pathsDeleted"
+    ],
+    "timing_scope": "guest D-Bus monitor realtime, synthetic empty execute; not physical/browser latency"
+  },
+  "scope": "synthetic actual stock QEMU native receiver, not physical latency or original cloud account; no vendor binaries or raw payloads"
+}

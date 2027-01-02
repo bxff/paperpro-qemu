@@ -1,0 +1,15 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "stock_xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+  "method": "targeted private static analysis of exact original stock Xochitl plus actual original Qt registry and native D-Bus match observation",
+  "findings": {
+    "original_stock_sync_sender_registered_paths": "(aay)",
+    "original_editor_marshaller_and_reader_shape": "(aay)",
+    "advertised_stock_metadata_paths": "a(ay)",
+    "stock_editor_sync_consumer_activation": "The stock editor starts with no selected sync protocol. Its document sync service and registered custom Qt D-Bus types are initialized only when the original account feature state selects a supported sync protocol. The feature state is derived from authentic account information; absence of supported sync capability leaves protocol disabled.",
+    "native_observation": "Original empty-account home and actual signed ordinary Weft fixture do not establish the stock subscriber. The latter had three actual editor bus connections and ten observed parsed match requests before/after delivery, none that could match documentFinished.",
+    "interpretation": "Existing Weft binary nesting agrees with original stock serializer and consumer. No-account fixture proves actual signed receiver delivery, exact durable native page/reopen and reverse ink, not an initialized stock live reload or a production regression. Do not fabricate account state; a genuine paired original stock fixture would be required to qualify live repaint."
+  },
+  "limits": "Static semantics plus observed isolated stock state; no account tokens, scope literals, private decompiled code, original firmware/binaries, raw bus captures, or physical claims exported."
+}

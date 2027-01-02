@@ -1,0 +1,4687 @@
+{
+  "scope": "local native QEMU stock firmware qualification, 2027-01-02",
+  "rm2": {
+    "status": "passed",
+    "test": "stock-offline-boot-and-panel",
+    "model": "remarkable-2",
+    "qemu_machine": "imx7d-remarkable2",
+    "firmware": "3.27.1.0",
+    "xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+    "firmware_sha256": "40f4b69ff4b546a9177b44e0f1b00e0e7bdc1b9694398b00b4fbca6301181ac2",
+    "stock_identity": "/usr/bin/xochitl: OK\nIMG_VERSION=\"3.27.1.0\"",
+    "guest_system": "armv7l\nreMarkable 2.0\nfsl,imx7d-sdb\nfsl,imx7d",
+    "panel": {
+      "width": 1404,
+      "height": 1872,
+      "dark_channels": 22629,
+      "bright_channels": 7853367,
+      "mean": 254.1256220779458
+    },
+    "wall_seconds": 47.748,
+    "limitations": [
+      "not UI semantic qualification",
+      "not network qualification",
+      "not physical timing"
+    ],
+    "later_stock_home_observed": true,
+    "stable_home_screendump_sha256": "97d1a08fc961c9ba9df84310f4ff7c0bc7eeb839a75e954db8c76846f72b2100",
+    "guest_uptime_s": [
+      84.49,
+      99.79,
+      116.41
+    ],
+    "native_input_devices": [
+      "Wacom I2C Digitizer",
+      "pt_mt",
+      "snvs-powerkey"
+    ],
+    "stock_usb_udc": "30b20000.usb / ci_hdrc.0",
+    "baseline_stock_usb": "configured RNDIS usb0; ECM usb1 no carrier; no host NIC",
+    "baseline_stock_network": "no wlan0; Broadcom driver present; SDIO empty",
+    "boot_warnings": [
+      "system-hardening failed",
+      "CAAM job ring flush failed",
+      "thermal calibration invalid"
+    ],
+    "verified_usb": {
+      "status": "passed",
+      "model": "remarkable-2",
+      "firmware": "3.27.1.0",
+      "stock_xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+      "host_arp_replies": 1,
+      "native_icmp_echoes": [
+        {
+          "identifier": 481,
+          "sequence": 0,
+          "payload_sha256": "cf3bfd2e94cb1bb210768fc74fc43ccbfeaeebb4a195d095af30dadfbf0c9a89"
+        },
+        {
+          "identifier": 481,
+          "sequence": 1,
+          "payload_sha256": "9ecf2cd6ec770440a1ea1ee16012c1af3cb163e1fbe6ce52c880590b0bdea106"
+        },
+        {
+          "identifier": 481,
+          "sequence": 2,
+          "payload_sha256": "4b832543eb8056642e5cce6a7cb9b772a1db74b8abbf39e7dddca9a487ae0282"
+        }
+      ],
+      "native_ping": "PING 10.11.99.2 (10.11.99.2): 56 data bytes\n64 bytes from 10.11.99.2: seq=0 ttl=64 time=35.638 ms\n64 bytes from 10.11.99.2: seq=1 ttl=64 time=0.280 ms\n64 bytes from 10.11.99.2: seq=2 ttl=64 time=24.538 ms\n\n--- 10.11.99.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.280/20.152/35.638 ms",
+      "udc_and_carrier": "configured\n1",
+      "scope": "isolated Ethernet ARP/ICMP only"
+    },
+    "verified_usb_reconnect": {
+      "status": "passed",
+      "model": "remarkable-2",
+      "firmware": "3.27.1.0",
+      "stock_xochitl_sha256": "279b9dab3b1f2c2f7c2274c383a50831f20e0f3bb2e1aea36c96254ac7729112",
+      "native_ping": "PING 10.11.99.2 (10.11.99.2): 56 data bytes\n64 bytes from 10.11.99.2: seq=0 ttl=64 time=9.802 ms\n64 bytes from 10.11.99.2: seq=1 ttl=64 time=0.536 ms\n64 bytes from 10.11.99.2: seq=2 ttl=64 time=0.656 ms\n\n--- 10.11.99.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.536/3.664/9.802 ms",
+      "udc_and_carrier": "configured\n1",
+      "scope": "isolated Ethernet ARP/ICMP only",
+      "disconnected_carrier": "0",
+      "reconnected_carrier": "1",
+      "reconnected_ping": "PING 10.11.99.2 (10.11.99.2): 56 data bytes\n64 bytes from 10.11.99.2: seq=0 ttl=64 time=4.886 ms\n64 bytes from 10.11.99.2: seq=1 ttl=64 time=2.405 ms\n64 bytes from 10.11.99.2: seq=2 ttl=64 time=1.196 ms\n\n--- 10.11.99.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 1.196/2.829/4.886 ms",
+      "host_arp_replies": 2,
+      "native_icmp_echoes": [
+        {
+          "identifier": 495,
+          "sequence": 0,
+          "payload_sha256": "1c998eaab8ae4ec2f7a5827d3a208480602152be8102de1600a052ddc6bd7aa2"
+        },
+        {
+          "identifier": 495,
+          "sequence": 1,
+          "payload_sha256": "13b190ad0039979703955042677c096a4324ee989da404671848e2e89048df13"
+        },
+        {
+          "identifier": 495,
+          "sequence": 2,
+          "payload_sha256": "1c893c174a99cc14f50340eb9b7ccd9efe937359fe87d8a385a0ca179fd97548"
+        },
+        {
+          "identifier": 532,
+          "sequence": 0,
+          "payload_sha256": "b294e0fa0bfc09b7094941b1f9547c92ad1d34a92a40d6ecbd23ecccfa3bec08"
+        },
+        {
+          "identifier": 532,
+          "sequence": 1,
+          "payload_sha256": "33010788afc38122e87c5a81cf3a642fba582887c116dc84aeb2fe881cd0d5f5"
+        },
+        {
+          "identifier": 532,
+          "sequence": 2,
+          "payload_sha256": "36a042e42b96ce1a7a29fee0abd51fdbdca7c75eb51eb2848acc23dfe35850a9"
+        }
+      ]
+    }
+  },
+  "imx93": {
+    "chiappa": {
+      "container_sha256": "80675fbf3de3e6447931654cc3486609d1cf32e00165acba4a59ffcac8ca9527",
+      "fit_offset": 8192,
+      "fit_bytes": 13649492,
+      "default": "conf-freescale_chiappa-rev-f.dtb",
+      "configurations": [
+        {
+          "configuration": "conf-freescale_chiappa-rev-f.dtb",
+          "fdt": "fdt-chiappa-rev-f.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_chiappa-rev-g.dtb",
+          "fdt": "fdt-chiappa-rev-g.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_chiappa-rev-h.dtb",
+          "fdt": "fdt-chiappa-rev-h.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_chiappa-rev-i.dtb",
+          "fdt": "fdt-chiappa-rev-i.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_chiappa-rev-j.dtb",
+          "fdt": "fdt-chiappa-rev-j.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_chiappa-rev-k.dtb",
+          "fdt": "fdt-chiappa-rev-k.dtb",
+          "kernel": "kernel-1"
+        }
+      ],
+      "trees": {
+        "0d8d89e461226962edefb46756ed7946c3d9c3baf8013b15ce3206b4c6156f70": {
+          "sha256": "0d8d89e461226962edefb46756ed7946c3d9c3baf8013b15ce3206b4c6156f70",
+          "bytes": 53472,
+          "model": "reMarkable Chiappa",
+          "compatible": [
+            "fsl,imx93"
+          ],
+          "enabled": [
+            {
+              "path": "/",
+              "compatible": [
+                "fsl,imx93"
+              ]
+            },
+            {
+              "path": "/cpus/idle-states/cpu-pd-wait",
+              "compatible": [
+                "arm,idle-state"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@0",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@100",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000100"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l0",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l1",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l3-cache",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/opp-table",
+              "compatible": [
+                "operating-points-v2"
+              ]
+            },
+            {
+              "path": "/clock-osc-32k",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-osc-24m",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-ext1",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/pmu",
+              "compatible": [
+                "arm,cortex-a55-pmu"
+              ]
+            },
+            {
+              "path": "/psci",
+              "compatible": [
+                "arm,psci-1.0"
+              ]
+            },
+            {
+              "path": "/timer",
+              "compatible": [
+                "arm,armv8-timer"
+              ]
+            },
+            {
+              "path": "/interrupt-controller@48000000",
+              "compatible": [
+                "arm,gic-v3"
+              ],
+              "reg_cells": [
+                "00000000",
+                "48000000",
+                "00000000",
+                "00010000",
+                "00000000",
+                "48040000",
+                "00000000",
+                "000c0000"
+              ]
+            },
+            {
+              "path": "/usbphynop1",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/usbphynop2",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/soc@0",
+              "compatible": [
+                "simple-bus"
+              ]
+            },
+            {
+              "path": "/soc@0/sram@20480000",
+              "compatible": [
+                "mmio-sram"
+              ],
+              "reg_cells": [
+                "20480000",
+                "000a0000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/dma-controller@44000000",
+              "compatible": [
+                "fsl,imx93-edma3"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00200000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/syscon@44210000",
+              "compatible": [
+                "fsl,imx93-aonmix-ns-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44210000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/timer@44290000",
+              "compatible": [
+                "nxp,sysctr-timer"
+              ],
+              "reg_cells": [
+                "44290000",
+                "00030000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44340000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66",
+              "compatible": [
+                "maxim,max77818"
+              ],
+              "reg_cells": [
+                "00000066"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/charger",
+              "compatible": [
+                "maxim,max77818-charger"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/fuelgauge",
+              "compatible": [
+                "maxim,max77818-fuelgauge"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8",
+              "compatible": [
+                "renesas,slg46824"
+              ],
+              "reg_cells": [
+                "00000008"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/gpio",
+              "compatible": [
+                "renesas,slg46824-gpio"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/wakeup-controller",
+              "compatible": [
+                "renesas,slg46824-wakeup"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/accelerometer@19",
+              "compatible": [
+                "st,lis2dw12"
+              ],
+              "reg_cells": [
+                "00000019"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/g2194@48",
+              "compatible": [
+                "gmt,g2194-regulator"
+              ],
+              "reg_cells": [
+                "00000048"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44350000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/pmic@25",
+              "compatible": [
+                "nxp,pca9451a"
+              ],
+              "reg_cells": [
+                "00000025"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21",
+              "compatible": [
+                "onnn,fusb303b"
+              ],
+              "reg_cells": [
+                "00000021"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21/connector",
+              "compatible": [
+                "usb-c-connector"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/backlight@36",
+              "compatible": [
+                "awinic,aw99703"
+              ],
+              "reg_cells": [
+                "00000036"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000",
+              "compatible": [
+                "fsl,imx93-spi",
+                "fsl,imx7ulp-spi"
+              ],
+              "reg_cells": [
+                "44360000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000/elants_spi@0",
+              "compatible": [
+                "elan,elants_spi"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/serial@44390000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "44390000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/pinctrl@443c0000",
+              "compatible": [
+                "fsl,imx93-iomuxc"
+              ],
+              "reg_cells": [
+                "443c0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000",
+              "compatible": [
+                "nxp,imx93-bbnsm",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "44440000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/rtc",
+              "compatible": [
+                "nxp,imx93-bbnsm-rtc"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/pwrkey",
+              "compatible": [
+                "nxp,imx93-bbnsm-pwrkey"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/bbnsm-gpr",
+              "compatible": [
+                "fsl,imx93-bbnsm-gpr"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44450000",
+              "compatible": [
+                "fsl,imx93-ccm"
+              ],
+              "reg_cells": [
+                "44450000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000",
+              "compatible": [
+                "fsl,imx93-src",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44460000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44461800",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44461800",
+                "00000400",
+                "44464800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44462400",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44462400",
+                "00000400",
+                "44465800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44480000",
+              "compatible": [
+                "fsl,imx93-anatop"
+              ],
+              "reg_cells": [
+                "44480000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/tmu@44482000",
+              "compatible": [
+                "fsl,imx93-tmu",
+                "fsl,qoriq-tmu"
+              ],
+              "reg_cells": [
+                "44482000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/adc@44530000",
+              "compatible": [
+                "nxp,imx93-adc"
+              ],
+              "reg_cells": [
+                "44530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/lptmr@44300000",
+              "compatible": [
+                "syscon"
+              ],
+              "reg_cells": [
+                "44300000",
+                "00000010"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/dma-controller@42000000",
+              "compatible": [
+                "fsl,imx93-edma4"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00210000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/syscon@42420000",
+              "compatible": [
+                "fsl,imx93-wakeupmix-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "42420000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/watchdog@42490000",
+              "compatible": [
+                "fsl,imx93-wdt"
+              ],
+              "reg_cells": [
+                "42490000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "42570000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000/bluetooth",
+              "compatible": [
+                "nxp,88w8987-bt"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@426b0000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "426b0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@426b0000/ctn730@28",
+              "compatible": [
+                "nxp,ctn730-rm"
+              ],
+              "reg_cells": [
+                "00000028"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42800000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@42850000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "42850000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@428b0000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "428b0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43810000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43810000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43820000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43820000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43830000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43830000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@47400000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "47400000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000",
+              "compatible": [
+                "fsl,imx93-ocotp",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "47510000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000/imx93-soc",
+              "compatible": [
+                "fsl,imx93-soc"
+              ]
+            },
+            {
+              "path": "/soc@0/mailbox@47520000",
+              "compatible": [
+                "fsl,imx93-mu-s4"
+              ],
+              "reg_cells": [
+                "47520000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000",
+              "compatible": [
+                "fsl,imx93-media-blk-ctrl",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4ac10000",
+                "00000070"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000/dpi",
+              "compatible": [
+                "fsl,imx93-parallel-display-format"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c100000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c100000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c100200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c100200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c200000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c200000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c200200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c200200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000",
+              "compatible": [
+                "nxp,imx9-memory-controller",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e300000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000/ddr-pmu@4e300dc0",
+              "compatible": [
+                "fsl,imx93-ddr-pmu"
+              ],
+              "reg_cells": [
+                "4e300dc0",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/lcd-controller@4ae30000",
+              "compatible": [
+                "fsl,imx93-lcdif"
+              ],
+              "reg_cells": [
+                "4ae30000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/blk-ctrl@4e010000",
+              "compatible": [
+                "nxp,blk-ctrl-ddrmix",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e010000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/display-subsystem",
+              "compatible": [
+                "fsl,imx-display-subsystem"
+              ]
+            },
+            {
+              "path": "/imx93-lpm",
+              "compatible": [
+                "nxp,imx93-lpm"
+              ]
+            },
+            {
+              "path": "/secure-enclave",
+              "compatible": [
+                "fsl,imx93-se"
+              ]
+            },
+            {
+              "path": "/reserved-memory/linux,cma",
+              "compatible": [
+                "shared-dma-pool"
+              ]
+            },
+            {
+              "path": "/reserved-memory/ele-reserved@a4120000",
+              "compatible": [
+                "shared-dma-pool"
+              ],
+              "reg_cells": [
+                "00000000",
+                "a4120000",
+                "00000000",
+                "00100000"
+              ]
+            },
+            {
+              "path": "/bootlog",
+              "compatible": [
+                "remarkable,bootlog"
+              ]
+            },
+            {
+              "path": "/boot-time-counter",
+              "compatible": [
+                "remarkable,lptmr-btc"
+              ]
+            },
+            {
+              "path": "/lpgpr",
+              "compatible": [
+                "remarkable,lpgpr"
+              ]
+            },
+            {
+              "path": "/suspend-event",
+              "compatible": [
+                "remarkable,suspend-event"
+              ]
+            },
+            {
+              "path": "/sleep-monitor",
+              "compatible": [
+                "remarkable,sleep-monitor"
+              ]
+            },
+            {
+              "path": "/reboot-mode",
+              "compatible": [
+                "nvmem-reboot-mode"
+              ]
+            },
+            {
+              "path": "/regulator-adc-vref",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-epd-pmic",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-nfc",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-touch",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-wifi",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/wifi_pwrseq",
+              "compatible": [
+                "mmc-pwrseq-simple"
+              ]
+            },
+            {
+              "path": "/nvcc-sd2-regulator",
+              "compatible": [
+                "regulator-output"
+              ]
+            },
+            {
+              "path": "/gpio-hall-sensors",
+              "compatible": [
+                "gpio-keys"
+              ]
+            },
+            {
+              "path": "/cumulus-panel",
+              "compatible": [
+                "remarkable,cumulus-panel"
+              ]
+            },
+            {
+              "path": "/pcba-bomrev",
+              "compatible": [
+                "remarkable,pcba-bomrev"
+              ]
+            },
+            {
+              "path": "/temp-sense1",
+              "compatible": [
+                "tdk,ntcg103jf103ft1"
+              ]
+            }
+          ],
+          "revision_images": [
+            "fdt-chiappa-rev-f.dtb",
+            "fdt-chiappa-rev-g.dtb",
+            "fdt-chiappa-rev-h.dtb",
+            "fdt-chiappa-rev-i.dtb",
+            "fdt-chiappa-rev-j.dtb",
+            "fdt-chiappa-rev-k.dtb"
+          ]
+        }
+      },
+      "kernels": {
+        "kernel-1": {
+          "sha256": "4d36808351dae2654ba04d052e3a1b6aa1ac6c0216124dbc2dda070e128ae641",
+          "bytes": 13324296,
+          "arch": "arm64",
+          "compression": "none",
+          "load": "80400000",
+          "entry": "80400000"
+        }
+      },
+      "verification": "embedded SHA256 data checked; AHAB signature not independently verified",
+      "firmware_sha256": "ce3b42e6178dc26fe5658c505aa97b54c062fe30597be26661c01ecd803e62df",
+      "firmware_version": "3.29.1.0",
+      "status": "static stock device-tree inventory only; not booted"
+    },
+    "tatsu": {
+      "container_sha256": "7f7d66d45907d34dd5b98647e00624785f64d372ddf75fa1f723bcdf07cf30d3",
+      "fit_offset": 8192,
+      "fit_bytes": 13765448,
+      "default": "conf-freescale_tatsu-rev-c.dtb",
+      "configurations": [
+        {
+          "configuration": "conf-freescale_tatsu-rev-c.dtb",
+          "fdt": "fdt-tatsu-rev-c.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_tatsu-rev-d.dtb",
+          "fdt": "fdt-tatsu-rev-d.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_tatsu-rev-e.dtb",
+          "fdt": "fdt-tatsu-rev-e.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_tatsu-rev-f.dtb",
+          "fdt": "fdt-tatsu-rev-f.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_tatsu-rev-g.dtb",
+          "fdt": "fdt-tatsu-rev-g.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_tatsu-rev-h.dtb",
+          "fdt": "fdt-tatsu-rev-h.dtb",
+          "kernel": "kernel-1"
+        },
+        {
+          "configuration": "conf-freescale_tatsu-rev-i.dtb",
+          "fdt": "fdt-tatsu-rev-i.dtb",
+          "kernel": "kernel-1"
+        }
+      ],
+      "trees": {
+        "134c410249798952d02095ba7c8bce79c00fa8a18cb5013e2d25a53b89a42739": {
+          "sha256": "134c410249798952d02095ba7c8bce79c00fa8a18cb5013e2d25a53b89a42739",
+          "bytes": 52341,
+          "model": "reMarkable Tatsu",
+          "compatible": [
+            "fsl,imx93"
+          ],
+          "enabled": [
+            {
+              "path": "/",
+              "compatible": [
+                "fsl,imx93"
+              ]
+            },
+            {
+              "path": "/cpus/idle-states/cpu-pd-wait",
+              "compatible": [
+                "arm,idle-state"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@0",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@100",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000100"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l0",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l1",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l3-cache",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/opp-table",
+              "compatible": [
+                "operating-points-v2"
+              ]
+            },
+            {
+              "path": "/clock-osc-32k",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-osc-24m",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-ext1",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/pmu",
+              "compatible": [
+                "arm,cortex-a55-pmu"
+              ]
+            },
+            {
+              "path": "/psci",
+              "compatible": [
+                "arm,psci-1.0"
+              ]
+            },
+            {
+              "path": "/timer",
+              "compatible": [
+                "arm,armv8-timer"
+              ]
+            },
+            {
+              "path": "/interrupt-controller@48000000",
+              "compatible": [
+                "arm,gic-v3"
+              ],
+              "reg_cells": [
+                "00000000",
+                "48000000",
+                "00000000",
+                "00010000",
+                "00000000",
+                "48040000",
+                "00000000",
+                "000c0000"
+              ]
+            },
+            {
+              "path": "/usbphynop1",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/usbphynop2",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/soc@0",
+              "compatible": [
+                "simple-bus"
+              ]
+            },
+            {
+              "path": "/soc@0/sram@20480000",
+              "compatible": [
+                "mmio-sram"
+              ],
+              "reg_cells": [
+                "20480000",
+                "000a0000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/dma-controller@44000000",
+              "compatible": [
+                "fsl,imx93-edma3"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00200000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/syscon@44210000",
+              "compatible": [
+                "fsl,imx93-aonmix-ns-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44210000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/timer@44290000",
+              "compatible": [
+                "nxp,sysctr-timer"
+              ],
+              "reg_cells": [
+                "44290000",
+                "00030000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44340000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66",
+              "compatible": [
+                "maxim,max77818"
+              ],
+              "reg_cells": [
+                "00000066"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/charger",
+              "compatible": [
+                "maxim,max77818-charger"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/fuelgauge",
+              "compatible": [
+                "maxim,max77818-fuelgauge"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/fp9931@18",
+              "compatible": [
+                "fitipower,fp9931"
+              ],
+              "reg_cells": [
+                "00000018"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8",
+              "compatible": [
+                "renesas,slg46824"
+              ],
+              "reg_cells": [
+                "00000008"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/gpio",
+              "compatible": [
+                "renesas,slg46824-gpio"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/wakeup-controller",
+              "compatible": [
+                "renesas,slg46824-wakeup"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44350000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/pmic@25",
+              "compatible": [
+                "nxp,pca9451a"
+              ],
+              "reg_cells": [
+                "00000025"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21",
+              "compatible": [
+                "onnn,fusb303b"
+              ],
+              "reg_cells": [
+                "00000021"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21/connector",
+              "compatible": [
+                "usb-c-connector"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000",
+              "compatible": [
+                "fsl,imx93-spi",
+                "fsl,imx7ulp-spi"
+              ],
+              "reg_cells": [
+                "44360000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000/elants_spi@0",
+              "compatible": [
+                "elan,elants_spi"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/serial@44390000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "44390000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/pinctrl@443c0000",
+              "compatible": [
+                "fsl,imx93-iomuxc"
+              ],
+              "reg_cells": [
+                "443c0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000",
+              "compatible": [
+                "nxp,imx93-bbnsm",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "44440000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/rtc",
+              "compatible": [
+                "nxp,imx93-bbnsm-rtc"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/pwrkey",
+              "compatible": [
+                "nxp,imx93-bbnsm-pwrkey"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/bbnsm-gpr",
+              "compatible": [
+                "fsl,imx93-bbnsm-gpr"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44450000",
+              "compatible": [
+                "fsl,imx93-ccm"
+              ],
+              "reg_cells": [
+                "44450000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000",
+              "compatible": [
+                "fsl,imx93-src",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44460000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44461800",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44461800",
+                "00000400",
+                "44464800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44462400",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44462400",
+                "00000400",
+                "44465800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44480000",
+              "compatible": [
+                "fsl,imx93-anatop"
+              ],
+              "reg_cells": [
+                "44480000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/tmu@44482000",
+              "compatible": [
+                "fsl,imx93-tmu",
+                "fsl,qoriq-tmu"
+              ],
+              "reg_cells": [
+                "44482000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/adc@44530000",
+              "compatible": [
+                "nxp,imx93-adc"
+              ],
+              "reg_cells": [
+                "44530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/lptmr@44300000",
+              "compatible": [
+                "syscon"
+              ],
+              "reg_cells": [
+                "44300000",
+                "00000010"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/dma-controller@42000000",
+              "compatible": [
+                "fsl,imx93-edma4"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00210000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/syscon@42420000",
+              "compatible": [
+                "fsl,imx93-wakeupmix-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "42420000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/watchdog@42490000",
+              "compatible": [
+                "fsl,imx93-wdt"
+              ],
+              "reg_cells": [
+                "42490000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "42530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000/ctn730@28",
+              "compatible": [
+                "nxp,ctn730-rm"
+              ],
+              "reg_cells": [
+                "00000028"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42540000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "42540000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42540000/accelerometer@19",
+              "compatible": [
+                "st,lis2dw12"
+              ],
+              "reg_cells": [
+                "00000019"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "42570000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000/bluetooth",
+              "compatible": [
+                "nxp,88w8987-bt"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42800000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@42850000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "42850000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@428b0000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "428b0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43810000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43810000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43820000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43820000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43830000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43830000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@47400000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "47400000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000",
+              "compatible": [
+                "fsl,imx93-ocotp",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "47510000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000/imx93-soc",
+              "compatible": [
+                "fsl,imx93-soc"
+              ]
+            },
+            {
+              "path": "/soc@0/mailbox@47520000",
+              "compatible": [
+                "fsl,imx93-mu-s4"
+              ],
+              "reg_cells": [
+                "47520000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000",
+              "compatible": [
+                "fsl,imx93-media-blk-ctrl",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4ac10000",
+                "00000070"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000/dpi",
+              "compatible": [
+                "fsl,imx93-parallel-display-format"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c100000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c100000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c100200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c100200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c200000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c200000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c200200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c200200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000",
+              "compatible": [
+                "nxp,imx9-memory-controller",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e300000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000/ddr-pmu@4e300dc0",
+              "compatible": [
+                "fsl,imx93-ddr-pmu"
+              ],
+              "reg_cells": [
+                "4e300dc0",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/lcd-controller@4ae30000",
+              "compatible": [
+                "fsl,imx93-lcdif"
+              ],
+              "reg_cells": [
+                "4ae30000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/blk-ctrl@4e010000",
+              "compatible": [
+                "nxp,blk-ctrl-ddrmix",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e010000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/display-subsystem",
+              "compatible": [
+                "fsl,imx-display-subsystem"
+              ]
+            },
+            {
+              "path": "/imx93-lpm",
+              "compatible": [
+                "nxp,imx93-lpm"
+              ]
+            },
+            {
+              "path": "/secure-enclave",
+              "compatible": [
+                "fsl,imx93-se"
+              ]
+            },
+            {
+              "path": "/reserved-memory/linux,cma",
+              "compatible": [
+                "shared-dma-pool"
+              ]
+            },
+            {
+              "path": "/reserved-memory/ele-reserved@a4120000",
+              "compatible": [
+                "shared-dma-pool"
+              ],
+              "reg_cells": [
+                "00000000",
+                "a4120000",
+                "00000000",
+                "00100000"
+              ]
+            },
+            {
+              "path": "/bootlog",
+              "compatible": [
+                "remarkable,bootlog"
+              ]
+            },
+            {
+              "path": "/boot-time-counter",
+              "compatible": [
+                "remarkable,lptmr-btc"
+              ]
+            },
+            {
+              "path": "/lpgpr",
+              "compatible": [
+                "remarkable,lpgpr"
+              ]
+            },
+            {
+              "path": "/suspend-event",
+              "compatible": [
+                "remarkable,suspend-event"
+              ]
+            },
+            {
+              "path": "/sleep-monitor",
+              "compatible": [
+                "remarkable,sleep-monitor"
+              ]
+            },
+            {
+              "path": "/reboot-mode",
+              "compatible": [
+                "nvmem-reboot-mode"
+              ]
+            },
+            {
+              "path": "/regulator-adc-vref",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-nfc",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-touch",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-wifi",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/wifi_pwrseq",
+              "compatible": [
+                "mmc-pwrseq-simple"
+              ]
+            },
+            {
+              "path": "/gpio-hall-sensors",
+              "compatible": [
+                "gpio-keys"
+              ]
+            },
+            {
+              "path": "/epd-panel",
+              "compatible": [
+                "eink,carta-panel"
+              ]
+            },
+            {
+              "path": "/pcba-bomrev",
+              "compatible": [
+                "remarkable,pcba-bomrev"
+              ]
+            },
+            {
+              "path": "/temp-sense1",
+              "compatible": [
+                "tdk,ntcg103jf103ft1"
+              ]
+            },
+            {
+              "path": "/temp-sense2",
+              "compatible": [
+                "panasonic,ertj0eg103fa"
+              ]
+            }
+          ],
+          "revision_images": [
+            "fdt-tatsu-rev-c.dtb"
+          ]
+        },
+        "a5660eb927dc79f755d5ac8e2a6297af3c49c28a84b1b10fff23ae15c906b232": {
+          "sha256": "a5660eb927dc79f755d5ac8e2a6297af3c49c28a84b1b10fff23ae15c906b232",
+          "bytes": 52265,
+          "model": "reMarkable Tatsu",
+          "compatible": [
+            "fsl,imx93"
+          ],
+          "enabled": [
+            {
+              "path": "/",
+              "compatible": [
+                "fsl,imx93"
+              ]
+            },
+            {
+              "path": "/cpus/idle-states/cpu-pd-wait",
+              "compatible": [
+                "arm,idle-state"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@0",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@100",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000100"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l0",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l1",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l3-cache",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/opp-table",
+              "compatible": [
+                "operating-points-v2"
+              ]
+            },
+            {
+              "path": "/clock-osc-32k",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-osc-24m",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-ext1",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/pmu",
+              "compatible": [
+                "arm,cortex-a55-pmu"
+              ]
+            },
+            {
+              "path": "/psci",
+              "compatible": [
+                "arm,psci-1.0"
+              ]
+            },
+            {
+              "path": "/timer",
+              "compatible": [
+                "arm,armv8-timer"
+              ]
+            },
+            {
+              "path": "/interrupt-controller@48000000",
+              "compatible": [
+                "arm,gic-v3"
+              ],
+              "reg_cells": [
+                "00000000",
+                "48000000",
+                "00000000",
+                "00010000",
+                "00000000",
+                "48040000",
+                "00000000",
+                "000c0000"
+              ]
+            },
+            {
+              "path": "/usbphynop1",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/usbphynop2",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/soc@0",
+              "compatible": [
+                "simple-bus"
+              ]
+            },
+            {
+              "path": "/soc@0/sram@20480000",
+              "compatible": [
+                "mmio-sram"
+              ],
+              "reg_cells": [
+                "20480000",
+                "000a0000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/dma-controller@44000000",
+              "compatible": [
+                "fsl,imx93-edma3"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00200000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/syscon@44210000",
+              "compatible": [
+                "fsl,imx93-aonmix-ns-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44210000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/timer@44290000",
+              "compatible": [
+                "nxp,sysctr-timer"
+              ],
+              "reg_cells": [
+                "44290000",
+                "00030000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44340000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/accelerometer@19",
+              "compatible": [
+                "st,lis2dw12"
+              ],
+              "reg_cells": [
+                "00000019"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66",
+              "compatible": [
+                "maxim,max77818"
+              ],
+              "reg_cells": [
+                "00000066"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/charger",
+              "compatible": [
+                "maxim,max77818-charger"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/fuelgauge",
+              "compatible": [
+                "maxim,max77818-fuelgauge"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/fp9931@18",
+              "compatible": [
+                "fitipower,fp9931"
+              ],
+              "reg_cells": [
+                "00000018"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8",
+              "compatible": [
+                "renesas,slg46824"
+              ],
+              "reg_cells": [
+                "00000008"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/gpio",
+              "compatible": [
+                "renesas,slg46824-gpio"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/wakeup-controller",
+              "compatible": [
+                "renesas,slg46824-wakeup"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44350000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/pmic@25",
+              "compatible": [
+                "nxp,pca9451a"
+              ],
+              "reg_cells": [
+                "00000025"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21",
+              "compatible": [
+                "onnn,fusb303b"
+              ],
+              "reg_cells": [
+                "00000021"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21/connector",
+              "compatible": [
+                "usb-c-connector"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000",
+              "compatible": [
+                "fsl,imx93-spi",
+                "fsl,imx7ulp-spi"
+              ],
+              "reg_cells": [
+                "44360000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000/elants_spi@0",
+              "compatible": [
+                "elan,elants_spi"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/serial@44390000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "44390000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/pinctrl@443c0000",
+              "compatible": [
+                "fsl,imx93-iomuxc"
+              ],
+              "reg_cells": [
+                "443c0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000",
+              "compatible": [
+                "nxp,imx93-bbnsm",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "44440000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/rtc",
+              "compatible": [
+                "nxp,imx93-bbnsm-rtc"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/pwrkey",
+              "compatible": [
+                "nxp,imx93-bbnsm-pwrkey"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/bbnsm-gpr",
+              "compatible": [
+                "fsl,imx93-bbnsm-gpr"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44450000",
+              "compatible": [
+                "fsl,imx93-ccm"
+              ],
+              "reg_cells": [
+                "44450000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000",
+              "compatible": [
+                "fsl,imx93-src",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44460000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44461800",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44461800",
+                "00000400",
+                "44464800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44462400",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44462400",
+                "00000400",
+                "44465800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44480000",
+              "compatible": [
+                "fsl,imx93-anatop"
+              ],
+              "reg_cells": [
+                "44480000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/tmu@44482000",
+              "compatible": [
+                "fsl,imx93-tmu",
+                "fsl,qoriq-tmu"
+              ],
+              "reg_cells": [
+                "44482000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/adc@44530000",
+              "compatible": [
+                "nxp,imx93-adc"
+              ],
+              "reg_cells": [
+                "44530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/lptmr@44300000",
+              "compatible": [
+                "syscon"
+              ],
+              "reg_cells": [
+                "44300000",
+                "00000010"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/dma-controller@42000000",
+              "compatible": [
+                "fsl,imx93-edma4"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00210000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/syscon@42420000",
+              "compatible": [
+                "fsl,imx93-wakeupmix-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "42420000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/watchdog@42490000",
+              "compatible": [
+                "fsl,imx93-wdt"
+              ],
+              "reg_cells": [
+                "42490000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "42530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000/ctn730@28",
+              "compatible": [
+                "nxp,ctn730-rm"
+              ],
+              "reg_cells": [
+                "00000028"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "42570000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000/bluetooth",
+              "compatible": [
+                "nxp,88w8987-bt"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42800000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@42850000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "42850000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@428b0000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "428b0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43810000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43810000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43820000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43820000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43830000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43830000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@47400000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "47400000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000",
+              "compatible": [
+                "fsl,imx93-ocotp",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "47510000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000/imx93-soc",
+              "compatible": [
+                "fsl,imx93-soc"
+              ]
+            },
+            {
+              "path": "/soc@0/mailbox@47520000",
+              "compatible": [
+                "fsl,imx93-mu-s4"
+              ],
+              "reg_cells": [
+                "47520000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000",
+              "compatible": [
+                "fsl,imx93-media-blk-ctrl",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4ac10000",
+                "00000070"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000/dpi",
+              "compatible": [
+                "fsl,imx93-parallel-display-format"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c100000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c100000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c100200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c100200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c200000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c200000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c200200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c200200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000",
+              "compatible": [
+                "nxp,imx9-memory-controller",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e300000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000/ddr-pmu@4e300dc0",
+              "compatible": [
+                "fsl,imx93-ddr-pmu"
+              ],
+              "reg_cells": [
+                "4e300dc0",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/lcd-controller@4ae30000",
+              "compatible": [
+                "fsl,imx93-lcdif"
+              ],
+              "reg_cells": [
+                "4ae30000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/blk-ctrl@4e010000",
+              "compatible": [
+                "nxp,blk-ctrl-ddrmix",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e010000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/display-subsystem",
+              "compatible": [
+                "fsl,imx-display-subsystem"
+              ]
+            },
+            {
+              "path": "/imx93-lpm",
+              "compatible": [
+                "nxp,imx93-lpm"
+              ]
+            },
+            {
+              "path": "/secure-enclave",
+              "compatible": [
+                "fsl,imx93-se"
+              ]
+            },
+            {
+              "path": "/reserved-memory/linux,cma",
+              "compatible": [
+                "shared-dma-pool"
+              ]
+            },
+            {
+              "path": "/reserved-memory/ele-reserved@a4120000",
+              "compatible": [
+                "shared-dma-pool"
+              ],
+              "reg_cells": [
+                "00000000",
+                "a4120000",
+                "00000000",
+                "00100000"
+              ]
+            },
+            {
+              "path": "/bootlog",
+              "compatible": [
+                "remarkable,bootlog"
+              ]
+            },
+            {
+              "path": "/boot-time-counter",
+              "compatible": [
+                "remarkable,lptmr-btc"
+              ]
+            },
+            {
+              "path": "/lpgpr",
+              "compatible": [
+                "remarkable,lpgpr"
+              ]
+            },
+            {
+              "path": "/suspend-event",
+              "compatible": [
+                "remarkable,suspend-event"
+              ]
+            },
+            {
+              "path": "/sleep-monitor",
+              "compatible": [
+                "remarkable,sleep-monitor"
+              ]
+            },
+            {
+              "path": "/reboot-mode",
+              "compatible": [
+                "nvmem-reboot-mode"
+              ]
+            },
+            {
+              "path": "/regulator-adc-vref",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-nfc",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-touch",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-wifi",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/wifi_pwrseq",
+              "compatible": [
+                "mmc-pwrseq-simple"
+              ]
+            },
+            {
+              "path": "/nvcc-sd2-regulator",
+              "compatible": [
+                "regulator-output"
+              ]
+            },
+            {
+              "path": "/gpio-hall-sensors",
+              "compatible": [
+                "gpio-keys"
+              ]
+            },
+            {
+              "path": "/epd-panel",
+              "compatible": [
+                "eink,carta-panel"
+              ]
+            },
+            {
+              "path": "/pcba-bomrev",
+              "compatible": [
+                "remarkable,pcba-bomrev"
+              ]
+            },
+            {
+              "path": "/temp-sense1",
+              "compatible": [
+                "tdk,ntcg103jf103ft1"
+              ]
+            },
+            {
+              "path": "/temp-sense2",
+              "compatible": [
+                "panasonic,ertj0eg103fa"
+              ]
+            }
+          ],
+          "revision_images": [
+            "fdt-tatsu-rev-d.dtb",
+            "fdt-tatsu-rev-e.dtb"
+          ]
+        },
+        "cbcf80a72945eefde001141de45137212de47f9c1951d3c5e047a08264779eb0": {
+          "sha256": "cbcf80a72945eefde001141de45137212de47f9c1951d3c5e047a08264779eb0",
+          "bytes": 52265,
+          "model": "reMarkable Tatsu",
+          "compatible": [
+            "fsl,imx93"
+          ],
+          "enabled": [
+            {
+              "path": "/",
+              "compatible": [
+                "fsl,imx93"
+              ]
+            },
+            {
+              "path": "/cpus/idle-states/cpu-pd-wait",
+              "compatible": [
+                "arm,idle-state"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@0",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@100",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000100"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l0",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l1",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l3-cache",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/opp-table",
+              "compatible": [
+                "operating-points-v2"
+              ]
+            },
+            {
+              "path": "/clock-osc-32k",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-osc-24m",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-ext1",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/pmu",
+              "compatible": [
+                "arm,cortex-a55-pmu"
+              ]
+            },
+            {
+              "path": "/psci",
+              "compatible": [
+                "arm,psci-1.0"
+              ]
+            },
+            {
+              "path": "/timer",
+              "compatible": [
+                "arm,armv8-timer"
+              ]
+            },
+            {
+              "path": "/interrupt-controller@48000000",
+              "compatible": [
+                "arm,gic-v3"
+              ],
+              "reg_cells": [
+                "00000000",
+                "48000000",
+                "00000000",
+                "00010000",
+                "00000000",
+                "48040000",
+                "00000000",
+                "000c0000"
+              ]
+            },
+            {
+              "path": "/usbphynop1",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/usbphynop2",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/soc@0",
+              "compatible": [
+                "simple-bus"
+              ]
+            },
+            {
+              "path": "/soc@0/sram@20480000",
+              "compatible": [
+                "mmio-sram"
+              ],
+              "reg_cells": [
+                "20480000",
+                "000a0000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/dma-controller@44000000",
+              "compatible": [
+                "fsl,imx93-edma3"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00200000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/syscon@44210000",
+              "compatible": [
+                "fsl,imx93-aonmix-ns-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44210000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/timer@44290000",
+              "compatible": [
+                "nxp,sysctr-timer"
+              ],
+              "reg_cells": [
+                "44290000",
+                "00030000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44340000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/accelerometer@19",
+              "compatible": [
+                "st,lis2dw12"
+              ],
+              "reg_cells": [
+                "00000019"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66",
+              "compatible": [
+                "maxim,max77818"
+              ],
+              "reg_cells": [
+                "00000066"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/charger",
+              "compatible": [
+                "maxim,max77818-charger"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/fuelgauge",
+              "compatible": [
+                "maxim,max77818-fuelgauge"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/fp9931@18",
+              "compatible": [
+                "fitipower,fp9931"
+              ],
+              "reg_cells": [
+                "00000018"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8",
+              "compatible": [
+                "renesas,slg46824"
+              ],
+              "reg_cells": [
+                "00000008"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/gpio",
+              "compatible": [
+                "renesas,slg46824-gpio"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/wakeup-controller",
+              "compatible": [
+                "renesas,slg46824-wakeup"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44350000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/pmic@25",
+              "compatible": [
+                "nxp,pca9451a"
+              ],
+              "reg_cells": [
+                "00000025"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21",
+              "compatible": [
+                "onnn,fusb303b"
+              ],
+              "reg_cells": [
+                "00000021"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21/connector",
+              "compatible": [
+                "usb-c-connector"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000",
+              "compatible": [
+                "fsl,imx93-spi",
+                "fsl,imx7ulp-spi"
+              ],
+              "reg_cells": [
+                "44360000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000/elants_spi@0",
+              "compatible": [
+                "elan,elants_spi"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/serial@44390000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "44390000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/pinctrl@443c0000",
+              "compatible": [
+                "fsl,imx93-iomuxc"
+              ],
+              "reg_cells": [
+                "443c0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000",
+              "compatible": [
+                "nxp,imx93-bbnsm",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "44440000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/rtc",
+              "compatible": [
+                "nxp,imx93-bbnsm-rtc"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/pwrkey",
+              "compatible": [
+                "nxp,imx93-bbnsm-pwrkey"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/bbnsm-gpr",
+              "compatible": [
+                "fsl,imx93-bbnsm-gpr"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44450000",
+              "compatible": [
+                "fsl,imx93-ccm"
+              ],
+              "reg_cells": [
+                "44450000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000",
+              "compatible": [
+                "fsl,imx93-src",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44460000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44461800",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44461800",
+                "00000400",
+                "44464800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44462400",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44462400",
+                "00000400",
+                "44465800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44480000",
+              "compatible": [
+                "fsl,imx93-anatop"
+              ],
+              "reg_cells": [
+                "44480000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/tmu@44482000",
+              "compatible": [
+                "fsl,imx93-tmu",
+                "fsl,qoriq-tmu"
+              ],
+              "reg_cells": [
+                "44482000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/adc@44530000",
+              "compatible": [
+                "nxp,imx93-adc"
+              ],
+              "reg_cells": [
+                "44530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/lptmr@44300000",
+              "compatible": [
+                "syscon"
+              ],
+              "reg_cells": [
+                "44300000",
+                "00000010"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/dma-controller@42000000",
+              "compatible": [
+                "fsl,imx93-edma4"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00210000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/syscon@42420000",
+              "compatible": [
+                "fsl,imx93-wakeupmix-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "42420000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/watchdog@42490000",
+              "compatible": [
+                "fsl,imx93-wdt"
+              ],
+              "reg_cells": [
+                "42490000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "42530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000/ctn730@28",
+              "compatible": [
+                "nxp,ctn730-rm"
+              ],
+              "reg_cells": [
+                "00000028"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "42570000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000/bluetooth",
+              "compatible": [
+                "nxp,88w8987-bt"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42800000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@42850000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "42850000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@428b0000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "428b0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43810000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43810000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43820000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43820000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43830000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43830000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@47400000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "47400000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000",
+              "compatible": [
+                "fsl,imx93-ocotp",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "47510000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000/imx93-soc",
+              "compatible": [
+                "fsl,imx93-soc"
+              ]
+            },
+            {
+              "path": "/soc@0/mailbox@47520000",
+              "compatible": [
+                "fsl,imx93-mu-s4"
+              ],
+              "reg_cells": [
+                "47520000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000",
+              "compatible": [
+                "fsl,imx93-media-blk-ctrl",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4ac10000",
+                "00000070"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000/dpi",
+              "compatible": [
+                "fsl,imx93-parallel-display-format"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c100000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c100000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c100200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c100200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c200000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c200000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c200200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c200200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000",
+              "compatible": [
+                "nxp,imx9-memory-controller",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e300000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000/ddr-pmu@4e300dc0",
+              "compatible": [
+                "fsl,imx93-ddr-pmu"
+              ],
+              "reg_cells": [
+                "4e300dc0",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/lcd-controller@4ae30000",
+              "compatible": [
+                "fsl,imx93-lcdif"
+              ],
+              "reg_cells": [
+                "4ae30000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/blk-ctrl@4e010000",
+              "compatible": [
+                "nxp,blk-ctrl-ddrmix",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e010000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/display-subsystem",
+              "compatible": [
+                "fsl,imx-display-subsystem"
+              ]
+            },
+            {
+              "path": "/imx93-lpm",
+              "compatible": [
+                "nxp,imx93-lpm"
+              ]
+            },
+            {
+              "path": "/secure-enclave",
+              "compatible": [
+                "fsl,imx93-se"
+              ]
+            },
+            {
+              "path": "/reserved-memory/linux,cma",
+              "compatible": [
+                "shared-dma-pool"
+              ]
+            },
+            {
+              "path": "/reserved-memory/ele-reserved@a4120000",
+              "compatible": [
+                "shared-dma-pool"
+              ],
+              "reg_cells": [
+                "00000000",
+                "a4120000",
+                "00000000",
+                "00100000"
+              ]
+            },
+            {
+              "path": "/bootlog",
+              "compatible": [
+                "remarkable,bootlog"
+              ]
+            },
+            {
+              "path": "/boot-time-counter",
+              "compatible": [
+                "remarkable,lptmr-btc"
+              ]
+            },
+            {
+              "path": "/lpgpr",
+              "compatible": [
+                "remarkable,lpgpr"
+              ]
+            },
+            {
+              "path": "/suspend-event",
+              "compatible": [
+                "remarkable,suspend-event"
+              ]
+            },
+            {
+              "path": "/sleep-monitor",
+              "compatible": [
+                "remarkable,sleep-monitor"
+              ]
+            },
+            {
+              "path": "/reboot-mode",
+              "compatible": [
+                "nvmem-reboot-mode"
+              ]
+            },
+            {
+              "path": "/regulator-adc-vref",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-nfc",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-touch",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-wifi",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/wifi_pwrseq",
+              "compatible": [
+                "mmc-pwrseq-simple"
+              ]
+            },
+            {
+              "path": "/nvcc-sd2-regulator",
+              "compatible": [
+                "regulator-output"
+              ]
+            },
+            {
+              "path": "/gpio-hall-sensors",
+              "compatible": [
+                "gpio-keys"
+              ]
+            },
+            {
+              "path": "/epd-panel",
+              "compatible": [
+                "eink,carta-panel"
+              ]
+            },
+            {
+              "path": "/pcba-bomrev",
+              "compatible": [
+                "remarkable,pcba-bomrev"
+              ]
+            },
+            {
+              "path": "/temp-sense1",
+              "compatible": [
+                "tdk,ntcg103jf103ft1"
+              ]
+            },
+            {
+              "path": "/temp-sense2",
+              "compatible": [
+                "panasonic,ertj0eg103fa"
+              ]
+            }
+          ],
+          "revision_images": [
+            "fdt-tatsu-rev-f.dtb",
+            "fdt-tatsu-rev-g.dtb"
+          ]
+        },
+        "313a234cc39c82d2d2c49d3324c19bec2388a2b6d200024a15788b391baad5ae": {
+          "sha256": "313a234cc39c82d2d2c49d3324c19bec2388a2b6d200024a15788b391baad5ae",
+          "bytes": 52608,
+          "model": "reMarkable Tatsu",
+          "compatible": [
+            "fsl,imx93"
+          ],
+          "enabled": [
+            {
+              "path": "/",
+              "compatible": [
+                "fsl,imx93"
+              ]
+            },
+            {
+              "path": "/cpus/idle-states/cpu-pd-wait",
+              "compatible": [
+                "arm,idle-state"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@0",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/cpus/cpu@100",
+              "compatible": [
+                "arm,cortex-a55"
+              ],
+              "reg_cells": [
+                "00000100"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l0",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l2-cache-l1",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/cpus/l3-cache",
+              "compatible": [
+                "cache"
+              ]
+            },
+            {
+              "path": "/opp-table",
+              "compatible": [
+                "operating-points-v2"
+              ]
+            },
+            {
+              "path": "/clock-osc-32k",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-osc-24m",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/clock-ext1",
+              "compatible": [
+                "fixed-clock"
+              ]
+            },
+            {
+              "path": "/pmu",
+              "compatible": [
+                "arm,cortex-a55-pmu"
+              ]
+            },
+            {
+              "path": "/psci",
+              "compatible": [
+                "arm,psci-1.0"
+              ]
+            },
+            {
+              "path": "/timer",
+              "compatible": [
+                "arm,armv8-timer"
+              ]
+            },
+            {
+              "path": "/interrupt-controller@48000000",
+              "compatible": [
+                "arm,gic-v3"
+              ],
+              "reg_cells": [
+                "00000000",
+                "48000000",
+                "00000000",
+                "00010000",
+                "00000000",
+                "48040000",
+                "00000000",
+                "000c0000"
+              ]
+            },
+            {
+              "path": "/usbphynop1",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/usbphynop2",
+              "compatible": [
+                "usb-nop-xceiv"
+              ]
+            },
+            {
+              "path": "/soc@0",
+              "compatible": [
+                "simple-bus"
+              ]
+            },
+            {
+              "path": "/soc@0/sram@20480000",
+              "compatible": [
+                "mmio-sram"
+              ],
+              "reg_cells": [
+                "20480000",
+                "000a0000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/dma-controller@44000000",
+              "compatible": [
+                "fsl,imx93-edma3"
+              ],
+              "reg_cells": [
+                "44000000",
+                "00200000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/syscon@44210000",
+              "compatible": [
+                "fsl,imx93-aonmix-ns-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44210000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/timer@44290000",
+              "compatible": [
+                "nxp,sysctr-timer"
+              ],
+              "reg_cells": [
+                "44290000",
+                "00030000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44340000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/accelerometer@19",
+              "compatible": [
+                "st,lis2dw12"
+              ],
+              "reg_cells": [
+                "00000019"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66",
+              "compatible": [
+                "maxim,max77818"
+              ],
+              "reg_cells": [
+                "00000066"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/charger",
+              "compatible": [
+                "maxim,max77818-charger"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/max77818@66/fuelgauge",
+              "compatible": [
+                "maxim,max77818-fuelgauge"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/fp9931@18",
+              "compatible": [
+                "fitipower,fp9931"
+              ],
+              "reg_cells": [
+                "00000018"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8",
+              "compatible": [
+                "renesas,slg46824"
+              ],
+              "reg_cells": [
+                "00000008"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/gpio",
+              "compatible": [
+                "renesas,slg46824-gpio"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/wakeup-controller",
+              "compatible": [
+                "renesas,slg46824-wakeup"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44340000/spld@8/comparator",
+              "compatible": [
+                "renesas,slg46824-regulator"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "44350000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/pmic@25",
+              "compatible": [
+                "nxp,pca9451a"
+              ],
+              "reg_cells": [
+                "00000025"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21",
+              "compatible": [
+                "onnn,fusb303b"
+              ],
+              "reg_cells": [
+                "00000021"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/i2c@44350000/tcpc@21/connector",
+              "compatible": [
+                "usb-c-connector"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000",
+              "compatible": [
+                "fsl,imx93-spi",
+                "fsl,imx7ulp-spi"
+              ],
+              "reg_cells": [
+                "44360000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/spi@44360000/elants_spi@0",
+              "compatible": [
+                "elan,elants_spi"
+              ],
+              "reg_cells": [
+                "00000000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/serial@44390000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "44390000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/pinctrl@443c0000",
+              "compatible": [
+                "fsl,imx93-iomuxc"
+              ],
+              "reg_cells": [
+                "443c0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000",
+              "compatible": [
+                "nxp,imx93-bbnsm",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "44440000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/rtc",
+              "compatible": [
+                "nxp,imx93-bbnsm-rtc"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/pwrkey",
+              "compatible": [
+                "nxp,imx93-bbnsm-pwrkey"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/bbnsm@44440000/bbnsm-gpr",
+              "compatible": [
+                "fsl,imx93-bbnsm-gpr"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44450000",
+              "compatible": [
+                "fsl,imx93-ccm"
+              ],
+              "reg_cells": [
+                "44450000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000",
+              "compatible": [
+                "fsl,imx93-src",
+                "syscon"
+              ],
+              "reg_cells": [
+                "44460000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44461800",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44461800",
+                "00000400",
+                "44464800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/system-controller@44460000/power-domain@44462400",
+              "compatible": [
+                "fsl,imx93-src-slice"
+              ],
+              "reg_cells": [
+                "44462400",
+                "00000400",
+                "44465800",
+                "00000400"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/clock-controller@44480000",
+              "compatible": [
+                "fsl,imx93-anatop"
+              ],
+              "reg_cells": [
+                "44480000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/tmu@44482000",
+              "compatible": [
+                "fsl,imx93-tmu",
+                "fsl,qoriq-tmu"
+              ],
+              "reg_cells": [
+                "44482000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/adc@44530000",
+              "compatible": [
+                "nxp,imx93-adc"
+              ],
+              "reg_cells": [
+                "44530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@44000000/lptmr@44300000",
+              "compatible": [
+                "syscon"
+              ],
+              "reg_cells": [
+                "44300000",
+                "00000010"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/dma-controller@42000000",
+              "compatible": [
+                "fsl,imx93-edma4"
+              ],
+              "reg_cells": [
+                "42000000",
+                "00210000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/syscon@42420000",
+              "compatible": [
+                "fsl,imx93-wakeupmix-syscfg",
+                "syscon"
+              ],
+              "reg_cells": [
+                "42420000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/watchdog@42490000",
+              "compatible": [
+                "fsl,imx93-wdt"
+              ],
+              "reg_cells": [
+                "42490000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000",
+              "compatible": [
+                "fsl,imx93-lpi2c",
+                "fsl,imx7ulp-lpi2c"
+              ],
+              "reg_cells": [
+                "42530000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/i2c@42530000/ctn730@28",
+              "compatible": [
+                "nxp,ctn730-rm"
+              ],
+              "reg_cells": [
+                "00000028"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000",
+              "compatible": [
+                "fsl,imx93-lpuart",
+                "fsl,imx8ulp-lpuart",
+                "fsl,imx7ulp-lpuart"
+              ],
+              "reg_cells": [
+                "42570000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42000000/serial@42570000/bluetooth",
+              "compatible": [
+                "nxp,88w8987-bt"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000",
+              "compatible": [
+                "fsl,aips-bus",
+                "simple-bus"
+              ],
+              "reg_cells": [
+                "42800000",
+                "00800000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@42850000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "42850000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/bus@42800000/mmc@428b0000",
+              "compatible": [
+                "fsl,imx93-usdhc",
+                "fsl,imx8mm-usdhc"
+              ],
+              "reg_cells": [
+                "428b0000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43810000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43810000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43820000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43820000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@43830000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "43830000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/gpio@47400000",
+              "compatible": [
+                "fsl,imx93-gpio",
+                "fsl,imx8ulp-gpio"
+              ],
+              "reg_cells": [
+                "47400000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000",
+              "compatible": [
+                "fsl,imx93-ocotp",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "47510000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/efuse@47510000/imx93-soc",
+              "compatible": [
+                "fsl,imx93-soc"
+              ]
+            },
+            {
+              "path": "/soc@0/mailbox@47520000",
+              "compatible": [
+                "fsl,imx93-mu-s4"
+              ],
+              "reg_cells": [
+                "47520000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000",
+              "compatible": [
+                "fsl,imx93-media-blk-ctrl",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4ac10000",
+                "00000070"
+              ]
+            },
+            {
+              "path": "/soc@0/system-controller@4ac10000/dpi",
+              "compatible": [
+                "fsl,imx93-parallel-display-format"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c100000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c100000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c100200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c100200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usb@4c200000",
+              "compatible": [
+                "fsl,imx93-usb",
+                "fsl,imx7d-usb",
+                "fsl,imx27-usb"
+              ],
+              "reg_cells": [
+                "4c200000",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/usbmisc@4c200200",
+              "compatible": [
+                "fsl,imx8mm-usbmisc",
+                "fsl,imx7d-usbmisc",
+                "fsl,imx6q-usbmisc"
+              ],
+              "reg_cells": [
+                "4c200200",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000",
+              "compatible": [
+                "nxp,imx9-memory-controller",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e300000",
+                "00002000"
+              ]
+            },
+            {
+              "path": "/soc@0/memory-controller@4e300000/ddr-pmu@4e300dc0",
+              "compatible": [
+                "fsl,imx93-ddr-pmu"
+              ],
+              "reg_cells": [
+                "4e300dc0",
+                "00000200"
+              ]
+            },
+            {
+              "path": "/soc@0/lcd-controller@4ae30000",
+              "compatible": [
+                "fsl,imx93-lcdif"
+              ],
+              "reg_cells": [
+                "4ae30000",
+                "00010000"
+              ]
+            },
+            {
+              "path": "/soc@0/blk-ctrl@4e010000",
+              "compatible": [
+                "nxp,blk-ctrl-ddrmix",
+                "syscon",
+                "simple-mfd"
+              ],
+              "reg_cells": [
+                "4e010000",
+                "00001000"
+              ]
+            },
+            {
+              "path": "/display-subsystem",
+              "compatible": [
+                "fsl,imx-display-subsystem"
+              ]
+            },
+            {
+              "path": "/imx93-lpm",
+              "compatible": [
+                "nxp,imx93-lpm"
+              ]
+            },
+            {
+              "path": "/secure-enclave",
+              "compatible": [
+                "fsl,imx93-se"
+              ]
+            },
+            {
+              "path": "/reserved-memory/linux,cma",
+              "compatible": [
+                "shared-dma-pool"
+              ]
+            },
+            {
+              "path": "/reserved-memory/ele-reserved@a4120000",
+              "compatible": [
+                "shared-dma-pool"
+              ],
+              "reg_cells": [
+                "00000000",
+                "a4120000",
+                "00000000",
+                "00100000"
+              ]
+            },
+            {
+              "path": "/bootlog",
+              "compatible": [
+                "remarkable,bootlog"
+              ]
+            },
+            {
+              "path": "/boot-time-counter",
+              "compatible": [
+                "remarkable,lptmr-btc"
+              ]
+            },
+            {
+              "path": "/lpgpr",
+              "compatible": [
+                "remarkable,lpgpr"
+              ]
+            },
+            {
+              "path": "/suspend-event",
+              "compatible": [
+                "remarkable,suspend-event"
+              ]
+            },
+            {
+              "path": "/sleep-monitor",
+              "compatible": [
+                "remarkable,sleep-monitor"
+              ]
+            },
+            {
+              "path": "/reboot-mode",
+              "compatible": [
+                "nvmem-reboot-mode"
+              ]
+            },
+            {
+              "path": "/regulator-adc-vref",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-nfc",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-touch",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/regulator-wifi",
+              "compatible": [
+                "regulator-fixed"
+              ]
+            },
+            {
+              "path": "/wifi_pwrseq",
+              "compatible": [
+                "mmc-pwrseq-simple"
+              ]
+            },
+            {
+              "path": "/nvcc-sd2-regulator",
+              "compatible": [
+                "regulator-output"
+              ]
+            },
+            {
+              "path": "/gpio-hall-sensors",
+              "compatible": [
+                "gpio-keys"
+              ]
+            },
+            {
+              "path": "/epd-panel",
+              "compatible": [
+                "eink,carta-panel"
+              ]
+            },
+            {
+              "path": "/pcba-bomrev",
+              "compatible": [
+                "remarkable,pcba-bomrev"
+              ]
+            },
+            {
+              "path": "/temp-sense1",
+              "compatible": [
+                "tdk,ntcg103jf103ft1"
+              ]
+            },
+            {
+              "path": "/temp-sense2",
+              "compatible": [
+                "panasonic,ertj0eg103fa"
+              ]
+            }
+          ],
+          "revision_images": [
+            "fdt-tatsu-rev-h.dtb",
+            "fdt-tatsu-rev-i.dtb"
+          ]
+        }
+      },
+      "kernels": {
+        "kernel-1": {
+          "sha256": "932356385c8db448c85ca5014848fb8925a42e6ed1322235e35fe03029372241",
+          "bytes": 13393928,
+          "arch": "arm64",
+          "compression": "none",
+          "load": "80400000",
+          "entry": "80400000"
+        }
+      },
+      "verification": "embedded SHA256 data checked; AHAB signature not independently verified",
+      "firmware_sha256": "966d632cd60927ef6f36aef0db8268aeab2285d27b772ea45f292f72bc692cc8",
+      "firmware_version": "3.29.1.0",
+      "status": "static stock device-tree inventory only; not booted"
+    }
+  }
+}

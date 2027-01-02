@@ -74,7 +74,8 @@ int main(void){
     signal(SIGPIPE,SIG_IGN);
     int fd=socket(AF_INET,SOCK_STREAM,0);if(fd<0)return 1;
     int yes=1;setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof(yes));
-    struct sockaddr_in a={.sin_family=AF_INET,.sin_port=htons(LAB_LISTEN_PORT),.sin_addr={.s_addr=htonl(INADDR_LOOPBACK)}};
+    struct sockaddr_in a={.sin_family=AF_INET,.sin_port=htons(LAB_LISTEN_PORT)};
+    if(inet_pton(AF_INET,"127.0.0.1",&a.sin_addr)!=1){close(fd);return 1;}
     if(bind(fd,(struct sockaddr*)&a,sizeof(a))<0||listen(fd,LIMIT)<0)return 1;
     int active=0;
     for(;;){

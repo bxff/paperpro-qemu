@@ -1,0 +1,79 @@
+{
+  "wrapper": {
+    "patches": {
+      "cloud-lab-guest.patch": "f7eba094af92c3697686fa2de58da7039399138aed34eccb8ea931c58dbb8c35",
+      "rm2-runtime-timing.patch": "7d3a3674eb1407a9344f7b3c9f2c768b82f031599f38cd347940990e6ea795ab",
+      "rm2-modern-getty.patch": "bd9a655649b269d46a5386362c993b541116875be8af151d53f3beee4cb50ed1",
+      "rm2-waveform-container.patch": "b7da48a5a0977111a8ab6809a31d91c9100bdb7f539d93f03abbd13a1978cfe2"
+    },
+    "source_files_equal": 5,
+    "source_sha256": {
+      "eink_emulator/firmware.py": "6476eaaa07eb7bcd1f9a054f141f4a9f3774389d3c216466402745571347f8db",
+      "eink_emulator/images/remarkable.py": "07b5b10eb9d58dc1a32d0c1764649ce2fbf3f2119c42adb9cfb58f3ef579e1ad",
+      "eink_emulator/images/remarkablepp.py": "bccb7931d4f2a3dfc353c03ae04cd4d76857b7ca9159f0877f34498be39e6557",
+      "eink_emulator/launch.py": "7ef6fcbba739af4ffbdf0d0928203f5d25fd12352fde40c44668f67daff20457",
+      "models.json": "1232d467db161176247cd064c360f45cfbb9d6b87276226046b365e560923a44"
+    }
+  },
+  "qemu": {
+    "patches": {
+      "peripheral-models.patch": "b7aa0edd8fe9bd0153deb4356d8e4b5771569a6ba9822c788e7f6caa7686d2f0",
+      "rm2-models.patch": "46504cb604b540293ec7a08d6d49d4fc72b0308463a712914648c07830fdd37d",
+      "rm2-input.patch": "01ee52ef0c83f88c41035173f322564c0128728e9527ac6897c49d3d14aab070"
+    },
+    "source_files_equal": 51,
+    "source_sha256": {
+      "hw/arm/Kconfig": "5b4913547743699fb7759787f78289e1e1753e5115cfa8fbbdb53ea08bec0526",
+      "hw/arm/fsl-imx8mm.c": "fb9b947311c6f3232911aaaefbe133abac7a283c00580e7214234de062dc83b2",
+      "hw/arm/imx7d-remarkable2.c": "12960a56c40d25edb2ca9cb90284d1bf89bc22cd532a06125988399e635d13e0",
+      "hw/arm/imx8mm-remarkable-paper-pro.c": "fa0fefc626b3874a553517f7175a8f09a80e021d03879873feb64ed1c8f52cff",
+      "hw/arm/trace-events": "bbbf61a4bd97f8725d0c61f9a227ac53c56942bf56ad203fe4d0386163cc7762",
+      "hw/char/meson.build": "73463b8a6c1ae8622dcca8153355a2190b983b72386235e4a6fa3f6182c90d7d",
+      "hw/char/remarkable_bt.c": "aa3b55a01103173e8a9c801b11eb4b54d60f4f47a558ef023a14864f79f11fc2",
+      "hw/char/remarkable_hwmon.c": "bc78a4049709815cbed77c55387352aeb61b3002f1a53fca60bec30553bf2f34",
+      "hw/char/trace-events": "5e0395517f1aa5da34adc7d1d9ed4f4c4a2798cd3974489bc945440db70fed56",
+      "hw/display/remarkable2-panel.c": "0f7123a623a6cecee55802f58b6cdc954448da13eb1a3383a13b28fda376863a",
+      "hw/display/remarkable3-panel.c": "418665e1d332f449b2d62593f1c79eefef59000abe336287367427311b1d91e1",
+      "hw/display/trace-events": "0ac19b8777d90d26f9ec4c63ce673f5f869aab371b789e177ed08c69b4075924",
+      "hw/i2c/aw99703.c": "e240de10227e5dc4064537435024dd715c1698f8b2a03b1570e103fff5a28764",
+      "hw/i2c/ctn730-rm.c": "801119ffe49a8cb274b00934569b26ede3326bf1739fef4727b7d846559af8be",
+      "hw/i2c/cyttsp5.c": "ef81251a5413ce7a229462a8dde04d6ea7e85b25ffa04aba66f70d4602b78899",
+      "hw/i2c/fusb303b.c": "fa9fd114aa8dc271ccc5fd4e4800a468ce41fe07c65c96ecc03498a675b57cff",
+      "hw/i2c/max77932.c": "723a3cbe397b57355ace91e4a284c59133e1f5828e6cbff0a45abdd0a71c4798",
+      "hw/i2c/meson.build": "f4660d5d9804eb7729b35a6f5fe95444f44989bbd227fdf34eb17131aadd6ed0",
+      "hw/i2c/remarkable3-i2c.c": "a817e48a77783cd4124fe20f39164dab3409ee28e3d46f75801dbda30ad5f14d",
+      "hw/i2c/trace-events": "3865b155c1c6e3541a4d76157cc84d09c1720186b4772c5b7982413deb83b780",
+      "hw/i2c/wacom_emr.c": "5b3a61ea378b256fc5e218e035ac0692b165e99c6aca1746468bfb5323c5b641",
+      "hw/input/elants-spi.c": "03b3d39bd0f2834392b4e64b5133a4ebcfe1aa8f732003ac1e039fe0e2e945ea",
+      "hw/input/remarkable-input.c": "6c4ea7726b9ac74839cd05a7e964f263a1a1abcb8490f4cb39af3eae385c4264",
+      "hw/intc/arm_gicv3_common.c": "3311d1c0184ca564098dbaec3f244b4f09759cf7c2d2c2daaa8ea01816eb94a0",
+      "hw/intc/arm_gicv3_cpuif.c": "120a59b60403c0557ca88524941876722fa6faac38e4183c971d1cf3bdf8059e",
+      "hw/intc/arm_gicv3_redist.c": "d069b028d64b7f1803df98928f29514aeddbe729fa694023cc8e96dcdd58f87f",
+      "hw/intc/gicv3_internal.h": "5ced9860b77767edc2f7fc05747c7265ed95bb7ff9b2a057034071039ccc97a5",
+      "hw/misc/Kconfig": "443c08e30299391f25d8c188795c56584c4daf8261399002e9fab614e436abd3",
+      "hw/misc/imx7-rm2-thermal.c": "91b8d75934e9e4991aa0ab23c38313ff26ddf9e0457677dc3a69962fed2bf764",
+      "hw/misc/imx7_snvs.c": "315142fbe15d4e23448c2f11f9e10aade8ee2904b1720311f76fde88ab061c01",
+      "hw/misc/imx8mm-board-peripherals.c": "80ab4eeda53f7350f523bdb5056fb78ed892bd68f22f78ac86d16f4b7966dcfb",
+      "hw/misc/imx_caam.c": "705a74e900188985c2db66f5c2a66efbe83f62a785e177ff7098315fd275ba87",
+      "hw/misc/meson.build": "8cc059bb18369d46e15a8f7903d60f79bb838f6884d650faf7fddaeafaaf6681",
+      "hw/misc/remarkable-hall.c": "a3d1e995fd045b11da76ce40d7eb5c6167a3c6933a87750ef798db9e0a9582a2",
+      "hw/misc/trace-events": "975e66fde08e74496a690e0fae0bc4d681be868c458c299415a9e21abf112909",
+      "hw/sd/bcm4343w-sdio.c": "01ee9f1c5c0a0484be35f76960e0b921ab42d82ad047097257e2450c1aa6672c",
+      "hw/sd/meson.build": "685eae958052ebd058bece490cdf154672ceecdc2e204de9dc55b15794857535",
+      "hw/sd/nxp-w61x-sdio.c": "59532a087196e4cb5f07d0e626eee5b36357eab433e2f98382668aea258f73af",
+      "hw/sd/sdhci.c": "72031632ea466f0fc9005f878ab71717392ef03a538eed027f449bbbcb62af62",
+      "hw/sd/trace-events": "7db12551bff090787f046c888819217483ba579a13f40e4574a5cc83b4c73c13",
+      "hw/usb/chipidea.c": "397f4b8ee3b3f61764cc0bdd8d6870366e5df3a7f2fb5987625436835b616ac3",
+      "include/hw/arm/fsl-imx8mm.h": "2d67b603fbbf72482e9a6c741b94a212aaeef68072ed248db650bd216ce55230",
+      "include/hw/char/remarkable_bt.h": "6f86af5ee2478a888751c7785031c1e42f0ee9edf368ca57d83b40c2cacf0c9c",
+      "include/hw/char/remarkable_hwmon.h": "385820aa4b0ab0a8b1d0596f3d122ede477c16ac79554bd5a762198a9d5c474d",
+      "include/hw/i2c/cyttsp5.h": "ac7941372f28f9477c8b3dbc4ff9f0fa6430f530f585667a34888341a0c3b977",
+      "include/hw/i2c/wacom_emr.h": "b173c8e16a7762bb8bd59e4e97ab1636c909cbf38d2b1d17e8e2fe91d512e1fe",
+      "include/hw/intc/arm_gicv3_common.h": "3682ff96ee4c6f3ff96c505fe55480df0be629bce022aa5adddfc82142532324",
+      "include/hw/misc/imx7_snvs.h": "f18a41062071951911966f465c5cc640f05b783b928b7629de5a05ca02dc7eae",
+      "include/hw/misc/imx_caam.h": "76cb13459892ea7bca4334d49e62fcaa54201c98749d46b245a48b6cbd4b853c",
+      "include/hw/sd/sd.h": "faafb478e12f3f5c3237ecdc45cd7f7c38d6342159ef626434746b1f12a8802a",
+      "include/hw/usb/chipidea.h": "14a778cf0487518b7790f11db35904edd28a2054b37a3923721c2894f43f3fe4"
+    }
+  }
+}

@@ -1,0 +1,276 @@
+{
+  "model": "remarkable-2",
+  "firmware": "3.27.1.0",
+  "weft_source_sha": "397bd0004900847f7656fc4d646f463d8eda87a5",
+  "armv7_release_sha256": "521cb8fdf55ba6ffe5807f14f24b8165200e7bfdc37b64301b4af646abf035e6",
+  "native_transport": "stock USB ECM",
+  "actual_stock_editor": true,
+  "actual_stock_original_service": {
+    "stock_runtime_introspection": [
+      [
+        ".execute",
+        "method",
+        "s(asasasb)",
+        "-"
+      ],
+      [
+        ".batchFinished",
+        "signal",
+        "(y)b",
+        "-"
+      ],
+      [
+        ".documentFinished",
+        "signal",
+        "(ay)a(ay)a(ay)",
+        "-"
+      ],
+      [
+        ".isSyncingChanged",
+        "signal",
+        "b",
+        "-"
+      ],
+      [
+        ".pathsDeleted",
+        "signal",
+        "a(ay)",
+        "-"
+      ],
+      [
+        ".syncProgressChanged",
+        "signal",
+        "(iidiii)",
+        "-"
+      ]
+    ],
+    "actual_empty_execute_exit": 0,
+    "actual_observed_wire_headers": [
+      {
+        "type": 1,
+        "serial": 2,
+        "member": "execute",
+        "signature": "s(asasasb)"
+      },
+      {
+        "type": 2,
+        "serial": 6,
+        "reply_serial": 2
+      }
+    ],
+    "scope": "original stock empty request; no manufactured documentFinished, no user account"
+  },
+  "actual_reviewed_weft_signals": {
+    "document_finished_count": 1,
+    "exact_relative_path_count": 1,
+    "actual_weft_wire_headers": [
+      {
+        "type": 4,
+        "serial": 24,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 25,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 26,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 27,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 28,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 29,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 30,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 31,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 32,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 33,
+        "member": "documentFinished",
+        "signature": "(ay)(aay)(aay)"
+      },
+      {
+        "type": 4,
+        "serial": 34,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 35,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 36,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 37,
+        "member": "syncProgressChanged",
+        "signature": "(iidiii)"
+      },
+      {
+        "type": 4,
+        "serial": 38,
+        "member": "finished",
+        "signature": "(bb)"
+      },
+      {
+        "type": 4,
+        "serial": 39,
+        "member": "isSyncingChanged",
+        "signature": "b"
+      },
+      {
+        "type": 4,
+        "serial": 40,
+        "member": "pathsDeleted",
+        "signature": "(aay)"
+      }
+    ],
+    "qt_warning_counts": {
+      "QDBus": 0,
+      "signature": 0,
+      "documentFinished": 0,
+      "syncProgressChanged": 0,
+      "Cannot connect": 0,
+      "No such signal": 0
+    }
+  },
+  "clean_palette_before_after": true,
+  "first_second_exact_native_strokes": [
+    44,
+    94
+  ],
+  "native_signed_ingress_exact": true,
+  "open_stable_roi": {
+    "changed_pixels": 0,
+    "sha256": "804b0bc1d33267ed121e8daa3b9437eddf7e1449d6e82b065dc5e1f193e2ad76"
+  },
+  "baseline_stable_roi": {
+    "sha256": "804b0bc1d33267ed121e8daa3b9437eddf7e1449d6e82b065dc5e1f193e2ad76",
+    "dark_pixels": 2395
+  },
+  "closed_native": {
+    "count": 94,
+    "sha256": "ec475efe6dcd39018ceedcf3641de063fd7f60ef1cfe1451d7479e8fea4c20de"
+  },
+  "reopened_native": {
+    "count": 94,
+    "sha256": "ec475efe6dcd39018ceedcf3641de063fd7f60ef1cfe1451d7479e8fea4c20de"
+  },
+  "reopened_visual": {
+    "changed_pixels": 2880,
+    "sha256": "c1258c96c5523b56c96cfab90a7e78030266fa97130c11190ac933e65e5455fa",
+    "matches_open_roi": false,
+    "open_to_reopened_changed_pixels": 2880
+  },
+  "offline_native_before": {
+    "count": 94,
+    "sha256": "ec475efe6dcd39018ceedcf3641de063fd7f60ef1cfe1451d7479e8fea4c20de"
+  },
+  "offline_native_after_close": {
+    "count": 95,
+    "sha256": "dbf2b567605316b5ee9fed9294cf43ec2014d1a67040edfb1e1cdbf941b34569"
+  },
+  "offline_prior_unchanged": 94,
+  "native_offline_to_browser_exact_after_usb_reconnect": true,
+  "first_and_open_full_panel_sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a",
+  "actual_open_panel_sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a",
+  "reopened_panel_sha256": "0a8398d04817b5e584e91da34d02074d313a27c45d787be2b6c3282c99257d22",
+  "first_stability": [
+    {
+      "guest_uptime": 121.13,
+      "host_elapsed": 0.024560541000028024,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    },
+    {
+      "guest_uptime": 123.31,
+      "host_elapsed": 2.5214272499997605,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    },
+    {
+      "guest_uptime": 125.71,
+      "host_elapsed": 4.587305707999803,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    }
+  ],
+  "open_stability": [
+    {
+      "guest_uptime": 184.71,
+      "host_elapsed": 0.023961374999998952,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    },
+    {
+      "guest_uptime": 186.56,
+      "host_elapsed": 2.0900551250006174,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    },
+    {
+      "guest_uptime": 188.39,
+      "host_elapsed": 4.122642750000523,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    },
+    {
+      "guest_uptime": 190.33,
+      "host_elapsed": 6.170343000000685,
+      "frames": 4894,
+      "active_frames": 396,
+      "sha256": "e6aa950201c7baa19e3d2b95eb3cbaf619d6a8999909672e3b7bf0910716513a"
+    }
+  ],
+  "test_result": "durable two-way succeeded; strict live repaint assertion failed (0 >=100)",
+  "wall_minutes_test_reported": 5.8,
+  "interpretation": "Original empty request establishes execute input and zero output actual wire; original no-account request emitted no documentFinished. Weft native wire nesting differs from advertised stock metadata, not proof of original consumer requirement. Controlled alternate diagnostics required. No physical timing conclusion."
+}
