@@ -1,0 +1,751 @@
+diff --git a/hw/arm/fsl-imx93.c b/hw/arm/fsl-imx93.c
+index 29067db..94f2b2a 100644
+--- a/hw/arm/fsl-imx93.c
++++ b/hw/arm/fsl-imx93.c
+@@ -40,9 +40,119 @@
+ #include "target/arm/cpu-qom.h"
+ #include "target/arm/kvm_arm.h"
+ #include "qapi/error.h"
++#include "migration/blocker.h"
+ #include "qobject/qlist.h"
+ #include "net/net.h"
+ 
++/* Explicit host-only DMA fixture. This does not authorize or emulate
++ * actual ELE ownership, does not map TRDC MMIO, and is OFF by default. */
++#define TYPE_IMX93_TEST_DMA_IOMMU "imx93-usdhc1-diagnostic-iommu"
++
++static int imx93_dma_attrs_index(IOMMUMemoryRegion *iommu, MemTxAttrs attrs)
++{
++    return (!attrs.unspecified && !attrs.secure && attrs.user && attrs.memory &&
++            !attrs.debug && attrs.requester_id == IMX93_USDHC1_TEST_DID) ? 0 : 1;
++}
++
++static int imx93_dma_num_indexes(IOMMUMemoryRegion *iommu)
++{
++    return 2;
++}
++
++static IOMMUTLBEntry imx93_dma_translate(IOMMUMemoryRegion *iommu, hwaddr addr,
++                                       IOMMUAccessFlags flags, int index)
++{
++    FslImx93State *s = container_of(iommu, FslImx93State, usdhc1_dma_guard);
++    IMX93TrdcMasterAttr attr = { IMX93_USDHC1_TEST_DID, false, false };
++    hwaddr page = addr & ~(hwaddr)(IMX93_USDHC1_TEST_SIZE - 1);
++    bool known = index == 0 && bql_locked();
++    return (IOMMUTLBEntry) {
++        .target_as = &address_space_memory,
++        .iova = page,
++        .translated_addr = page,
++        .addr_mask = IMX93_USDHC1_TEST_SIZE - 1,
++        .perm = IOMMU_ACCESS_FLAG(
++            imx93_usdhc1_policy_access(&s->usdhc1_dma_policy, known, attr,
++                page, IMX93_USDHC1_TEST_SIZE, IMX93_TRDC_READ),
++            imx93_usdhc1_policy_access(&s->usdhc1_dma_policy, known, attr,
++                page, IMX93_USDHC1_TEST_SIZE, IMX93_TRDC_WRITE)),
++    };
++}
++
++static uint64_t imx93_dma_min_page_size(IOMMUMemoryRegion *iommu)
++{
++    return IMX93_USDHC1_TEST_SIZE;
++}
++
++static void imx93_dma_iommu_class_init(ObjectClass *oc, const void *data)
++{
++    IOMMUMemoryRegionClass *imrc = IOMMU_MEMORY_REGION_CLASS(oc);
++    imrc->translate = imx93_dma_translate;
++    imrc->attrs_to_index = imx93_dma_attrs_index;
++    imrc->num_indexes = imx93_dma_num_indexes;
++    imrc->get_min_page_size = imx93_dma_min_page_size;
++}
++
++static char *imx93_dma_get_policy(Object *obj, Error **errp)
++{
++    FslImx93State *s = FSL_IMX93(obj);
++    switch (s->usdhc1_dma_policy.permissions) {
++    case IMX93_USDHC1_TEST_READ: return g_strdup("read");
++    case IMX93_USDHC1_TEST_WRITE: return g_strdup("write");
++    case IMX93_USDHC1_TEST_READ | IMX93_USDHC1_TEST_WRITE: return g_strdup("rw");
++    default: return g_strdup("deny");
++    }
++}
++
++static void imx93_dma_set_policy(Object *obj, const char *value, Error **errp)
++{
++    FslImx93State *s = FSL_IMX93(obj);
++    unsigned perms;
++    if (!strcmp(value, "deny")) {
++        perms = 0;
++    } else if (!strcmp(value, "read")) {
++        perms = IMX93_USDHC1_TEST_READ;
++    } else if (!strcmp(value, "write")) {
++        perms = IMX93_USDHC1_TEST_WRITE;
++    } else if (!strcmp(value, "rw")) {
++        perms = IMX93_USDHC1_TEST_READ | IMX93_USDHC1_TEST_WRITE;
++    } else {
++        error_setg(errp, "unknown explicit DMA test policy");
++        return;
++    }
++    if (!s->diagnostic_usdhc1_dma || !bql_locked() ||
++        !imx93_usdhc1_policy_set(&s->usdhc1_dma_policy, perms)) {
++        error_setg(errp, "DMA diagnostic inactive or policy locked");
++        return;
++    }
++    IOMMUTLBEvent event = {
++        .type = IOMMU_NOTIFIER_UNMAP,
++        .entry = {
++            .target_as = &address_space_memory,
++            .iova = IMX93_USDHC1_TEST_DDR,
++            .translated_addr = IMX93_USDHC1_TEST_DDR,
++            .addr_mask = IMX93_USDHC1_TEST_SIZE - 1,
++            .perm = IOMMU_NONE,
++        },
++    };
++    memory_region_notify_iommu(&s->usdhc1_dma_guard, 0, event);
++}
++
++static bool imx93_dma_get_lock(Object *obj, Error **errp)
++{
++    return FSL_IMX93(obj)->usdhc1_dma_policy.locked;
++}
++
++static void imx93_dma_set_lock(Object *obj, bool value, Error **errp)
++{
++    FslImx93State *s = FSL_IMX93(obj);
++    if (!s->diagnostic_usdhc1_dma || !bql_locked() || !value) {
++        error_setg(errp, "DMA diagnostic lock is one-way until process exit");
++        return;
++    }
++    s->usdhc1_dma_policy.locked = true;
++}
++
+ /*
+  * Single source of truth for the SoC memory map. Each entry maps a region
+  * ID (from enum FslImx93MemoryRegions) to its physical base address, size,
+@@ -688,6 +798,26 @@ static void fsl_imx93_realize(DeviceState *dev, Error **errp)
+             { FSL_IMX93_USDHC3, FSL_IMX93_USDHC3_IRQ },
+         };
+ 
++        if (s->diagnostic_usdhc1_dma) {
++            /* No migration/restore while private diagnostic policy lives
++             * outside machine state; prevent accidentally dropping it. */
++            error_setg(&s->usdhc1_dma_migration_blocker,
++                       "uSDHC1 diagnostic DMA policy is not migratable");
++            if (migrate_add_blocker(&s->usdhc1_dma_migration_blocker, errp) < 0) {
++                return;
++            }
++            memory_region_init_iommu(&s->usdhc1_dma_guard,
++                sizeof(s->usdhc1_dma_guard), TYPE_IMX93_TEST_DMA_IOMMU,
++                OBJECT(s), "usdhc1-diagnostic-dma", UINT64_MAX);
++            object_property_add_str(OBJECT(s), "diagnostic-usdhc1-policy",
++                imx93_dma_get_policy, imx93_dma_set_policy);
++            object_property_add_bool(OBJECT(s), "diagnostic-usdhc1-lock",
++                imx93_dma_get_lock, imx93_dma_set_lock);
++            object_property_set_link(OBJECT(&s->usdhc[0]), "dma",
++                OBJECT(&s->usdhc1_dma_guard), &error_abort);
++            qdev_prop_set_bit(DEVICE(&s->usdhc[0]), "imx93-dma-diagnostic", true);
++        }
++
+         for (i = 0; i < FSL_IMX93_NUM_USDHCS; i++) {
+             SysBusDevice *sbd = SYS_BUS_DEVICE(&s->usdhc[i]);
+ 
+@@ -1553,6 +1683,8 @@ static void fsl_imx93_init(Object *obj)
+ }
+ 
+ static const Property fsl_imx93_properties[] = {
++    DEFINE_PROP_BOOL("diagnostic-usdhc1-dma", FslImx93State,
++                     diagnostic_usdhc1_dma, false),
+     DEFINE_PROP_BOOL("remarkable-usbmisc", FslImx93State,
+                      remarkable_usb_misc, false),
+     DEFINE_PROP_BOOL("remarkable-usb-ecm", FslImx93State,
+@@ -1574,6 +1706,11 @@ static void fsl_imx93_class_init(ObjectClass *oc, const void *data)
+ }
+ 
+ static const TypeInfo fsl_imx93_types[] = {
++    {
++        .name = TYPE_IMX93_TEST_DMA_IOMMU,
++        .parent = TYPE_IOMMU_MEMORY_REGION,
++        .class_init = imx93_dma_iommu_class_init,
++    },
+     {
+         .name           = TYPE_FSL_IMX93,
+         .parent         = TYPE_SYS_BUS_DEVICE,
+diff --git a/hw/arm/imx93-evk.c b/hw/arm/imx93-evk.c
+index e5209f1..bb8fd78 100644
+--- a/hw/arm/imx93-evk.c
++++ b/hw/arm/imx93-evk.c
+@@ -49,6 +49,7 @@ struct Imx93EvkMachineState {
+     bool remarkable_wifi_ap;
+     bool remarkable_move_rev_d;
+     bool remarkable_usb_ecm;
++    bool diagnostic_usdhc1_dma;
+ };
+ 
+ /*
+@@ -294,6 +295,16 @@ static void imx93_set_move_rev_d(Object *obj, bool value, Error **errp)
+     IMX93_EVK_MACHINE(obj)->remarkable_move_rev_d = value;
+ }
+ 
++static bool imx93_get_diagnostic_dma(Object *obj, Error **errp)
++{
++    return IMX93_EVK_MACHINE(obj)->diagnostic_usdhc1_dma;
++}
++
++static void imx93_set_diagnostic_dma(Object *obj, bool value, Error **errp)
++{
++    IMX93_EVK_MACHINE(obj)->diagnostic_usdhc1_dma = value;
++}
++
+ static bool imx93_get_usb_ecm(Object *obj, Error **errp)
+ {
+     return IMX93_EVK_MACHINE(obj)->remarkable_usb_ecm;
+@@ -396,6 +407,13 @@ static void imx93_evk_init(MachineState *machine)
+                              !strcmp(m->remarkable_power, "chiappa") ?
+                              56000000 : 34800000);
+     }
++    if (m->diagnostic_usdhc1_dma) {
++        if (machine->ram_size < IMX93_USDHC1_TEST_SIZE) {
++            error_report("diagnostic-uSDHC1 DMA range requires DDR backing");
++            exit(1);
++        }
++        qdev_prop_set_bit(DEVICE(s), "diagnostic-usdhc1-dma", true);
++    }
+     sysbus_realize_and_unref(SYS_BUS_DEVICE(s), &error_fatal);
+     imx93_remarkable_power_init(m, s);
+     imx93_remarkable_wifi_init(m, s);
+@@ -473,6 +491,8 @@ static void imx93_evk_machine_instance_init(Object *obj)
+                             imx93_get_wifi_firmware, imx93_set_wifi_firmware);
+     object_property_add_bool(obj, "remarkable-move-rev-d",
+                              imx93_get_move_rev_d, imx93_set_move_rev_d);
++    object_property_add_bool(obj,"diagnostic-usdhc1-dma",
++                             imx93_get_diagnostic_dma,imx93_set_diagnostic_dma);
+     object_property_add_bool(obj,"remarkable-usb-ecm",
+                              imx93_get_usb_ecm,imx93_set_usb_ecm);
+     object_property_add_str(obj, "remarkable-digitizer-firmware",
+diff --git a/hw/sd/sdhci.c b/hw/sd/sdhci.c
+index f18420a..45b6874 100644
+--- a/hw/sd/sdhci.c
++++ b/hw/sd/sdhci.c
+@@ -31,6 +31,8 @@
+ #include "hw/core/irq.h"
+ #include "hw/core/qdev-properties.h"
+ #include "system/dma.h"
++#include "hw/misc/imx93-trdc-usdhc1.h"
++#include "qemu/main-loop.h"
+ #include "qemu/timer.h"
+ #include "qemu/bitops.h"
+ #include "hw/sd/sdhci.h"
+@@ -765,8 +767,16 @@ static void sdhci_sdma_transfer_single_block(SDHCIState *s)
+     sdhci_end_transfer(s);
+ }
+ 
++static void sdhci_diagnostic_dma_abort(SDHCIState *s, uint8_t adma_state);
++
+ static void sdhci_sdma_transfer(SDHCIState *s)
+ {
++    /* A later SDMA system-address write can directly enter this routine,
++     * so guard it as well as the initial transfer dispatcher. */
++    if (s->imx93_dma_diagnostic) {
++        sdhci_diagnostic_dma_abort(s, SDHC_ADMAERR_STATE_ST_STOP);
++        return;
++    }
+     if ((s->blkcnt == 1) || !(s->trnmod & SDHC_TRNS_MULTI)) {
+         sdhci_sdma_transfer_single_block(s);
+     } else {
+@@ -774,6 +784,47 @@ static void sdhci_sdma_transfer(SDHCIState *s)
+     }
+ }
+ 
++/* Strict diagnostic route uses the real uSDHC1 DMA identity and a dedicated
++ * MemoryRegion. Denied requests never fall back to global memory. The QEMU
++ * device callbacks and QMP policy setter are serialized by BQL. */
++static MemTxAttrs sdhci_diagnostic_attrs(SDHCIState *s, MemTxAttrs normal)
++{
++    return s->imx93_dma_diagnostic ? (MemTxAttrs) {
++        .memory = true, .user = true, .requester_id = IMX93_USDHC1_TEST_DID,
++    } : normal;
++}
++
++static bool sdhci_diagnostic_preflight(SDHCIState *s, hwaddr addr,
++                                       uint64_t size, DMADirection dir,
++                                       MemTxAttrs attrs)
++{
++    if (!s->imx93_dma_diagnostic) {
++        return true;
++    }
++    /* Entire request must fit within the sole explicit 16KiB DDR region. */
++    return bql_locked() && size && addr >= IMX93_USDHC1_TEST_DDR &&
++           addr < IMX93_USDHC1_TEST_DDR + IMX93_USDHC1_TEST_SIZE &&
++           size <= IMX93_USDHC1_TEST_DDR + IMX93_USDHC1_TEST_SIZE - addr &&
++           dma_memory_valid(s->dma_as, addr, size, dir, attrs);
++}
++
++static void sdhci_diagnostic_dma_abort(SDHCIState *s, uint8_t adma_state)
++{
++    /* NXP i.MX eSDHC INT DMA ERR is bit 28, not standard SDHCI bit 25.
++     * This opt-in diagnostic does not change the inherited default mapping. */
++    const uint16_t dmae = 1u << 12;
++    timer_del(s->transfer_timer);
++    s->admaerr = (s->admaerr & ~SDHC_ADMAERR_STATE_MASK) | adma_state;
++    s->data_count = 0;
++    s->prnsts &= ~(SDHC_DOING_READ | SDHC_DOING_WRITE | SDHC_DAT_LINE_ACTIVE |
++                    SDHC_DATA_INHIBIT | SDHC_SPACE_AVAILABLE | SDHC_DATA_AVAILABLE);
++    if (s->errintstsen & dmae) {
++        s->errintsts |= dmae;
++        s->norintsts |= SDHC_NIS_ERR;
++    }
++    sdhci_update_irq(s);
++}
++
+ typedef struct ADMADescr {
+     hwaddr addr;
+     uint16_t length;
+@@ -781,11 +832,29 @@ typedef struct ADMADescr {
+     uint8_t incr;
+ } ADMADescr;
+ 
+-static void get_adma_description(SDHCIState *s, ADMADescr *dscr)
++static bool get_adma_description(SDHCIState *s, ADMADescr *dscr)
+ {
+     uint32_t adma1 = 0;
+     uint64_t adma2 = 0;
+     hwaddr entry_addr = (hwaddr)s->admasysaddr;
++    if (s->imx93_dma_diagnostic) {
++        /* The original stock profile uses ADMA2; this diagnostic accepts
++         * only 32-bit ADMA2 and validates its complete 8-byte descriptor. */
++        MemTxAttrs attrs = sdhci_diagnostic_attrs(s, MEMTXATTRS_UNSPECIFIED);
++        if (SDHC_DMA_TYPE(s->hostctl1) != SDHC_CTRL_ADMA2_32 ||
++            !sdhci_diagnostic_preflight(s, entry_addr, sizeof(adma2),
++                                       DMA_DIRECTION_TO_DEVICE, attrs) ||
++            dma_memory_read(s->dma_as, entry_addr, &adma2, sizeof(adma2),
++                            attrs) != MEMTX_OK) {
++            return false;
++        }
++        adma2 = le64_to_cpu(adma2);
++        dscr->addr = (hwaddr)extract64(adma2, 32, 32) & ~0x3ull;
++        dscr->length = (uint16_t)extract64(adma2, 16, 16);
++        dscr->attr = (uint8_t)extract64(adma2, 0, 7);
++        dscr->incr = 8;
++        return true;
++    }
+     switch (SDHC_DMA_TYPE(s->hostctl1)) {
+     case SDHC_CTRL_ADMA2_32:
+         dma_memory_read(s->dma_as, entry_addr, &adma2, sizeof(adma2),
+@@ -826,6 +895,7 @@ static void get_adma_description(SDHCIState *s, ADMADescr *dscr)
+         dscr->incr = 12;
+         break;
+     }
++    return true;
+ }
+ 
+ /* Advanced DMA data transfer */
+@@ -834,7 +904,7 @@ static void sdhci_do_adma(SDHCIState *s)
+ {
+     unsigned int begin, length;
+     const uint16_t block_size = s->blksize & BLOCK_SIZE_MASK;
+-    const MemTxAttrs attrs = { .memory = true };
++    const MemTxAttrs attrs = sdhci_diagnostic_attrs(s, (MemTxAttrs) { .memory = true });
+     ADMADescr dscr = {};
+     MemTxResult res = MEMTX_ERROR;
+     int i;
+@@ -848,10 +918,17 @@ static void sdhci_do_adma(SDHCIState *s)
+     for (i = 0; i < SDHC_ADMA_DESCS_PER_DELAY; ++i) {
+         s->admaerr &= ~SDHC_ADMAERR_LENGTH_MISMATCH;
+ 
+-        get_adma_description(s, &dscr);
++        if (!get_adma_description(s, &dscr)) {
++            sdhci_diagnostic_dma_abort(s, SDHC_ADMAERR_STATE_ST_FDS);
++            return;
++        }
+         trace_sdhci_adma_loop(dscr.addr, dscr.length, dscr.attr);
+ 
+         if ((dscr.attr & SDHC_ADMA_ATTR_VALID) == 0) {
++            if (s->imx93_dma_diagnostic) {
++                sdhci_diagnostic_dma_abort(s, SDHC_ADMAERR_STATE_ST_FDS);
++                return;
++            }
+             /* Indicate that error occurred in ST_FDS state */
+             s->admaerr &= ~SDHC_ADMAERR_STATE_MASK;
+             s->admaerr |= SDHC_ADMAERR_STATE_ST_FDS;
+@@ -870,6 +947,16 @@ static void sdhci_do_adma(SDHCIState *s)
+ 
+         switch (dscr.attr & SDHC_ADMA_ATTR_ACT_MASK) {
+         case SDHC_ADMA_ATTR_ACT_TRAN:  /* data transfer */
++            /* Preflight the whole descriptor, before reading any card bytes
++             * or modifying RAM/card. Conservative: even unused descriptor
++             * tail bytes must be allowed. Earlier completed descriptors are
++             * not rolled back. */
++            if (!sdhci_diagnostic_preflight(s, dscr.addr, length,
++                    (s->trnmod & SDHC_TRNS_READ) ? DMA_DIRECTION_FROM_DEVICE :
++                    DMA_DIRECTION_TO_DEVICE, attrs)) {
++                sdhci_diagnostic_dma_abort(s, SDHC_ADMAERR_STATE_ST_TFR);
++                return;
++            }
+             s->prnsts |= SDHC_DATA_INHIBIT | SDHC_DAT_LINE_ACTIVE;
+             if (s->trnmod & SDHC_TRNS_READ) {
+                 s->prnsts |= SDHC_DOING_READ;
+@@ -935,6 +1022,10 @@ static void sdhci_do_adma(SDHCIState *s)
+                 }
+             }
+             if (res != MEMTX_OK) {
++                if (s->imx93_dma_diagnostic) {
++                    sdhci_diagnostic_dma_abort(s, SDHC_ADMAERR_STATE_ST_TFR);
++                    return;
++                }
+                 s->data_count = 0;
+                 if (s->errintstsen & SDHC_EISEN_ADMAERR) {
+                     trace_sdhci_error("Set ADMA error flag");
+@@ -1003,6 +1094,12 @@ static void sdhci_data_transfer(void *opaque)
+     SDHCIState *s = (SDHCIState *)opaque;
+ 
+     if (s->trnmod & SDHC_TRNS_DMA) {
++        if (s->imx93_dma_diagnostic &&
++            SDHC_DMA_TYPE(s->hostctl1) != SDHC_CTRL_ADMA2_32) {
++            /* No unqualified SDMA/ADMA1/ADMA64 route. */
++            sdhci_diagnostic_dma_abort(s, SDHC_ADMAERR_STATE_ST_STOP);
++            return;
++        }
+         switch (SDHC_DMA_TYPE(s->hostctl1)) {
+         case SDHC_CTRL_SDMA:
+             sdhci_sdma_transfer(s);
+@@ -1705,6 +1802,8 @@ static const Property sdhci_sysbus_properties[] = {
+                      false),
+     DEFINE_PROP_LINK("dma", SDHCIState,
+                      dma_mr, TYPE_MEMORY_REGION, MemoryRegion *),
++    DEFINE_PROP_BOOL("imx93-dma-diagnostic", SDHCIState,
++                     imx93_dma_diagnostic, false),
+     DEFINE_PROP_BOOL("wp-inverted", SDHCIState,
+                      wp_inverted, false),
+     DEFINE_PROP_UINT32("vendor-spec-reset", SDHCIState, vendor_spec_reset, 0),
+@@ -1735,6 +1834,11 @@ static void sdhci_sysbus_realize(DeviceState *dev, Error **errp)
+         return;
+     }
+ 
++    if (s->imx93_dma_diagnostic &&
++        (!s->dma_mr || !object_dynamic_cast(OBJECT(s), TYPE_IMX93_USDHC))) {
++        error_setg(errp, "strict i.MX93 DMA diagnostic requires dedicated route");
++        return;
++    }
+     if (s->dma_mr) {
+         s->dma_as = &s->sysbus_dma_as;
+         address_space_init(s->dma_as, s->dma_mr, "sdhci-dma");
+diff --git a/include/hw/arm/fsl-imx93.h b/include/hw/arm/fsl-imx93.h
+index 39bd39a..77eb372 100644
+--- a/include/hw/arm/fsl-imx93.h
++++ b/include/hw/arm/fsl-imx93.h
+@@ -21,6 +21,7 @@
+ #define FSL_IMX93_H
+ 
+ #include "target/arm/cpu.h"
++#include "hw/misc/imx93-trdc-usdhc1.h"
+ #include "hw/arm/armv7m.h"
+ #include "hw/core/clock.h"
+ #include "qemu/notify.h"
+@@ -207,6 +208,10 @@ struct FslImx93State {
+     DeviceState    *usb_misc[FSL_IMX93_NUM_USBS];
+     bool remarkable_usb_misc;
+     bool remarkable_usb_ecm;
++    bool diagnostic_usdhc1_dma;
++    IOMMUMemoryRegion usdhc1_dma_guard;
++    IMX93Usdhc1DmaPolicy usdhc1_dma_policy;
++    Error *usdhc1_dma_migration_blocker;
+     IMX93SaiState   sai[FSL_IMX93_NUM_SAIS];
+     IMX93MicfilState micfil;
+     SvcI3cState     i3c1;                 /* Silvaco I3C master @ 0x44330000  */
+diff --git a/include/hw/misc/imx93-trdc-usdhc1.h b/include/hw/misc/imx93-trdc-usdhc1.h
+new file mode 100644
+index 0000000..1d7020f
+--- /dev/null
++++ b/include/hw/misc/imx93-trdc-usdhc1.h
+@@ -0,0 +1,44 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef HW_MISC_IMX93_TRDC_USDHC1_H
++#define HW_MISC_IMX93_TRDC_USDHC1_H
++#include "hw/misc/imx93-trdc-region.h"
++
++/* Explicit host-programmed diagnostic policy, NOT production reset state. */
++#define IMX93_USDHC1_TEST_DID 5u
++#define IMX93_USDHC1_TEST_DDR 0x80000000u
++#define IMX93_USDHC1_TEST_SIZE 0x4000u
++#define IMX93_USDHC1_TEST_READ IMX93_TRDC_READ
++#define IMX93_USDHC1_TEST_WRITE IMX93_TRDC_WRITE
++
++typedef struct IMX93Usdhc1DmaPolicy {
++    uint8_t permissions;
++    bool locked;
++} IMX93Usdhc1DmaPolicy;
++
++static inline bool imx93_usdhc1_policy_set(IMX93Usdhc1DmaPolicy *p,
++                                           unsigned permissions)
++{
++    if (p->locked || (permissions & ~(IMX93_USDHC1_TEST_READ |
++                                      IMX93_USDHC1_TEST_WRITE))) {
++        return false;
++    }
++    p->permissions = permissions;
++    return true;
++}
++
++static inline bool imx93_usdhc1_policy_access(
++    const IMX93Usdhc1DmaPolicy *p, bool known, IMX93TrdcMasterAttr attr,
++    uint64_t addr, uint64_t size, IMX93TrdcAccess action)
++{
++    const IMX93TrdcRegion region = { IMX93_USDHC1_TEST_DDR,
++                                    IMX93_USDHC1_TEST_DDR | 0x11 };
++    const uint16_t glbac[8] = { p->permissions }; /* explicit NS user */
++    if (!known || attr.did != IMX93_USDHC1_TEST_DID || attr.secure ||
++        attr.privileged || addr > UINT32_MAX || size > UINT32_MAX ||
++        (action != IMX93_TRDC_READ && action != IMX93_TRDC_WRITE)) {
++        return false;
++    }
++    return imx93_trdc_single_region_access(&region, 1, glbac, addr, size,
++                                           false, false, action);
++}
++#endif
+diff --git a/include/hw/sd/sdhci.h b/include/hw/sd/sdhci.h
+index 8711536..2a60a11 100644
+--- a/include/hw/sd/sdhci.h
++++ b/include/hw/sd/sdhci.h
+@@ -44,6 +44,7 @@ struct SDHCIState {
+     AddressSpace sysbus_dma_as;
+     AddressSpace *dma_as;
+     MemoryRegion *dma_mr;
++    bool imx93_dma_diagnostic; /* opt-in, strict uSDHC1 ADMA test only */
+     const MemoryRegionOps *io_ops;
+     uint32_t iomem_size;
+ 
+diff --git a/tests/functional/aarch64/imx93_usdhc1_dma_qtest.py b/tests/functional/aarch64/imx93_usdhc1_dma_qtest.py
+new file mode 100644
+index 0000000..2c2e23b
+--- /dev/null
++++ b/tests/functional/aarch64/imx93_usdhc1_dma_qtest.py
+@@ -0,0 +1,134 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Isolated real ADMA MMIO diagnostic against a synthetic card."""
++import argparse
++import json
++import pathlib
++import socket
++import subprocess
++import tempfile
++import time
++
++BASE=0x42850000
++DDR=0x80000000
++END=DDR+0x4000
++DESC=DDR+0x100
++DATA=DDR+0x1000
++ORIGINAL=bytes(range(256))*2
++SENTINEL=b'\xCC'*512
++NEW=b'\x35'*512
++DMAE=1<<28
++
++
++def run(binary,mode):
++    with tempfile.TemporaryDirectory(prefix='imx93-dma-qtest-') as tmp:
++        card=pathlib.Path(tmp)/'card.raw'
++        with card.open('wb') as file:
++            file.write(ORIGINAL);file.write(ORIGINAL);file.truncate(64*1024*1024)
++        qmp=str(pathlib.Path(tmp)/'qmp.sock')
++        machine='imx93-11x11-evk'+(',diagnostic-usdhc1-dma=on' if mode!='baseline' else '')
++        p=subprocess.Popen([binary,'-M',machine,'-m','128M','-accel','qtest','-nic','none',
++            '-display','none','-monitor','none','-serial','none','-qtest','stdio','-qtest-log','/dev/null',
++            '-qmp',f'unix:{qmp},server=on,wait=off','-drive',f'if=none,id=card,file={card},format=raw,cache=writeback',
++            '-device','emmc,bus=/usdhc1/sd-bus,drive=card'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
++            stderr=subprocess.DEVNULL,text=True,bufsize=1)
++        irq=[]
++        def send(command):
++            p.stdin.write(command+'\n');p.stdin.flush()
++            while True:
++                line=p.stdout.readline().strip();assert line,(command,p.poll())
++                if line.startswith('IRQ '):irq.append(line);continue
++                parts=line.split();assert parts[0]=='OK',(command,line)
++                return parts[1] if len(parts)>1 else None
++        def read(off):return int(send(f'readl {BASE+off:#x}'),0)
++        def write(off,v):send(f'writel {BASE+off:#x} {v:#x}')
++        def ram(addr,data):send(f'write {addr:#x} {len(data):#x} 0x{data.hex()}')
++        def getram(addr,n):return bytes.fromhex(send(f'read {addr:#x} {n:#x}')[2:])
++        def cmd(op,args,rsp,transfer=0):
++            write(0x30,0xffffffff);write(8,args)
++            write(0xc,(op<<24)|(rsp<<16)|transfer)
++            return read(0x30),read(0x10)
++        def xfer(op,sector,desc,addr,data_read,mode_bits=0x10):
++            # one real 32-bit ADMA2 descriptor, end + valid + transfer,
++            # INT deliberately set: a denied descriptor must not signal DMA done.
++            ram(desc,(0x27 | (512<<16)).to_bytes(4,'little')+addr.to_bytes(4,'little'))
++            write(0x28,mode_bits<<5);write(4,0x10000|512);write(0x58,desc)
++            write(0x48,3|(0x10 if data_read else 0)) # i.MX MIX_CTRL transfer mode
++            status,_=cmd(op,sector if ocr&0x40000000 else sector*512,0x22)
++            send('clock_step 1000000')
++            return read(0x30)
++        sock=socket.socket(socket.AF_UNIX)
++        try:
++            for _ in range(100):
++                if pathlib.Path(qmp).exists():break
++                time.sleep(.01)
++            sock.settimeout(5);sock.connect(qmp);f=sock.makefile('rwb',buffering=0);f.readline()
++            def rpc(command,args=None,expected_error=False):
++                req={'execute':command}
++                if args is not None:req['arguments']=args
++                f.write(json.dumps(req).encode()+b'\r\n')
++                while True:
++                    r=json.loads(f.readline())
++                    if 'event' in r:continue
++                    if expected_error:assert 'error' in r,r;return
++                    assert 'return' in r,r;return r['return']
++            rpc('qmp_capabilities')
++            def policy(value,error=False):rpc('qom-set',{'path':'/machine/soc','property':'diagnostic-usdhc1-policy','value':value},error)
++            if mode=='baseline':policy('rw',True)
++            else:
++                assert rpc('qom-get',{'path':'/machine/soc','property':'diagnostic-usdhc1-policy'})=='deny'
++                policy('rw')
++                if mode=='deny-readonly':policy('read')
++                if mode=='revoked':policy('deny')
++                if mode=='locked':
++                    policy('deny');rpc('qom-set',{'path':'/machine/soc','property':'diagnostic-usdhc1-lock','value':True});policy('rw',True)
++                    rpc('qom-set',{'path':'/machine/soc','property':'diagnostic-usdhc1-lock','value':False},True)
++            send('irq_intercept_in /machine/soc/gic')
++            write(0x2c,1);write(0x34,0x1200800b)
++            # Only DMA error signal is enabled, so IRQ raise specifically proves error.
++            write(0x38,0x10000000)
++            assert cmd(0,0,0)[0]&1
++            for _ in range(5):
++                status,ocr=cmd(1,0x40ffff00,2)
++                if ocr&0x80000000:break
++                send('clock_step 1000000')
++            assert status&1 and ocr&0x80000000
++            assert cmd(2,0,1)[0]&1;assert cmd(3,0x10000,2)[0]&1;assert cmd(7,0x10000,3)[0]&1
++            irq.clear()
++            if mode in ('baseline','allowed-read'):
++                ram(DATA,SENTINEL);status=xfer(17,0,DESC,DATA,True)
++                assert status&2 and not status&DMAE and getram(DATA,512)==ORIGINAL,(mode,hex(status),getram(DATA,32).hex(),ORIGINAL[:32].hex())
++            elif mode=='allowed-write':
++                ram(DATA,NEW);status=xfer(24,1,DESC,DATA,False)
++                assert status&2 and not status&DMAE,hex(status)
++            else:
++                addr=END-256 if mode=='cross-boundary' else (END+0x1000 if mode in ('deny-data-write','deny-data-read') else DATA)
++                desc=END+0x100 if mode=='deny-descriptor' else DESC
++                ram(addr,SENTINEL)
++                is_read=mode!='deny-data-read'
++                status=xfer(17 if is_read else 24,0,desc,addr,is_read,0 if mode=='sdma-rejected' else 0x10)
++                assert status&DMAE and status&(1<<15) and not status&(2|8),(mode,hex(status))
++                assert getram(addr,512)==SENTINEL,(mode,'partial/mutated RAM')
++                assert 'IRQ raise 86' in irq,(mode,irq)
++                write(0x30,DMAE);assert not read(0x30)&DMAE
++                assert 'IRQ lower 86' in irq,(mode,irq)
++                # A direct SDMA address write must not restart a rejected transfer.
++                if mode=='sdma-rejected':
++                    write(0,addr);assert getram(addr,512)==SENTINEL
++                expected_state=0 if mode=='sdma-rejected' else (1 if mode in ('deny-descriptor','revoked','locked') else 3)
++                assert read(0x54)&3==expected_state,(mode,hex(read(0x54)))
++            rpc('quit')
++            assert p.wait(timeout=5)==0
++            with card.open('rb') as file:
++                assert file.read(512)==ORIGINAL
++                assert file.read(512)==(NEW if mode=='allowed-write' else ORIGINAL)
++            print('PASS actual diagnostic uSDHC1 ADMA',mode)
++        finally:
++            sock.close()
++            if p.poll() is None:p.terminate();p.wait(timeout=5)
++
++if __name__=='__main__':
++    a=argparse.ArgumentParser(description=__doc__);a.add_argument('binary');args=a.parse_args()
++    for mode in ('baseline','allowed-read','allowed-write','deny-descriptor','deny-data-write',
++                 'deny-data-read','deny-readonly','cross-boundary','revoked','locked','sdma-rejected'):
++        run(args.binary,mode)
+diff --git a/tests/guest/evidence/imx93-usdhc1-dma-diagnostic-2027-01-02.json b/tests/guest/evidence/imx93-usdhc1-dma-diagnostic-2027-01-02.json
+new file mode 100644
+index 0000000..2779756
+--- /dev/null
++++ b/tests/guest/evidence/imx93-usdhc1-dma-diagnostic-2027-01-02.json
+@@ -0,0 +1,40 @@
++{
++  "scope": "opt-in explicit host test policy for one uSDHC1 16KiB DDR region, source-backed nonsecret ADMA2 32-bit; synthetic eMMC only, no original stock guest, full TRDC/ELE reset/authorization, secure boot or production credentials",
++  "hardware_source_commit": "2fadbcb449c45ae64087666cb355b62f1dd9bedd",
++  "native_build_exit": 0,
++  "native_binary_sha256": "480ae2ed62963a6a29dd3f896ee13bdd709b7cb7436e0f6d1cbb456b5d4f1743",
++  "pure_policy_unit": "1/1 pass",
++  "actual_qtest": "11/11 pass",
++  "cases": [
++    "baseline",
++    "allowed-read",
++    "allowed-write",
++    "deny-descriptor",
++    "deny-data-write",
++    "deny-data-read",
++    "deny-readonly",
++    "cross-boundary",
++    "revoked",
++    "locked",
++    "sdma-rejected"
++  ],
++  "actual_qtest_log_sha256": "2298d19820d8e9a83d993abe17f98169fe4fda579d20dfd6897734a147332cfa",
++  "unit_and_initial_failed_harness_log_sha256": "1cda6701552cd15cdd73a171896cece1eb77f1e9a677a4b901c34369228ee5f3",
++  "build_log_sha256": "7dc1ad11d624fdbc6648c74173497f289fe4a4480057183b53d67a0fe94526b5",
++  "prior_harness_only_failures": [
++    "GIC input IRQ86 intercept instead of unnamed uSDHC system bus output",
++    "actual i.MX PROT_CTRL DMA-selection and MIX_CTRL transfer mode offsets",
++    "synthetic eMMC OCR selects byte vs block addressing"
++  ],
++  "negative_gates": [
++    "no transfer or DMA completion on deny",
++    "GIC IRQ86 assert/deassert after proper bit28 DMAE W1C",
++    "RAM unchanged across denied accesses",
++    "raw synthetic card unchanged except explicit allowed write",
++    "lock and revocation; unknown requester attributes tested by unit",
++    "SDMA command and direct resume fail closed"
++  ],
++  "default_diagnostic_disabled": true,
++  "vendor_payload_present": false,
++  "full_trdc_evidence": false
++}
+diff --git a/tests/unit/test-imx93-trdc-usdhc1.c b/tests/unit/test-imx93-trdc-usdhc1.c
+new file mode 100644
+index 0000000..b5aa7c1
+--- /dev/null
++++ b/tests/unit/test-imx93-trdc-usdhc1.c
+@@ -0,0 +1,43 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#undef NDEBUG
++#include <assert.h>
++#include <stdio.h>
++#include "hw/misc/imx93-trdc-usdhc1.h"
++
++int main(void)
++{
++    IMX93Usdhc1DmaPolicy p = {0};
++    IMX93TrdcMasterAttr trusted = {5, false, false};
++    IMX93TrdcMasterAttr unknown = {6, false, false};
++    IMX93TrdcMasterAttr secure = {5, true, false};
++    IMX93TrdcMasterAttr privileged = {5, false, true};
++    const uint32_t base = IMX93_USDHC1_TEST_DDR;
++    const uint32_t size = IMX93_USDHC1_TEST_SIZE;
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_READ));
++    assert(imx93_usdhc1_policy_set(&p, IMX93_TRDC_READ | IMX93_TRDC_WRITE));
++    assert(imx93_usdhc1_policy_access(&p, true, trusted, base, size, IMX93_TRDC_READ));
++    assert(imx93_usdhc1_policy_access(&p, true, trusted, base, size, IMX93_TRDC_WRITE));
++    assert(!imx93_usdhc1_policy_access(&p, false, trusted, base, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, unknown, base, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, secure, base, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, privileged, base, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, size + 1, IMX93_TRDC_WRITE));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base - 1, 2, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base + size, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, 0x100000000ULL, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, 0, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_EXECUTE));
++    assert(!imx93_usdhc1_policy_set(&p, IMX93_TRDC_EXECUTE));
++    assert(imx93_usdhc1_policy_set(&p, IMX93_TRDC_READ));
++    assert(imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_READ));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_WRITE));
++    assert(imx93_usdhc1_policy_set(&p, IMX93_TRDC_WRITE));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_READ));
++    assert(imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_WRITE));
++    assert(imx93_usdhc1_policy_set(&p, 0));
++    p.locked = true;
++    assert(!imx93_usdhc1_policy_set(&p, IMX93_TRDC_READ | IMX93_TRDC_WRITE));
++    assert(!imx93_usdhc1_policy_access(&p, true, trusted, base, 8, IMX93_TRDC_READ));
++    puts("TAP version 13\n1..1\nok 1 - explicit diagnostic policy only");
++    return 0;
++}

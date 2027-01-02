@@ -5,6 +5,7 @@ on:
     paths:
       - imx93-move-pure-models.patch
       - imx93-elan-input.patch
+      - imx93-usdhc1-dma-diagnostic.patch
       - ci/run-imx93-native-digitizer.py
       - ci/build-imx93.sh
       - ci/test-imx93-source.sh
