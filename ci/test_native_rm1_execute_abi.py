@@ -74,6 +74,27 @@ class ABI(unittest.TestCase):
             self.assertIn("'(asasasbi)' 0 0 0 false 0",captured[0])
         finally:
             del abi.boot
+    def test_daemon_error_observed_but_not_qualified(self):
+        raw=msg("method_call","s")+msg("method_error","s",cookie=10,reply=8,sender="org.freedesktop.DBus",dest=CALLER,error="org.freedesktop.DBus.Error.NoReply")
+        rows,_=capture(raw)
+        observed=abi.diagnose(rows,OWNER,abi.IFACE,"execute","s")
+        self.assertEqual(observed["request_count"],1)
+        self.assertEqual(observed["linked_owner_replies"],[])
+        self.assertEqual(observed["linked_bus_daemon_replies"][0]["ErrorName"],"org.freedesktop.DBus.Error.NoReply")
+        with self.assertRaises(ValueError):abi.pair(rows,OWNER,abi.IFACE,"execute","s",False)
+    def test_diagnostic_unrelated_cookie_and_destination_ignored(self):
+        raw=self.call+ret(reply=9)+ret(dest=":1.99")+ret(sender=":1.23")+ret()
+        rows,_=capture(raw)
+        d=abi.diagnose(rows,OWNER,abi.IFACE,"execute","(asasasb)")
+        self.assertEqual(len(d["linked_owner_replies"]),1)
+        self.assertEqual(d["linked_other_origin_count"],1)
+        self.assertEqual(d["linked_bus_daemon_replies"],[])
+    def test_diagnostic_missing_reply_retains_actual_request(self):
+        rows,_=capture(self.call)
+        d=abi.diagnose(rows,OWNER,abi.IFACE,"execute","(asasasb)")
+        self.assertEqual(d["request"]["Signature"],"(asasasb)")
+        self.assertFalse(d["linked_owner_replies"])
+        self.assertFalse(d["linked_bus_daemon_replies"])
     def test_unknown_header_format(self):
         with self.assertRaises(ValueError):capture("wrong format\n")
     def test_malformed_metadata(self):

@@ -66,6 +66,20 @@ def pair(messages, owner, iface, member, sig, positive):
     reply=replies[0]
     qualified = ((reply["Type"],reply["Signature"],reply["ErrorName"])==("method_return","","")) if positive else (reply["Type"]=="method_error" and reply["ErrorName"] in ("org.freedesktop.DBus.Error.InvalidArgs","org.freedesktop.DBus.Error.UnknownMethod"))
     return {"call":call,"reply":reply,"qualified":qualified}
+def diagnose(messages, owner, iface, member, sig):
+    requests=[m for m in messages if m["Type"]=="method_call" and m["Destination"]==owner and m["Path"]==PATH and m["Interface"]==iface and m["Member"]==member]
+    result={"request_count":len(requests),"observed_request_signatures":[m["Signature"] for m in requests],"linked_owner_replies":[],"linked_bus_daemon_replies":[],"linked_other_origin_count":0}
+    if len(requests)!=1 or requests[0]["Signature"]!=sig: return result
+    request=requests[0]
+    if not re.fullmatch(UNIQUE,request["Sender"]): return result
+    result["request"]=request
+    for m in messages[messages.index(request)+1:]:
+        if m["Type"] not in ("method_return","method_error") or m["Destination"]!=request["Sender"] or m["ReplyCookie"]!=request["Cookie"]: continue
+        if m["Sender"]==owner: result["linked_owner_replies"].append(m)
+        elif m["Sender"]=="org.freedesktop.DBus": result["linked_bus_daemon_replies"].append(m)
+        else: result["linked_other_origin_count"]+=1
+    return result
+
 def identity(vm):
     c=lambda cmd:boot.checked(vm,cmd,30)
     owner=c("busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s "+SERVICE).strip()
@@ -94,7 +108,7 @@ export LC_ALL=C SYSTEMD_COLORS=0 SYSTEMD_PAGER=cat
 d=$(mktemp -d /run/rm1-abi.XXXXXX)
 p=
 trap 'if test -n "$p"; then kill "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; fi; rm -f "$d"/wire "$d"/monitor "$d"/call "$d"/ping; rmdir "$d"' EXIT
-busctl --system monitor """+shlex.quote(owner)+""" >"$d/wire" 2>"$d/monitor" &
+busctl --system --match="type='error',sender='org.freedesktop.DBus'" monitor """+shlex.quote(owner)+""" >"$d/wire" 2>"$d/monitor" &
 p=$!
 n=0
 until grep -Fxq 'Monitoring bus message stream.' "$d/monitor"; do
@@ -116,9 +130,15 @@ awk """+shlex.quote(AWK)+""" "$d/wire"
     rc=re.findall(r"^CALL_RC=([0-9]+)$",actual,re.M)
     if len(rc)!=1: raise ValueError("missing CLI result")
     records=rows(actual)
-    ready=pair(records,owner,PEER,"Ping","",True)
-    proof=pair(records,owner,IFACE,"execute",signature,positive)
-    if not ready["qualified"] or records.index(ready["reply"])>=records.index(proof["call"]): raise ValueError("monitor readiness not before execute")
+    diagnostic=diagnose(records,owner,IFACE,"execute",signature)
+    diagnostic["ping"]=diagnose(records,owner,PEER,"Ping","")
+    try:
+        ready=pair(records,owner,PEER,"Ping","",True)
+        proof=pair(records,owner,IFACE,"execute",signature,positive)
+        if not ready["qualified"] or records.index(ready["reply"])>=records.index(proof["call"]): raise ValueError("monitor readiness not before execute")
+    except ValueError as exc:
+        proof={"qualified":False,"failure":str(exc)}
+    proof["diagnostic"]=diagnostic
     proof["cli_returncode"]=int(rc[0]); proof["qualified"] &= (int(rc[0])==0)==positive
     return proof
 def main():
