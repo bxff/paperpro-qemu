@@ -3,12 +3,12 @@
 No body data, account credentials, or raw vendor logs exported. Reject
 unrecognized/truncated frames. Used only for synthetic disposable stock tests.
 """
-import struct
+import re,struct
 MAX_CAPTURE=2*1024*1024
 
 def align(pos,n):return (pos+n-1)&-n
 
-def headers(raw):
+def headers(raw,*,include_peers=False):
     if len(raw)>MAX_CAPTURE:raise ValueError('oversized D-Bus capture')
     pos=0;result=[];execute_serials=set()
     while pos<len(raw):
@@ -47,10 +47,12 @@ def headers(raw):
                 if name in out:raise ValueError('duplicate D-Bus header field')
                 out[name]=value
         # Retain only the exact sync protocol metadata needed for comparisons.
+        # Unique ephemeral peers only; never leak unrelated well-known names.
+        peers=tuple(k for k in ('sender','destination') if include_peers and re.fullmatch(r':[0-9]+\.[0-9]+',out.get(k,'')))
         if out.get('interface')=='no.remarkable.sync.Synchronizer' and out.get('member') in ('execute','isSyncingChanged','syncProgressChanged','batchFinished','finished','documentFinished','pathsDeleted'):
-            result.append({k:out[k] for k in ('type','serial','member','signature','reply_serial') if k in out})
+            result.append({k:out[k] for k in ('type','serial','member','signature','reply_serial')+peers if k in out})
             if out.get('member')=='execute' and typ==1:execute_serials.add(serial)
         elif typ in (2,3) and out.get('reply_serial') in execute_serials:
-            result.append({k:out[k] for k in ('type','serial','signature','reply_serial') if k in out})
+            result.append({k:out[k] for k in ('type','serial','signature','reply_serial')+peers if k in out})
         pos+=total
     return result

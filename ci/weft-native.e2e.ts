@@ -75,6 +75,7 @@ test('stock reMarkable downloads browser ink and publishes real offline pen ink 
     test.setTimeout(2_400_000)
     if(!baseURL || !/^http:\/\/127\.0\.0\.1:\d+$/.test(baseURL))throw Error('Private relay required')
     const root=required('PAPERPRO_REPO'),artifacts=required('PAPERPRO_TEST_ARTIFACTS')
+    const rm1=process.env.PAPERPRO_TEST_MODEL==='remarkable-1'
     const profilePath=join(artifacts,'private-fixture-profile.json');mkdirSync(artifacts,{recursive:true})
     await createLibrary(page)
     const name='Paper Pro live scratch';await createItem(page,name);await openNotebook(page,name)
@@ -109,7 +110,7 @@ test('stock reMarkable downloads browser ink and publishes real offline pen ink 
         await expect.poll(nativePens,{timeout}).toEqual(first)
         writeFileSync(join(artifacts,'ingress-milestones.json'),JSON.stringify({firmware:ready.firmware,binarySha256:ready.binary_sha256,firstStrokes:first.length,firstExact:true},null,2)+'\n')
         const opened=await bridge.request({op:'open',label:name},600_000);expect(opened.controls).toBeGreaterThan(0)
-        const baseline=await bridge.request({op:'baseline'})
+        const baseline=rm1?null:await bridge.request({op:'baseline'})
         if(process.env.PAPERPRO_TEST_QT_WIRE_HELPER)await bridge.request({op:'qt-wire-evidence'},180_000)
         await bridge.request({op:'monitor-reload'})
         await page.goto('/library');await openNotebook(page,name);await save('Browser second',true)
@@ -119,21 +120,24 @@ test('stock reMarkable downloads browser ink and publishes real offline pen ink 
         // Stronger evidence: sample actual panel pixels while the native
         // notebook is open, then deliberately reopen it for the separate
         // offline edit. Preserve the separate open-editor result.
-        let visual={changed_pixels:0,sha256:baseline.sha256}
+        let visual=rm1?{changed_pixels:null,sha256:null,status:'not-measured'}:{changed_pixels:0,sha256:baseline.sha256}
         const visibleDeadline=Date.now()+60_000
-        while(Date.now()<visibleDeadline && visual.changed_pixels<100) {
+        while(!rm1 && Date.now()<visibleDeadline && (visual.changed_pixels??0)<100) {
             visual=await bridge.request({op:'visual-diff'})
-            if(visual.changed_pixels<100)await new Promise(r=>setTimeout(r,2000))
+            if((visual.changed_pixels??0)<100)await new Promise(r=>setTimeout(r,2000))
         }
         if(process.env.PAPERPRO_TEST_MODEL==='remarkable-2')visual=await bridge.request({op:'visual-stable'},180_000)
         const summarize=(value:any)=>value?{count:pens(Buffer.from(value.base64,'base64')).length,sha256:value.sha256}:null
         const reload=await bridge.request({op:'reload-evidence',relative})
         const diagnostics:any={visual,baseline,reload,secondStrokes:second.length}
         const diag=()=>writeFileSync(join(artifacts,'offline-diagnostic.json'),JSON.stringify(diagnostics,null,2)+'\n')
+        const beforeClose=rm1?await bridge.request({op:'page',relative}):null
+        if(rm1){expect(pens(Buffer.from(beforeClose.base64,'base64'))).toEqual(second);diagnostics.beforeClose=summarize(beforeClose);diag()}
         const reopen=await bridge.request({op:'reopen',relative,label:name},900_000)
         diagnostics.reopen={closed:summarize(reopen.closed),reopened:summarize(reopen.reopened),inventory:reopen.inventory,visual:reopen.visual};diag()
         expect(pens(Buffer.from(reopen.closed.base64,'base64'))).toEqual(second)
         expect(pens(Buffer.from(reopen.reopened.base64,'base64'))).toEqual(second)
+        if(rm1){expect(reopen.closed.sha256).toBe(beforeClose.sha256);expect(reopen.reopened.sha256).toBe(beforeClose.sha256)}
         await bridge.request({op:'offline'})
         const stroke=await bridge.request({op:'stroke',relative},900_000)
         diagnostics.stroke={before:summarize(stroke.before),after_draw:summarize(stroke.after_draw),after_close:summarize(stroke.after_close),inventory:stroke.inventory};diag()
@@ -151,7 +155,8 @@ test('stock reMarkable downloads browser ink and publishes real offline pen ink 
         await button(page,'Sync').click();await expect(button(page,'Sync')).toBeEnabled({timeout})
         await expect.poll(async()=>pens(await exported(page)),{timeout}).toEqual(offline)
         writeFileSync(join(artifacts,'summary.json'),JSON.stringify({firstStrokes:first.length,secondStrokes:second.length,offlineStrokes:offline.length,openEditorVisualChangedPixels:visual.changed_pixels,openEditorMatchesReopenedROI:reopen.visual.matches_open_roi,actualStockEditor:true,firmware:ready.firmware,binarySha256:ready.binary_sha256,transport:ready.transport,dbusProfile:ready.dbus_profile},null,2)+'\n')
-        if(process.env.PAPERPRO_TEST_EXECUTE_PROBE==='1')await bridge.request({op:'legacy-execute-probe'},240_000)
+        if(rm1)await bridge.request({op:'rm1-current-execute-probe'},240_000)
+        else if(process.env.PAPERPRO_TEST_EXECUTE_PROBE==='1')await bridge.request({op:'legacy-execute-probe'},240_000)
         // Actual native D-Bus delivery is required independently of whether
         // this original no-Connect-account editor has a live subscriber.
         expect(reload.document_finished_count).toBe(1)
@@ -160,8 +165,10 @@ test('stock reMarkable downloads browser ink and publishes real offline pen ink 
             const actualFinished=reload.actual_weft_wire_headers?.filter((h:any)=>h.type===4&&h.member==='documentFinished')
             expect(actualFinished).toHaveLength(1)
             expect(actualFinished[0].signature).toBe('(ay)(aay)(aay)')
+            if(rm1){expect(reload.candidate_owner).toMatch(/^:[0-9]+\.[0-9]+$/);expect(actualFinished[0].sender).toBe(reload.candidate_owner)}
         }
         if(process.env.PAPERPRO_TEST_REQUIRE_LIVE_PAINT==='1'){
+            if(rm1)throw new Error('RM1 live repaint is not qualified by this fixture')
             expect(visual.changed_pixels).toBeGreaterThanOrEqual(100)
             expect(reopen.visual.matches_open_roi).toBe(true)
         }
