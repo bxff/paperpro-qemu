@@ -1,0 +1,1262 @@
+diff --git a/hw/arm/Kconfig b/hw/arm/Kconfig
+index f4aeab8..b2a2caa 100644
+--- a/hw/arm/Kconfig
++++ b/hw/arm/Kconfig
+@@ -651,6 +651,7 @@ config FSL_IMX93
+     select IMX93_TMU
+     select IMX93_ADC
+     select IMX93_LPSPI
++    select RM_IMX93_ELANTS
+     select SPI_LINK
+     select I2C_LINK
+     select IMX93_OCOTP
+diff --git a/hw/arm/imx93-evk.c b/hw/arm/imx93-evk.c
+index 7615518..e5209f1 100644
+--- a/hw/arm/imx93-evk.c
++++ b/hw/arm/imx93-evk.c
+@@ -20,6 +20,7 @@
+ #include "hw/core/boards.h"
+ #include "hw/core/irq.h"
+ #include "hw/i2c/i2c.h"
++#include "hw/ssi/ssi.h"
+ #include "hw/core/qdev-properties.h"
+ #include "hw/core/qdev-properties-system.h"
+ #include "hw/sd/sd.h"
+@@ -43,6 +44,8 @@ struct Imx93EvkMachineState {
+     char *remarkable_power;
+     char *remarkable_nfc_firmware;
+     char *remarkable_wifi_firmware;
++    char *remarkable_digitizer_firmware;
++    char *remarkable_digitizer_sha256;
+     bool remarkable_wifi_ap;
+     bool remarkable_move_rev_d;
+     bool remarkable_usb_ecm;
+@@ -201,6 +204,64 @@ static void imx93_remarkable_wifi_init(Imx93EvkMachineState *m,
+         qdev_get_gpio_in_named(DEVICE(&s->usdhc[2]), "sdio-irq", 0));
+ }
+ 
++/* Both exact stock boards wire ELAN on LPSPI1 with external GPIO CS,
++ * GPIO4.3 VDD, GPIO4.24 reset-n and GPIO3.0 active-high ready IRQ.
++ * Opt-in only: the caller supplies explicit original firmware bytes
++ * and SHA, selected without inventing factory touch/panel serials. */
++static void imx93_remarkable_digitizer_init(Imx93EvkMachineState *m,
++                                           FslImx93State *s)
++{
++    DeviceState *elan;
++
++    if (!m->remarkable_digitizer_firmware && !m->remarkable_digitizer_sha256) {
++        return;
++    }
++    if (!m->remarkable_digitizer_firmware || !m->remarkable_digitizer_sha256 ||
++        !m->remarkable_power || !strcmp(m->remarkable_power, "none")) {
++        error_report("remarkable-digitizer requires original board, firmware and SHA256");
++        exit(EXIT_FAILURE);
++    }
++    elan = qdev_new("rm-imx93-elants");
++    object_property_add_child(OBJECT(m), "digitizer", OBJECT(elan));
++    qdev_prop_set_uint8(elan, "cs", 0);
++    qdev_prop_set_bit(elan, "pure", !strcmp(m->remarkable_power, "tatsu"));
++    qdev_prop_set_string(elan, "firmware-update-file", m->remarkable_digitizer_firmware);
++    qdev_prop_set_string(elan, "firmware-sha256", m->remarkable_digitizer_sha256);
++    ssi_realize_and_unref(elan, s->lpspi[0].bus, &error_fatal);
++    qdev_connect_gpio_out(DEVICE(&s->gpio[0]), 10,
++                         qdev_get_gpio_in_named(elan, SSI_GPIO_CS, 0));
++    qdev_connect_gpio_out(DEVICE(&s->gpio[3]), 24,
++                         qdev_get_gpio_in_named(elan, "reset-n", 0));
++    qdev_connect_gpio_out(DEVICE(&s->gpio[3]), 3,
++                         qdev_get_gpio_in_named(elan, "power", 0));
++    qdev_connect_gpio_out_named(elan, "irq", 0,
++                               qdev_get_gpio_in(DEVICE(&s->gpio[2]), 0));
++}
++
++static char *imx93_get_digitizer_firmware(Object *obj, Error **errp)
++{
++    return g_strdup(IMX93_EVK_MACHINE(obj)->remarkable_digitizer_firmware ?: "");
++}
++
++static void imx93_set_digitizer_firmware(Object *obj, const char *value, Error **errp)
++{
++    Imx93EvkMachineState *m = IMX93_EVK_MACHINE(obj);
++    g_free(m->remarkable_digitizer_firmware);
++    m->remarkable_digitizer_firmware = *value ? g_strdup(value) : NULL;
++}
++
++static char *imx93_get_digitizer_sha256(Object *obj, Error **errp)
++{
++    return g_strdup(IMX93_EVK_MACHINE(obj)->remarkable_digitizer_sha256 ?: "");
++}
++
++static void imx93_set_digitizer_sha256(Object *obj, const char *value, Error **errp)
++{
++    Imx93EvkMachineState *m = IMX93_EVK_MACHINE(obj);
++    g_free(m->remarkable_digitizer_sha256);
++    m->remarkable_digitizer_sha256 = *value ? g_strdup(value) : NULL;
++}
++
+ static char *imx93_get_wifi_firmware(Object *obj, Error **errp)
+ {
+     return g_strdup(IMX93_EVK_MACHINE(obj)->remarkable_wifi_firmware ?: "");
+@@ -338,6 +399,7 @@ static void imx93_evk_init(MachineState *machine)
+     sysbus_realize_and_unref(SYS_BUS_DEVICE(s), &error_fatal);
+     imx93_remarkable_power_init(m, s);
+     imx93_remarkable_wifi_init(m, s);
++    imx93_remarkable_digitizer_init(m, s);
+ 
+     memory_region_add_subregion(get_system_memory(), FSL_IMX93_RAM_START,
+                                 machine->ram);
+@@ -413,6 +475,10 @@ static void imx93_evk_machine_instance_init(Object *obj)
+                              imx93_get_move_rev_d, imx93_set_move_rev_d);
+     object_property_add_bool(obj,"remarkable-usb-ecm",
+                              imx93_get_usb_ecm,imx93_set_usb_ecm);
++    object_property_add_str(obj, "remarkable-digitizer-firmware",
++                            imx93_get_digitizer_firmware, imx93_set_digitizer_firmware);
++    object_property_add_str(obj, "remarkable-digitizer-sha256",
++                            imx93_get_digitizer_sha256, imx93_set_digitizer_sha256);
+     object_property_add_bool(obj, "remarkable-wifi-ap",
+                              imx93_get_wifi_ap, imx93_set_wifi_ap);
+ 
+diff --git a/hw/input/Kconfig b/hw/input/Kconfig
+index a116cb8..9455c9c 100644
+--- a/hw/input/Kconfig
++++ b/hw/input/Kconfig
+@@ -33,3 +33,7 @@ config VHOST_USER_INPUT
+ 
+ config LASIPS2
+     select PS2
++
++config RM_IMX93_ELANTS
++    bool
++    select SSI
+diff --git a/hw/input/meson.build b/hw/input/meson.build
+index 90a2149..4c370fd 100644
+--- a/hw/input/meson.build
++++ b/hw/input/meson.build
+@@ -10,3 +10,4 @@ system_ss.add(when: 'CONFIG_VIRTIO_INPUT', if_true: files('virtio-input-hid.c'))
+ system_ss.add(when: 'CONFIG_VIRTIO_INPUT_HOST', if_true: files('virtio-input-host.c'))
+ 
+ system_ss.add(when: 'CONFIG_LASIPS2', if_true: files('lasips2.c'))
++system_ss.add(when: 'CONFIG_RM_IMX93_ELANTS', if_true: files('rm-imx93-elants.c'))
+diff --git a/hw/input/rm-imx93-elants.c b/hw/input/rm-imx93-elants.c
+new file mode 100644
+index 0000000..478efd8
+--- /dev/null
++++ b/hw/input/rm-imx93-elants.c
+@@ -0,0 +1,633 @@
++/* ELAN SPI touch/active-marker controller for original i.MX93 DT profiles.
++ * Adapted from this project's GPL Paper Pro ELAN host-protocol model.
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ */
++#include "qemu/osdep.h"
++#include "hw/core/irq.h"
++#include "hw/core/qdev-properties.h"
++#include "hw/ssi/ssi.h"
++#include "migration/vmstate.h"
++#include "qemu/module.h"
++#include "qemu/bswap.h"
++#include "qapi/error.h"
++#include "qapi/visitor.h"
++#include "ui/input.h"
++
++#define TYPE_ELANTS "rm-imx93-elants"
++/* Exact Move/Pure 3.29.1 stock firmware layout and driver DT geometry.
++ * The emulated device identity/version is read from an explicitly supplied
++ * original local MCU firmware image; no panel serial or secure identity. */
++#define ELAN_FINGER_OSR 48
++#define ELAN_MARKER_OSR 260
++#define ELAN_IAP_PAGE 132
++#define ELAN_IAP_IMAGE_SIZE 130020
++#define ELAN_IAP_ID_OFFSET 0x1fb4e
++#define ELAN_IAP_VERSION_OFFSET 0x1f63a
++#define ELAN_REMARK_ID 0x6a12
++enum { ELAN_IAP_IDLE, ELAN_IAP_ENTRY, ELAN_IAP_DUMMY, ELAN_IAP_PROGRAM, ELAN_IAP_DONE };
++OBJECT_DECLARE_SIMPLE_TYPE(ELANTSState, ELANTS)
++struct ELANTSState {
++    SSIPeripheral parent_obj;
++    qemu_irq irq, power_key;
++    QemuInputHandlerState *input;
++    uint8_t rx[16384], command[8];
++    uint16_t queued, sent, position;
++    uint16_t firmware_id, firmware_version, idle_rate;
++    char *update_file, *firmware_sha256;
++    bool pure, powered, palm_reject, calibration_key;
++    uint8_t *update_image;
++    gsize update_size;
++    uint32_t update_received;
++    uint8_t iap_state, iap_prefix;
++    bool iap_page_valid, update_completed;
++    int32_t x, y;
++    uint16_t pen_pressure;
++    int16_t pen_tilt_x, pen_tilt_y;
++    bool pen_inverted;
++    uint16_t mt_active;
++    int32_t mt_x[10], mt_y[10];
++    bool mt_dirty;
++    bool reading, reset_asserted, left, touch_mode, dirty;
++};
++static void elants_irq(ELANTSState *s)
++{
++    /* Original i.MX93 DT: GPIO3.0 active-high request/ready. */
++    qemu_set_irq(s->irq, s->powered && !s->reset_asserted && s->sent < s->queued);
++}
++static void elants_queue(ELANTSState *s, const uint8_t *data, unsigned length)
++{
++    if (s->sent) {
++        memmove(s->rx, s->rx + s->sent, s->queued - s->sent);
++        s->queued -= s->sent;
++        s->sent = 0;
++    }
++    if (s->queued + length <= sizeof(s->rx)) {
++        memcpy(s->rx + s->queued, data, length);
++        s->queued += length;
++    }
++    elants_irq(s);
++}
++static void elants_command(ELANTSState *s)
++{
++    const uint8_t *c = s->command;
++    uint8_t response[6] = {0x52, c[1], 0, 0, 0, 0};
++    if (c[0] == 0x53) {
++        uint16_t value = c[1] == 0xf0 ? s->firmware_id : s->firmware_version;
++        if (c[1] == 0xc3) {
++            response[2] = s->idle_rate >> 8;
++            response[3] = s->idle_rate;
++        } else if (c[1] == 0xc1) {
++            response[3] = s->palm_reject ? 0x18 : 0x10;
++        } else if (c[1] == 0xd6) {
++            response[3] = ELAN_FINGER_OSR;
++        } else if (c[1] == 0x00 || c[1] == 0xf0) {
++            response[1] = (c[1] & 0xf0) | (value >> 12);
++            response[2] = value >> 4;
++            response[3] = value << 4;
++        } else {
++            return; /* unsupported register: do not invent a response */
++        }
++        elants_queue(s, response, sizeof(response));
++    } else if (c[0] == 0x5b && c[1] == 0 && c[2] == 0 &&
++               c[3] == 0 && c[4] == 0 && c[5] == 0) {
++        /* Legacy sensor geometry query. The stock 3.14 driver consumes
++         * the RX/TX counts at offsets 2/3 of the 17-byte reply. */
++        uint8_t geometry[17] = {0x9b, 0, s->pure ? 51 : 47, s->pure ? 38 : 27};
++        elants_queue(s, geometry, sizeof(geometry));
++    } else if (c[0] == 0x54 && c[1] == 0xc3) {
++        s->idle_rate = c[2] << 8 | c[3];
++    } else if (c[0] == 0x54 && c[1] == 0xc1 && c[2] == 0x13 &&
++               (c[3] == 0x10 || c[3] == 0x18)) {
++        s->palm_reject = c[3] == 0x18;
++    } else if (c[0] == 0x54 && c[1] == 0xc0 && c[2] == 0xe1 &&
++               c[3] == 0x5a && c[4] == 0 && c[5] == 0) {
++        s->calibration_key = true;
++    } else if (c[0] == 0x54 && c[1] == 0x29 && s->calibration_key) {
++        /* Protocol acknowledgement only; no physical calibration claim. */
++        s->calibration_key = false;
++        memset(response, 0x66, 4);
++        elants_queue(s, response, 4);
++    }
++}
++/* Accept the exact original current remark-ID/ISP byte sequence across
++ * the observed CS transactions. Update pages are acknowledged only if all
++ * received bytes match the explicitly supplied vendor image. This models
++ * the documented transport and image identity, not execution of MCU code. */
++static void elants_iap_byte(ELANTSState *s, uint8_t value)
++{
++    static const uint8_t remark[] = {0x96, 0x80, 0x1f, 0x00, 0x00, 0x21};
++    static const uint8_t entry[] = {0x45, 0x49, 0x41, 0x50};
++    if (!s->update_image) {
++        return;
++    }
++    if (s->iap_state == ELAN_IAP_IDLE) {
++        if (value != remark[s->iap_prefix]) {
++            s->iap_prefix = value == remark[0];
++            return;
++        }
++        if (++s->iap_prefix == sizeof(remark)) {
++            /* The Linux driver interprets the big-endian ID at bytes 3/4.
++             * Clear the reset hello; this is the new bootloader response. */
++            uint8_t response[6] = {0, 0, 0, ELAN_REMARK_ID >> 8,
++                                   ELAN_REMARK_ID & 255, 0};
++            s->queued = s->sent = 0;
++            elants_queue(s, response, sizeof(response));
++            s->iap_state = ELAN_IAP_ENTRY;
++            s->iap_prefix = 0;
++        }
++    } else if (s->iap_state == ELAN_IAP_ENTRY) {
++        if (value != entry[s->iap_prefix]) {
++            s->iap_state = ELAN_IAP_IDLE;
++            s->iap_prefix = 0;
++        } else if (++s->iap_prefix == sizeof(entry)) {
++            s->iap_state = ELAN_IAP_DUMMY;
++            s->iap_prefix = 0;
++        }
++    } else if (s->iap_state == ELAN_IAP_DUMMY && value == 0x10) {
++        s->iap_state = ELAN_IAP_PROGRAM;
++        s->update_received = 0;
++        s->update_completed = false;
++    }
++}
++
++static void elants_iap_page_done(ELANTSState *s)
++{
++    uint8_t ack[2] = {0x55, 0x55};
++    if (s->position == ELAN_IAP_PAGE && s->iap_page_valid &&
++        s->update_received <= s->update_size - ELAN_IAP_PAGE) {
++        s->update_received += ELAN_IAP_PAGE;
++        ack[0] = ack[1] = 0xaa;
++        if (s->update_received == s->update_size) {
++            s->firmware_id = lduw_le_p(s->update_image + ELAN_IAP_ID_OFFSET);
++            s->firmware_version = lduw_le_p(s->update_image + ELAN_IAP_VERSION_OFFSET);
++            s->update_completed = true;
++            s->iap_state = ELAN_IAP_DONE;
++        }
++    } else {
++        /* A rejected page restarts the driver's entire write loop. */
++        s->update_received = 0;
++    }
++    elants_queue(s, ack, sizeof(ack));
++}
++
++static uint32_t elants_transfer(SSIPeripheral *dev, uint32_t value)
++{
++    ELANTSState *s = ELANTS(dev);
++    if (!s->powered || s->reset_asserted) {
++        return 0xff;
++    }
++    if (!s->position) {
++        if (s->iap_state == ELAN_IAP_PROGRAM) {
++            s->reading = s->sent < s->queued;
++        } else if (s->iap_prefix) {
++            s->reading = false;
++        } else {
++            s->reading = value == 0 || value == 0xff;
++        }
++        s->iap_page_valid = true;
++    }
++    unsigned position = s->position++;
++    if (s->reading) {
++        uint8_t result = s->sent < s->queued ? s->rx[s->sent++] : 0xff;
++        elants_irq(s);
++        return result;
++    }
++    if (s->iap_state == ELAN_IAP_PROGRAM) {
++        if (position >= ELAN_IAP_PAGE ||
++            s->update_received + position >= s->update_size ||
++            value != s->update_image[s->update_received + position]) {
++            s->iap_page_valid = false;
++        }
++    } else if (position < sizeof(s->command)) {
++        s->command[position] = value;
++    }
++    return 0xff;
++}
++static int elants_cs(SSIPeripheral *dev, bool level)
++{
++    ELANTSState *s = ELANTS(dev);
++    if (!s->powered || s->reset_asserted) {
++        return 0;
++    }
++    if (!level) {
++        s->position = 0;
++        memset(s->command, 0, sizeof(s->command));
++    } else if (!s->reading && s->position && s->iap_state == ELAN_IAP_PROGRAM) {
++        elants_iap_page_done(s);
++    } else if (!s->reading && s->position == 1) {
++        elants_iap_byte(s, s->command[0]);
++    } else if (!s->reading && s->position == 6 && s->command[0] == 0x96) {
++        /* Current stock sends the complete remark-ID query in one CS. */
++        for (unsigned i = 0; i < 6; i++) {
++            elants_iap_byte(s, s->command[i]);
++        }
++    } else if (!s->reading && s->position == 4 && s->iap_state == ELAN_IAP_ENTRY) {
++        for (unsigned i = 0; i < 4; i++) {
++            elants_iap_byte(s, s->command[i]);
++        }
++    } else if (!s->reading && s->position == 6) {
++        elants_command(s);
++    }
++    return 0;
++}
++static void elants_reset_pin(void *opaque, int n, int level)
++{
++    ELANTSState *s = opaque;
++    if (!level) {
++        s->reset_asserted = true;
++        s->iap_state = ELAN_IAP_IDLE;
++        s->iap_prefix = 0;
++        s->queued = s->sent = s->position = 0;
++        s->mt_active = 0;
++        s->mt_dirty = false;
++    } else if (s->reset_asserted) {
++        const uint8_t hello[] = {0x55, 0x55, 0x55, 0x55};
++        s->reset_asserted = false;
++        if (s->powered) {
++            elants_queue(s, hello, sizeof(hello));
++        }
++    }
++    elants_irq(s);
++}
++
++/* Stock GPIO4.3 drives VDD_TOUCH_3V3. Reset-n independently comes from
++ * GPIO4.24; no ready packet or asserted IRQ while the rail is off. */
++static void elants_power_pin(void *opaque, int n, int level)
++{
++    ELANTSState *s = opaque;
++    if (s->powered == !!level) {
++        return;
++    }
++    s->powered = !!level;
++    if (!level) {
++        s->queued = s->sent = s->position = 0;
++        s->iap_state = ELAN_IAP_IDLE;
++        s->iap_prefix = 0;
++        s->mt_active = 0;
++        s->mt_dirty = false;
++    } else if (!s->reset_asserted) {
++        const uint8_t hello[] = {0x55, 0x55, 0x55, 0x55};
++        elants_queue(s, hello, sizeof(hello));
++    }
++    elants_irq(s);
++}
++
++/* Inverse of both original DT swap-axes transformations. Move flips
++ * raw X; Pure flips raw Y. Input geometry is fixed by the original DT. */
++static uint16_t sensor_x(ELANTSState *s, int32_t raw_y, bool touch)
++{
++    int32_t value = s->pure ? raw_y : INPUT_EVENT_ABS_MAX - raw_y;
++    unsigned max = (s->pure ? 50 : 46) * (touch ? ELAN_FINGER_OSR : ELAN_MARKER_OSR);
++    return qemu_input_scale_axis(value, INPUT_EVENT_ABS_MIN,
++                                 INPUT_EVENT_ABS_MAX, 0, max);
++}
++
++static uint16_t sensor_y(ELANTSState *s, int32_t raw_x, bool touch)
++{
++    int32_t value = s->pure ? INPUT_EVENT_ABS_MAX - raw_x : raw_x;
++    unsigned max = (s->pure ? 37 : 26) * (touch ? ELAN_FINGER_OSR : ELAN_MARKER_OSR);
++    return qemu_input_scale_axis(value, INPUT_EVENT_ABS_MIN,
++                                 INPUT_EVENT_ABS_MAX, 0, max);
++}
++
++/* Encode the ten contact slots from the stock ELAN SPI touch protocol. */
++static void elants_touch_slot(ELANTSState *s, uint8_t packet[42],
++                              unsigned slot, int32_t raw_x, int32_t raw_y)
++{
++    uint16_t x = sensor_x(s, raw_y, true);
++    uint16_t y = sensor_y(s, raw_x, true);
++    unsigned offset = 3 + 3 * slot;
++    packet[offset] = (x >> 4 & 0xf0) | (y >> 8 & 15);
++    packet[offset + 1] = x;
++    packet[offset + 2] = y;
++    packet[35 + slot / 2] |= slot % 2 == 0 ? 0x30 : 0x03;
++}
++
++static void elants_touch_packet(ELANTSState *s, bool mouse)
++{
++    uint8_t packet[42] = {0};
++    uint16_t contacts = mouse ? (s->left ? 1 : 0) : s->mt_active;
++    if (!s->powered || s->reset_asserted) { return; }
++    packet[0] = 0x62;
++    packet[1] = contacts & 0xff;
++    packet[2] = (contacts >> 4) & 0x30;
++    for (unsigned slot = 0; slot < 10; slot++) {
++        if (contacts & BIT(slot)) {
++            elants_touch_slot(s, packet, slot, mouse ? s->x : s->mt_x[slot],
++                              mouse ? s->y : s->mt_y[slot]);
++        }
++    }
++    for (unsigned i = 0; i < 34; i++) { packet[34] += packet[i]; }
++    elants_queue(s, packet, sizeof(packet));
++}
++
++static void elants_input_packet(ELANTSState *s, bool in_range)
++{
++    uint8_t packet[42] = {0};
++    if (!s->powered || s->reset_asserted) { return; }
++    uint16_t x = sensor_x(s, s->y, s->touch_mode);
++    uint16_t y = sensor_y(s, s->x, s->touch_mode);
++    if (s->touch_mode) {
++        if (!s->mt_active && !s->mt_dirty) {
++            elants_touch_packet(s, true);
++        }
++        return;
++    } else {
++        packet[0] = 7;
++        packet[1] = in_range | (s->pen_inverted ? 8 : 0) |
++                    (s->left ? (s->pen_inverted ? 16 : 2) : 0);
++        stw_le_p(packet + 2, x);
++        stw_le_p(packet + 4, y);
++        stw_le_p(packet + 6, s->left ? s->pen_pressure : 0);
++        /* Unpaired virtual marker: stock driver explicitly discards
++         * battery/GID pairing state at 0x80 while accepting positions.
++         * Do not fabricate a real marker identity. */
++        packet[8] = 0x80;
++        stw_le_p(packet + 9, s->pen_tilt_x);
++        stw_le_p(packet + 11, s->pen_tilt_y);
++        for (unsigned i = 0; i < 41; i++) { packet[41] += packet[i]; }
++    }
++    elants_queue(s, packet, sizeof(packet));
++}
++
++static void elants_input_sync(DeviceState *dev)
++{
++    ELANTSState *s = ELANTS(dev);
++    if (s->dirty) {
++        s->dirty = false;
++        elants_input_packet(s, true);
++    }
++    if (s->mt_dirty) {
++        elants_touch_packet(s, false);
++        s->mt_dirty = false;
++    }
++}
++static void elants_input_event(DeviceState *dev, QemuConsole *src, InputEvent *event)
++{
++    ELANTSState *s = ELANTS(dev);
++    if (event->type == INPUT_EVENT_KIND_ABS) {
++        if (event->u.abs.data->axis == INPUT_AXIS_X) {
++            s->x = event->u.abs.data->value;
++        } else {
++            s->y = event->u.abs.data->value;
++        }
++        s->dirty = true;
++    } else if (event->type == INPUT_EVENT_KIND_BTN) {
++        if (event->u.btn.data->button == INPUT_BUTTON_LEFT) {
++            s->left = event->u.btn.data->down;
++            s->dirty = true;
++        }
++    } else if (event->type == INPUT_EVENT_KIND_MTT) {
++        InputMultiTouchEvent *mt = event->u.mtt.data;
++        if (mt->slot < 0 || mt->slot >= 10) { return; }
++        unsigned slot = mt->slot;
++        switch (mt->type) {
++        case INPUT_MULTI_TOUCH_TYPE_BEGIN:
++            s->mt_active |= BIT(slot);
++            break;
++        case INPUT_MULTI_TOUCH_TYPE_UPDATE:
++            break;
++        case INPUT_MULTI_TOUCH_TYPE_END:
++        case INPUT_MULTI_TOUCH_TYPE_CANCEL:
++            s->mt_active &= ~BIT(slot);
++            break;
++        case INPUT_MULTI_TOUCH_TYPE_DATA:
++            if (mt->axis == INPUT_AXIS_X) {
++                s->mt_x[slot] = CLAMP(mt->value, INPUT_EVENT_ABS_MIN, INPUT_EVENT_ABS_MAX);
++            } else if (mt->axis == INPUT_AXIS_Y) {
++                s->mt_y[slot] = CLAMP(mt->value, INPUT_EVENT_ABS_MIN, INPUT_EVENT_ABS_MAX);
++            }
++            break;
++        default:
++            return;
++        }
++        s->mt_dirty = true;
++    } else if (event->type == INPUT_EVENT_KIND_KEY) {
++        InputKeyEvent *key = event->u.key.data;
++        QKeyCode code = qemu_input_key_value_to_qcode(key->key);
++        if (code == Q_KEY_CODE_POWER) {
++            qemu_set_irq(s->power_key, !key->down);
++        } else if (key->down && (code == Q_KEY_CODE_T || code == Q_KEY_CODE_P)) {
++            bool touch = code == Q_KEY_CODE_T;
++            if (touch != s->touch_mode) {
++                s->left = false;
++                elants_input_packet(s, false);
++                s->touch_mode = touch;
++                s->dirty = true;
++            }
++        }
++    }
++}
++static const QemuInputHandler elants_input_handler = {
++    .name = "ELAN pen, touch and power button",
++    .mask = INPUT_EVENT_MASK_KEY | INPUT_EVENT_MASK_ABS | INPUT_EVENT_MASK_BTN |
++            INPUT_EVENT_MASK_MTT,
++    .event = elants_input_event, .sync = elants_input_sync,
++};
++static void elants_realize(SSIPeripheral *dev, Error **errp)
++{
++    ELANTSState *s = ELANTS(dev);
++    g_autofree char *actual = NULL;
++    if (!s->update_file || !s->firmware_sha256 ||
++        !g_file_get_contents(s->update_file, (char **)&s->update_image,
++                             &s->update_size, NULL) ||
++        s->update_size != ELAN_IAP_IMAGE_SIZE ||
++        lduw_le_p(s->update_image + s->update_size - 4) != ELAN_REMARK_ID) {
++        error_setg(errp, "Explicit original i.MX93 ELAN image required");
++        return;
++    }
++    actual = g_compute_checksum_for_data(G_CHECKSUM_SHA256, s->update_image,
++                                        s->update_size);
++    if (strcmp(actual, s->firmware_sha256)) {
++        error_setg(errp, "Original ELAN firmware SHA256 mismatch");
++        return;
++    }
++    s->firmware_id = lduw_le_p(s->update_image + ELAN_IAP_ID_OFFSET);
++    s->firmware_version = lduw_le_p(s->update_image + ELAN_IAP_VERSION_OFFSET);
++    if ((!s->pure && s->firmware_id != 0x4101) ||
++        (s->pure && s->firmware_id != 0x4104 && s->firmware_id != 0x3841)) {
++        error_setg(errp, "Original ELAN image does not match exact board profile");
++        return;
++    }
++    s->input = qemu_input_handler_register(DEVICE(dev), &elants_input_handler);
++    qemu_input_handler_activate(s->input);
++}
++static void elants_unrealize(DeviceState *dev)
++{
++    ELANTSState *s = ELANTS(dev);
++    qemu_input_handler_unregister(s->input);
++    g_free(s->update_image);
++}
++static void elants_reset(DeviceState *dev)
++{
++    ELANTSState *s = ELANTS(dev);
++    s->sent = s->queued = s->position = 0;
++    s->iap_state = ELAN_IAP_IDLE;
++    s->iap_prefix = 0;
++    s->parent_obj.cs = true; /* GPIO chip-select has a board pull-up. */
++    s->left = s->touch_mode = s->dirty = false;
++    s->reset_asserted = true;
++    s->powered = false;
++    s->palm_reject = false;
++    s->calibration_key = false;
++    s->idle_rate = 30;
++    s->pen_pressure = 3072;
++    s->pen_tilt_x = s->pen_tilt_y = 0;
++    s->pen_inverted = false;
++    s->mt_active = 0;
++    s->mt_dirty = false;
++    memset(s->mt_x, 0, sizeof(s->mt_x));
++    memset(s->mt_y, 0, sizeof(s->mt_y));
++    elants_irq(s);
++    qemu_set_irq(s->power_key, 1);
++}
++static int elants_post_load(void *opaque, int version)
++{
++    ELANTSState *s = opaque;
++    if (s->iap_state > ELAN_IAP_DONE || s->iap_prefix >= 6 ||
++        s->update_received > s->update_size ||
++        (s->iap_state == ELAN_IAP_PROGRAM && !s->update_image)) {
++        return -EINVAL;
++    }
++    elants_irq(s);
++    return 0;
++}
++static const VMStateDescription elants_vmstate = {
++    .name = TYPE_ELANTS, .version_id = 5, .minimum_version_id = 5,
++    .post_load = elants_post_load,
++    .fields = (const VMStateField[]) {
++        VMSTATE_SSI_PERIPHERAL(parent_obj, ELANTSState),
++        VMSTATE_UINT8_ARRAY(rx, ELANTSState, 16384),
++        VMSTATE_UINT8_ARRAY(command, ELANTSState, 8),
++        VMSTATE_UINT16(queued, ELANTSState),
++        VMSTATE_UINT16(sent, ELANTSState),
++        VMSTATE_UINT16(position, ELANTSState),
++        VMSTATE_UINT16(idle_rate, ELANTSState),
++        VMSTATE_INT32(x, ELANTSState),
++        VMSTATE_INT32(y, ELANTSState),
++        VMSTATE_BOOL(reading, ELANTSState),
++        VMSTATE_BOOL(reset_asserted, ELANTSState),
++        VMSTATE_BOOL(powered, ELANTSState),
++        VMSTATE_BOOL(palm_reject, ELANTSState),
++        VMSTATE_BOOL(calibration_key, ELANTSState),
++        VMSTATE_BOOL(left, ELANTSState),
++        VMSTATE_BOOL(touch_mode, ELANTSState),
++        VMSTATE_BOOL(dirty, ELANTSState),
++        VMSTATE_UINT16_V(pen_pressure, ELANTSState, 2),
++        VMSTATE_INT16_V(pen_tilt_x, ELANTSState, 2),
++        VMSTATE_INT16_V(pen_tilt_y, ELANTSState, 2),
++        VMSTATE_BOOL_V(pen_inverted, ELANTSState, 2),
++        VMSTATE_UINT16_V(mt_active, ELANTSState, 3),
++        VMSTATE_INT32_ARRAY_V(mt_x, ELANTSState, 10, 3),
++        VMSTATE_INT32_ARRAY_V(mt_y, ELANTSState, 10, 3),
++        VMSTATE_BOOL_V(mt_dirty, ELANTSState, 3),
++        VMSTATE_UINT16_V(firmware_id, ELANTSState, 4),
++        VMSTATE_UINT16_V(firmware_version, ELANTSState, 4),
++        VMSTATE_UINT32_V(update_received, ELANTSState, 4),
++        VMSTATE_UINT8_V(iap_state, ELANTSState, 4),
++        VMSTATE_UINT8_V(iap_prefix, ELANTSState, 4),
++        VMSTATE_BOOL_V(iap_page_valid, ELANTSState, 4),
++        VMSTATE_BOOL_V(update_completed, ELANTSState, 4),
++        VMSTATE_END_OF_LIST()
++    },
++};
++static const Property elants_properties[] = {
++    DEFINE_PROP_BOOL("pure", ELANTSState, pure, false),
++    DEFINE_PROP_STRING("firmware-update-file", ELANTSState, update_file),
++    DEFINE_PROP_STRING("firmware-sha256", ELANTSState, firmware_sha256),
++};
++/* Host-driven test controls. The public ELAN Linux driver reports pressure
++ * 0..4096, signed tilt in hundredths of a degree and invert/eraser bits.
++ * Values describe the digitizer packet, not estimated physical RF behaviour. */
++static void elants_get_pressure(Object *obj, Visitor *v, const char *name,
++                                void *opaque, Error **errp)
++{
++    uint16_t value = ELANTS(obj)->pen_pressure;
++    visit_type_uint16(v, name, &value, errp);
++}
++static void elants_set_pressure(Object *obj, Visitor *v, const char *name,
++                                void *opaque, Error **errp)
++{
++    uint16_t value;
++    if (!visit_type_uint16(v, name, &value, errp)) {
++        return;
++    }
++    if (value > 4096) {
++        error_setg(errp, "Pen pressure must be between 0 and 4096");
++        return;
++    }
++    ELANTS(obj)->pen_pressure = value;
++}
++static void elants_get_tilt(Object *obj, Visitor *v, const char *name,
++                            void *opaque, Error **errp)
++{
++    int16_t value = *(int16_t *)opaque;
++    visit_type_int16(v, name, &value, errp);
++}
++static void elants_set_tilt(Object *obj, Visitor *v, const char *name,
++                            void *opaque, Error **errp)
++{
++    int16_t value;
++    if (!visit_type_int16(v, name, &value, errp)) {
++        return;
++    }
++    if (value < -9000 || value > 9000) {
++        error_setg(errp, "Pen tilt must be between -9000 and 9000");
++        return;
++    }
++    *(int16_t *)opaque = value;
++}
++static bool elants_get_invert(Object *obj, Error **errp)
++{
++    return ELANTS(obj)->pen_inverted;
++}
++static void elants_set_invert(Object *obj, bool value, Error **errp)
++{
++    ELANTSState *s = ELANTS(obj);
++    if (s->left && !s->touch_mode) {
++        error_setg(errp, "Release the pen before switching its tool");
++        return;
++    }
++    /* Publish an out-of-range event for the old tool before switching. */
++    if (!s->touch_mode && value != s->pen_inverted) {
++        elants_input_packet(s, false);
++    }
++    s->pen_inverted = value;
++}
++static void elants_init(Object *obj)
++{
++    ELANTSState *s = ELANTS(obj);
++    s->pen_pressure = 3072;
++    object_property_add(obj, "pen-pressure", "uint16",
++                        elants_get_pressure, elants_set_pressure, NULL, NULL);
++    object_property_add(obj, "pen-tilt-x", "int16",
++                        elants_get_tilt, elants_set_tilt, NULL, &s->pen_tilt_x);
++    object_property_add(obj, "pen-tilt-y", "int16",
++                        elants_get_tilt, elants_set_tilt, NULL, &s->pen_tilt_y);
++    object_property_add_bool(obj, "pen-inverted", elants_get_invert, elants_set_invert);
++    object_property_add_uint32_ptr(obj, "update-received", &s->update_received, OBJ_PROP_FLAG_READ);
++    qdev_init_gpio_in_named(DEVICE(obj), elants_reset_pin, "reset-n", 1);
++    qdev_init_gpio_in_named(DEVICE(obj), elants_power_pin, "power", 1);
++    qdev_init_gpio_out_named(DEVICE(obj), &s->irq, "irq", 1);
++    qdev_init_gpio_out_named(DEVICE(obj), &s->power_key, "power-key", 1);
++}
++static void elants_class_init(ObjectClass *oc, const void *data)
++{
++    DeviceClass *dc = DEVICE_CLASS(oc);
++    SSIPeripheralClass *sc = SSI_PERIPHERAL_CLASS(oc);
++    sc->realize = elants_realize;
++    sc->transfer = elants_transfer;
++    sc->set_cs = elants_cs;
++    sc->cs_polarity = SSI_CS_LOW;
++    dc->unrealize = elants_unrealize;
++    dc->vmsd = &elants_vmstate;
++    device_class_set_props(dc, elants_properties);
++    device_class_set_legacy_reset(dc, elants_reset);
++}
++static const TypeInfo elants_info = {
++    .name = TYPE_ELANTS, .parent = TYPE_SSI_PERIPHERAL,
++    .instance_size = sizeof(ELANTSState), .instance_init = elants_init,
++    .class_init = elants_class_init,
++};
++static void elants_register(void) { type_register_static(&elants_info); }
++type_init(elants_register)
+diff --git a/tests/functional/aarch64/imx93_elants_qtest.py b/tests/functional/aarch64/imx93_elants_qtest.py
+new file mode 100644
+index 0000000..ae2d62f
+--- /dev/null
++++ b/tests/functional/aarch64/imx93_elants_qtest.py
+@@ -0,0 +1,92 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Synthetic image protocol/MMIO test, not original firmware qualification."""
++import argparse
++import hashlib
++from pathlib import Path
++import struct
++import subprocess
++import tempfile
++
++GPIO1=0x47400000
++GPIO3=0x43820000
++GPIO4=0x43830000
++SPI=0x44360000
++CS=1<<10
++RESET=1<<24
++POWER=1<<3
++
++def run(qemu, board, fw_id, version):
++    with tempfile.TemporaryDirectory(prefix="imx93-elan-qtest-") as temp:
++        image=bytearray(130020)
++        struct.pack_into("<H",image,0x1fb4e,fw_id)
++        struct.pack_into("<H",image,0x1f63a,version)
++        struct.pack_into("<H",image,len(image)-4,0x6a12)
++        file=Path(temp)/"synthetic-test-only.bin"
++        file.write_bytes(image)
++        sha=hashlib.sha256(image).hexdigest()
++        profile=(f"imx93-11x11-evk,remarkable-power={board},"
++                 f"remarkable-digitizer-firmware={file},remarkable-digitizer-sha256={sha}")
++        process=subprocess.Popen([qemu,"-M",profile,"-m","128M","-accel","qtest",
++              "-nic","none","-display","none","-monitor","none","-serial","none",
++              "-qtest","stdio","-qtest-log","/dev/null"],
++              stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
++        def command(cmd):
++            process.stdin.write(cmd+"\n");process.stdin.flush()
++            r=process.stdout.readline().split()
++            assert r and r[0]=="OK", (cmd,r,process.stderr.read() if not r else "")
++            return int(r[1],0) if len(r)>1 else 0
++        def read(addr):return command(f"readl {addr:#x}")
++        def write(addr,value):command(f"writel {addr:#x} {value:#x}")
++        def ready():return bool(read(GPIO3+0x50)&1)
++        def shift(tx):
++            write(GPIO1+0x48,CS)
++            values=[]
++            for byte in tx:
++                write(SPI+0x64,byte)
++                values.append(read(SPI+0x74)&255)
++            write(GPIO1+0x44,CS)
++            return bytes(values)
++        def read_command(c):
++            shift(c)
++            assert ready()
++            a=shift(bytes(6))
++            assert not ready()
++            return a
++        try:
++            write(GPIO1+0x44,CS);write(GPIO1+0x54,CS)
++            write(GPIO4+0x54,POWER|RESET)
++            write(SPI+0x10,1);write(SPI+0x60,7)
++            assert not ready()
++            # Reset release without actual VDD must not produce hello.
++            write(GPIO4+0x44,RESET)
++            assert not ready()
++            assert shift(bytes(4))==bytes([0xff])*4
++            write(GPIO4+0x48,RESET)
++            write(GPIO4+0x44,POWER)
++            assert not ready()
++            write(GPIO4+0x44,RESET)
++            assert ready() and shift(bytes(4))==bytes([0x55])*4
++            assert not ready()
++            for reg,expected in ((0xf0,fw_id),(0,version)):
++                a=read_command(bytes([0x53,reg,0,1,0,0]))
++                assert a[0]==0x52
++                assert ((a[1]&15)<<12)|(a[2]<<4)|(a[3]>>4)==expected
++            idle=read_command(bytes([0x53,0xc3,0,0,0,0]))
++            assert int.from_bytes(idle[2:4],"big")==30
++            write(GPIO4+0x48,POWER)
++            assert not ready() and shift(bytes(4))==bytes([0xff])*4
++            write(GPIO4+0x48,RESET)
++            write(GPIO4+0x44,POWER)
++            assert not ready()
++            write(GPIO4+0x44,RESET)
++            assert ready() and shift(bytes(4))==bytes([0x55])*4
++            assert not ready()
++            print(f"PASS {board} actual GPIO VDD/reset/CS/ready, LPSPI hello and synthetic image ID/version")
++        finally:
++            process.terminate();process.wait(timeout=5)
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__);p.add_argument("qemu");a=p.parse_args()
++    run(a.qemu,"chiappa",0x4101,0x6411)
++    run(a.qemu,"tatsu",0x4104,0x6421)
+diff --git a/tests/guest/evidence/imx93-stock-elants-3291.json b/tests/guest/evidence/imx93-stock-elants-3291.json
+new file mode 100644
+index 0000000..96efcc5
+--- /dev/null
++++ b/tests/guest/evidence/imx93-stock-elants-3291.json
+@@ -0,0 +1,231 @@
++{
++  "scope": "Current Move/Pure original stock direct root kernel driver, local opt-in model with exact local firmware metadata, not MCU firmware execution, stock Xochitl/TEE/auth/fully calibrated panel or physical performance proof. Synthetic Qtest separate.",
++  "source_hardware_commit": "cdf8cba",
++  "native_binary_sha256": "b25af359801abf90043bae9bd214226c5d03806c0cc71ccb03926800a48e2d13",
++  "hardware_register_qtest": "2/2 pass",
++  "original_kernel_driver_gate": "2/2 pass",
++  "prior_harness_errors": [
++    "direct-root shell lacks systemd module autoload; exact original module explicitly loaded",
++    "stock BusyBox od lacks -A; exact binary bytes exported using original openssl base64"
++  ],
++  "cases": [
++    {
++      "scope": "exact original direct-root stock ELAN evdev diagnostic; not stock UI/authenticated boot",
++      "original_digitizer_firmware_sha256": "b8bab9de0df9c643621be333ed7b20e2f8fab6831a6dd6891b534757f0466ab7",
++      "native_pen": "pass-exact-stock-diagnostic",
++      "native_touch": "pass-exact-stock-diagnostic",
++      "native_distinct_devices": true,
++      "marker_events": 9,
++      "touch_events": 9,
++      "model": "Move",
++      "board": "chiappa",
++      "stock_version": "3.29.1.0",
++      "stock_reported_digitizer_version": "6411",
++      "private_raw_log_sha256": "d5420044bd96e07281ea75d9c8c0df41841f00ab5b0e1df00922b8d5d293780b",
++      "marker_native_event_triples": [
++        [
++          1,
++          330,
++          1
++        ],
++        [
++          1,
++          320,
++          1
++        ],
++        [
++          3,
++          24,
++          3072
++        ],
++        [
++          3,
++          0,
++          2063
++        ],
++        [
++          3,
++          1,
++          8031
++        ],
++        [
++          0,
++          0,
++          0
++        ],
++        [
++          1,
++          330,
++          0
++        ],
++        [
++          3,
++          24,
++          0
++        ],
++        [
++          0,
++          0,
++          0
++        ]
++      ],
++      "touch_native_event_triples": [
++        [
++          3,
++          57,
++          0
++        ],
++        [
++          3,
++          53,
++          380
++        ],
++        [
++          3,
++          54,
++          1483
++        ],
++        [
++          3,
++          48,
++          12
++        ],
++        [
++          1,
++          330,
++          1
++        ],
++        [
++          0,
++          0,
++          0
++        ],
++        [
++          3,
++          57,
++          -1
++        ],
++        [
++          1,
++          330,
++          0
++        ],
++        [
++          0,
++          0,
++          0
++        ]
++      ],
++      "stock_panel_vendor_map_firmware_update_failed": false
++    },
++    {
++      "scope": "exact original direct-root stock ELAN evdev diagnostic; not stock UI/authenticated boot",
++      "original_digitizer_firmware_sha256": "3ac05f9fcfff16420028c99ea50108b31f4e79b3f121e33fdaeae5ed3788698a",
++      "native_pen": "pass-exact-stock-diagnostic",
++      "native_touch": "pass-exact-stock-diagnostic",
++      "native_distinct_devices": true,
++      "marker_events": 9,
++      "touch_events": 9,
++      "model": "Pure D1HE LT",
++      "board": "tatsu",
++      "stock_version": "3.29.1.0",
++      "stock_reported_digitizer_version": "6421",
++      "private_raw_log_sha256": "80c1578286ab2c90a1d5cbacf6722b921b48d3036974a045f3bceb3836ad4b23",
++      "marker_native_event_triples": [
++        [
++          1,
++          330,
++          1
++        ],
++        [
++          1,
++          320,
++          1
++        ],
++        [
++          3,
++          24,
++          3072
++        ],
++        [
++          3,
++          0,
++          2936
++        ],
++        [
++          3,
++          1,
++          8728
++        ],
++        [
++          0,
++          0,
++          0
++        ],
++        [
++          1,
++          330,
++          0
++        ],
++        [
++          3,
++          24,
++          0
++        ],
++        [
++          0,
++          0,
++          0
++        ]
++      ],
++      "touch_native_event_triples": [
++        [
++          3,
++          57,
++          0
++        ],
++        [
++          3,
++          53,
++          543
++        ],
++        [
++          3,
++          54,
++          1611
++        ],
++        [
++          3,
++          48,
++          12
++        ],
++        [
++          1,
++          330,
++          1
++        ],
++        [
++          0,
++          0,
++          0
++        ],
++        [
++          3,
++          57,
++          -1
++        ],
++        [
++          1,
++          330,
++          0
++        ],
++        [
++          0,
++          0,
++          0
++        ]
++      ],
++      "stock_panel_vendor_map_firmware_update_failed": true
++    }
++  ]
++}
+diff --git a/tests/guest/run-imx93-stock-digitizer.py b/tests/guest/run-imx93-stock-digitizer.py
+new file mode 100644
+index 0000000..989cdfe
+--- /dev/null
++++ b/tests/guest/run-imx93-stock-digitizer.py
+@@ -0,0 +1,144 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Original stock direct-root ELAN input probe, no stock UI/auth claim."""
++import argparse
++import base64
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import runpy
++import select
++import struct
++import subprocess
++import tempfile
++import time
++
++BASE=Path(__file__).resolve().parent
++rpc=runpy.run_path(str(BASE/"run-imx93-stock-usb-ecm.py"))["qmp"]
++
++def event_list(raw):
++    if len(raw)%24:
++        raise ValueError("partial native ARM64 input_event stream")
++    return [(typ,code,value) for _,_,typ,code,value in struct.iter_unpack("<qqHHi",raw)]
++
++def coords(events,code,expected):
++    return any(t==3 and c==code and abs(v-expected)<=1 for t,c,v in events)
++
++def run(a):
++    a.output.mkdir(mode=0o700,exist_ok=False)
++    with a.firmware.open("rb") as f:
++        if hashlib.file_digest(f,"sha256").hexdigest()!=a.firmware_sha256:
++            raise ValueError("original local digitizer firmware hash mismatch")
++    r={"scope":"exact original direct-root stock ELAN evdev diagnostic; not stock UI/authenticated boot",
++       "original_digitizer_firmware_sha256":a.firmware_sha256,
++       "native_pen":"not-proven","native_touch":"not-proven"}
++    raw=bytearray()
++    with tempfile.TemporaryDirectory(prefix="imx93-elan-native-") as temp:
++        qmp=str(Path(temp)/"qmp.sock")
++        profile=(f"imx93-11x11-evk,remarkable-power={a.board},"
++                 f"remarkable-digitizer-firmware={a.firmware.resolve()},"
++                 f"remarkable-digitizer-sha256={a.firmware_sha256}")
++        if a.nfc_firmware:profile+=f",remarkable-nfc-firmware={a.nfc_firmware.resolve()}"
++        if a.move_rev_d:profile+=",remarkable-move-rev-d=on"
++        guest=subprocess.Popen([str(a.qemu.resolve()),"-M",profile,"-m","1G",
++            "-accel","tcg,thread=single","-nic","none","-display","none",
++            "-monitor","none","-serial","null","-serial","stdio","-snapshot","-no-reboot",
++            "-qmp",f"unix:{qmp},server=on,wait=off",
++            "-drive",f"if=none,id=card,file={a.card.resolve()},format=raw",
++            "-device","emmc,bus=/usdhc1/sd-bus,drive=card",
++            "-kernel",str(a.kernel.resolve()),"-dtb",str(a.dtb.resolve()),
++            "-append","earlycon=lpuart32,mmio32,0x44390010 console=ttyLP1,115200 cpuidle.off=1 root=/dev/mmcblk0 rootwait ro init=/bin/sh"],
++            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
++        deadline=time.monotonic()+a.timeout
++        try:
++            def wait(predicate):
++                while time.monotonic()<deadline:
++                    if predicate():return
++                    if not select.select([guest.stdout],[],[],0.25)[0]:continue
++                    data=os.read(guest.stdout.fileno(),65536)
++                    if not data:break
++                    raw.extend(data)
++                    with (a.output/"guest.live.log").open("ab") as f:f.write(data)
++                if not predicate():raise RuntimeError("native input gate deadline or guest exit")
++            def send(cmd):
++                guest.stdin.write((cmd+"\n").encode());guest.stdin.flush()
++            wait(lambda:bool(re.search(rb"(?:^|[\r\n])(?:(?:sh|bash)-[0-9]+\.[0-9]+# |/ # )",raw)))
++            send("mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t tmpfs tmpfs /tmp; modprobe elants_spi; "
++                 "for i in $(seq 1 12); do grep -q 'Elan marker input' /proc/bus/input/devices && "
++                 "grep -q 'Elan touch input' /proc/bus/input/devices && break; sleep 1; done; "
++                 "echo NATIVE_INPUT_LIST_BEGIN; cat /proc/bus/input/devices; echo NATIVE_INPUT_LIST_END")
++            wait(lambda:b"\r\nNATIVE_INPUT_LIST_END\r\n" in raw)
++            block=re.search(rb"\r\nNATIVE_INPUT_LIST_BEGIN\r\n(.*?)\r\nNATIVE_INPUT_LIST_END\r\n",raw,re.S)
++            def device(name):
++                section=next((x for x in block.group(1).split(b"\r\n\r\n")
++                              if b'N: Name="'+name+b'"' in x),None)
++                if not section:raise RuntimeError("original stock input device absent")
++                match=re.search(rb"(?m)^H: Handlers=.*\b(event[0-9]+)\b",section)
++                if not match:raise RuntimeError("original stock input device lacks evdev handler")
++                return match.group(1).decode()
++            marker=device(b"Elan marker input");touch=device(b"Elan touch input")
++            if marker==touch:raise RuntimeError("original stock native devices not distinct")
++            r["native_distinct_devices"]=True
++            send(f"cat /dev/input/{marker} > /tmp/marker.events & mp=$!; "
++                 f"cat /dev/input/{touch} > /tmp/touch.events & tp=$!; "
++                 f"for i in $(seq 1 10); do ls -l /proc/$mp/fd | grep -q /dev/input/{marker} && "
++                 f"ls -l /proc/$tp/fd | grep -q /dev/input/{touch} && break; sleep 1; done; "
++                 f"if ls -l /proc/$mp/fd | grep -q /dev/input/{marker} && "
++                 f"ls -l /proc/$tp/fd | grep -q /dev/input/{touch}; then echo NATIVE_EVENT_READERS_OPEN; fi")
++            wait(lambda:b"\r\nNATIVE_EVENT_READERS_OPEN\r\n" in raw)
++            def input_events(events):
++                rpc(qmp,"input-send-event",{"events":events})
++                time.sleep(0.3)
++            def absval(axis,value):return {"type":"abs","data":{"axis":axis,"value":value}}
++            def btn(down):return {"type":"btn","data":{"button":"left","down":down}}
++            def mt(kind,axis="x",value=0):
++                return {"type":"mtt","data":{"type":kind,"slot":0,"tracking-id":50 if kind not in ("end","cancel") else -1,"axis":axis,"value":value}}
++            rpc(qmp,"qom-set",{"path":"/machine/digitizer","property":"pen-pressure","value":3072})
++            x,y=10000,22000
++            input_events([absval("x",x),absval("y",y),btn(True)])
++            input_events([btn(False)])
++            input_events([mt("begin"),mt("data","x",x),mt("data","y",y)])
++            input_events([mt("end")])
++            send("kill $mp $tp; wait $mp $tp 2>/dev/null; "
++                 "echo MARKER_BYTES_BEGIN; openssl base64 -A -in /tmp/marker.events; echo; echo MARKER_BYTES_END; "
++                 "echo TOUCH_BYTES_BEGIN; openssl base64 -A -in /tmp/touch.events; echo; echo TOUCH_BYTES_END")
++            wait(lambda:b"\r\nTOUCH_BYTES_END\r\n" in raw)
++            def decode(label):
++                m=re.search(rb"\r\n"+label+b"_BYTES_BEGIN\r\n(.*?)\r\n"+label+b"_BYTES_END\r\n",raw,re.S)
++                if not m:raise RuntimeError("native capture markers absent")
++                return event_list(base64.b64decode(m.group(1).strip(), validate=True))
++            pen,mt_events=decode(b"MARKER"),decode(b"TOUCH")
++            px,py=(9620,13000) if a.board=="tatsu" else (6760,11960)
++            tx,ty=(1776,2400) if a.board=="tatsu" else (1248,2208)
++            r.update(marker_events=len(pen),touch_events=len(mt_events))
++            if not ((1,330,1) in pen and (1,330,0) in pen and
++                    (3,24,3072) in pen and (3,24,0) in pen and
++                    coords(pen,0,x*px//32767) and coords(pen,1,y*py//32767)):
++                raise RuntimeError("original stock native marker event gate failed")
++            r["native_pen"]="pass-exact-stock-diagnostic"
++            if not (any(t==3 and c==57 and v>=0 for t,c,v in mt_events) and
++                    (3,57,-1) in mt_events and coords(mt_events,53,x*tx//32767) and
++                    coords(mt_events,54,y*ty//32767)):
++                raise RuntimeError("original stock native touch event gate failed")
++            r["native_touch"]="pass-exact-stock-diagnostic"
++        finally:
++            if guest.poll() is None:
++                guest.terminate()
++                try:guest.wait(timeout=5)
++                except subprocess.TimeoutExpired:guest.kill();guest.wait(timeout=5)
++            (a.output/"guest.log").write_bytes(raw)
++            (a.output/"result.json").write_text(json.dumps(r,indent=2)+"\n")
++    print(json.dumps(r))
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--board",choices=("chiappa","tatsu"),required=True)
++    p.add_argument("--move-rev-d",action="store_true")
++    for name in ("qemu","kernel","dtb","card","firmware","output"):
++        p.add_argument("--"+name,type=Path,required=True)
++    p.add_argument("--firmware-sha256",required=True)
++    p.add_argument("--nfc-firmware",type=Path)
++    p.add_argument("--timeout",type=int,default=180)
++    run(p.parse_args())
