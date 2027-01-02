@@ -15,6 +15,8 @@ git -C "$src" apply --check "$lab/imx93-elan-input.patch"
 git -C "$src" apply "$lab/imx93-elan-input.patch"
 git -C "$src" apply --check "$lab/imx93-usdhc1-dma-diagnostic.patch"
 git -C "$src" apply "$lab/imx93-usdhc1-dma-diagnostic.patch"
+git -C "$src" apply --check "$lab/imx93-usb-bound-observation.patch"
+git -C "$src" apply "$lab/imx93-usb-bound-observation.patch"
 mkdir "$src/build-lab"
 (cd "$src/build-lab" && ../configure --target-list=aarch64-softmmu \
     --disable-docs --disable-werror --disable-slirp -Dqom_cast_debug=false -Db_lto=false && \
