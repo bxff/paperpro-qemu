@@ -35,6 +35,18 @@ class Plan(unittest.TestCase):
         self.assertEqual(plan['unresolved'][0]['status'],'blocked_no_resolved_archive_key')
         self.assertFalse(plan['qualification_complete'])
         self.assertFalse(any(s['status']=='passed' for j in plan['jobs'] for s in j['stages'].values()))
+    def test_other_models_never_inherit_ferrari_source_pin(self):
+        move=row('move.swu',device='chiappa')
+        legacy=row('legacy.swu',device='rm2')
+        ferrari=row('pro.swu')
+        cat=dict(objects=[move,legacy,ferrari])
+        man=dict(format='remarkable-original-sha256-v1',objects={x['key']:item(x) for x in cat['objects']})
+        plan=compat.build_plan(cat,man,WEFT,EMU)
+        jobs={j['device']:j for j in plan['jobs']}
+        self.assertIsNone(jobs['chiappa']['emulator_sha'])
+        self.assertIsNone(jobs['rm2']['emulator_sha'])
+        self.assertEqual(jobs['ferrari']['emulator_sha'],EMU)
+        self.assertTrue(all(s['status']=='blocked_no_model_source_pin' for s in jobs['rm2']['stages'].values()))
     def test_identity_conflict_is_not_silently_accepted(self):
         a=row('stable.swu')
         b=item(a)

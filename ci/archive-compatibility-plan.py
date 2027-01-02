@@ -104,12 +104,14 @@ def build_plan(catalog, manifest, weft_sha, emulator_sha, model_emulators=None):
     for (device,version,digest), aliases in sorted(groups.items()):
         canonical=min(aliases,key=lambda r:(r['channel'] not in ('stable','legacy-stable'),r['key']))
         if len(set(r['bytes'] for r in aliases))!=1:raise ValueError('digest aliases have inconsistent byte lengths')
-        identity=dict(device=device,version=version,sha256=digest,weft_sha=weft_sha,emulator_sha=model_emulators.get(device,emulator_sha))
+        pin=model_emulators.get(device,emulator_sha if device=="ferrari" else None)
+        identity=dict(device=device,version=version,sha256=digest,weft_sha=weft_sha,emulator_sha=pin)
+        stages=capabilities(device,version) if pin is not None else {gate:stage("blocked_no_model_source_pin","reviewed model-specific emulator source required") for gate in STAGES}
         job_id=hashlib.sha256(json.dumps(identity,sort_keys=True,separators=(',',':')).encode()).hexdigest()
         for r in aliases:r['job_id']=job_id
         jobs.append(dict(identity,job_id=job_id,model=canonical['model'],target=canonical['target'],
                          canonical_key=canonical['key'],aliases=sorted(r['key'] for r in aliases),
-                         bytes=canonical['bytes'],stages=capabilities(device, version)))
+                         bytes=canonical['bytes'],stages=stages))
     summary={device:dict(keys=sum(r['device']==device for r in rows),
                          available=sum(r['device']==device and r['archive_status']=='verified_available' for r in rows),
                          unique_jobs=sum(j['device']==device for j in jobs),
