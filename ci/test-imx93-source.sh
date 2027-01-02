@@ -10,7 +10,7 @@ for test in "$src"/tests/unit/test-chipidea-*.c "$src"/tests/unit/test-imx93-trd
     "${CC:-clang}" -std=c11 -DNDEBUG -Wall -Wextra -Werror -I"$src/include" "$test" -o "$scratch/test"
     "$scratch/test"
 done
-for test in firmware-matrix matrix-runner prepared-fixture stock-dt-profile usb-policy; do
+for test in firmware-matrix matrix-runner prepared-fixture stock-dt-profile usb-policy hosted-scratch; do
     python3 "$src/tests/guest/test-imx93-$test.py"
 done
 for test in "$src"/tests/functional/aarch64/imx93_*_qtest.py; do

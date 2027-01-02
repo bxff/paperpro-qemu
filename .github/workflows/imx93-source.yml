@@ -1,4 +1,4 @@
-name: Experimental Move and Pure source and MMIO
+name: Experimental Move and Pure source, MMIO and original driver gates
 on:
   workflow_dispatch:
   pull_request:
@@ -7,12 +7,16 @@ on:
       - ci/build-imx93.sh
       - ci/test-imx93-source.sh
       - .github/workflows/imx93-source.yml
+      - ci/run-imx93-native-representatives.py
+      - ci/test-imx93-native-hosted.py
+      - ci/imx93-stock-dt-inventory.py
+      - ci/imx93-network-pcap.py
 permissions:
   contents: read
 jobs:
   source-and-mmio:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,3 +29,19 @@ jobs:
         run: JOBS=2 ci/build-imx93.sh
       - name: Run source tests and actual MMIO Qtest
         run: ci/test-imx93-source.sh repo-imx93
+      - name: Install isolated stock driver test backend
+        run: sudo apt-get install -y qemu-system-arm e2fsprogs
+      - name: Verify isolated restricted DHCP backend and exact source guard
+        run: |
+          python3 ci/test-imx93-native-hosted.py
+          python3 repo-imx93/tests/guest/test-imx93-slirp-bridge.py /usr/bin/qemu-system-arm
+      - name: Actual four exact original Move and Pure native driver gates
+        run: |
+          python3 ci/run-imx93-native-representatives.py --qemu-tree repo-imx93 --slirp-qemu /usr/bin/qemu-system-arm --output native-summary.json
+      - name: Upload sanitized original firmware gate metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imx93-native-sanitized
+          path: native-summary.json
+          if-no-files-found: warn

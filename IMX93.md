@@ -21,8 +21,14 @@ the workflow and run:
 
 This clones the exact public QEMU i.MX93 fork commit and applies only the
 reviewed source diff. The workflow builds actual QEMU and runs unit and
-MMIO tests with synthetic public descriptors; no vendor firmware is copied
-to GitHub or used in this source-only workflow.
+MMIO tests with synthetic public descriptors. After that source gate,
+the hosted public workflow downloads the four exact original SWUs directly
+from the official vendor S3 host into disposable runner scratch and checks
+length/SHA before decompression. No mirrors or redirect fallback are used.
+The original native firmware, logs and captures are deleted after each case;
+only a sanitized gate-result JSON is published. The local 30 GiB disk guard
+is unchanged; a tightly scoped ephemeral GitHub RUNNER_TEMP policy is used
+for the hosted lane.
 
 ## Run a native hardware diagnostic
 

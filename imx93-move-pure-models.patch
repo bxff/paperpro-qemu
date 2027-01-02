@@ -13069,10 +13069,10 @@ index 0000000000000000000000000000000000000000..d1dc3a44dfdd4af47ad6698c38decc03
 +        print("PASS bounded Pure WBF RLE checks and transition bit indexing")
 diff --git a/tests/guest/prepare-imx93-stock-fixture.py b/tests/guest/prepare-imx93-stock-fixture.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..fc3f94c0a217032dc12fd0a16e79e102402a339e
+index 0000000000000000000000000000000000000000..612555bd29f861a065cba04a981a44b113dcb620
 --- /dev/null
 +++ b/tests/guest/prepare-imx93-stock-fixture.py
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,201 @@
 +#!/usr/bin/env python3
 +# SPDX-License-Identifier: GPL-2.0-or-later
 +"""Build one local-only original Move/Pure direct-kernel test fixture.
@@ -13135,7 +13135,18 @@ index 0000000000000000000000000000000000000000..fc3f94c0a217032dc12fd0a16e79e102
 +    dest=a.destination.resolve()
 +    if dest.exists() or dest.parent.is_symlink() or not dest.parent.is_dir():
 +        raise ValueError("choose a new destination in an existing local directory")
-+    if shutil.disk_usage(dest.parent).free < 30*2**30+6*row["size"]+MAX_ROOT:
++    floor=30*2**30
++    if getattr(a,"ephemeral_hosted_runner",False):
++        # The 30 GiB local-machine guard is never lowered on a normal
++        # workstation. Only explicitly selected ephemeral GitHub Linux
++        # runner scratch under RUNNER_TEMP has a separate 2 GiB floor.
++        runner=Path(os.environ.get("RUNNER_TEMP","")).resolve()
++        if (os.environ.get("GITHUB_ACTIONS")!="true" or
++            os.environ.get("RUNNER_OS")!="Linux" or not os.environ.get("RUNNER_TEMP") or
++            runner not in dest.parents):
++            raise ValueError("ephemeral hosted scratch flag only allowed under GitHub RUNNER_TEMP")
++        floor=2*2**30
++    if shutil.disk_usage(dest.parent).free < floor+6*row["size"]+MAX_ROOT:
 +        raise ValueError("insufficient bounded scratch headroom")
 +    extract=runpy.run_path(str(a.fit_parser.resolve()))
 +    with tempfile.TemporaryDirectory(prefix=".stock-imx93-",dir=dest.parent) as temp:
@@ -13260,13 +13271,15 @@ index 0000000000000000000000000000000000000000..fc3f94c0a217032dc12fd0a16e79e102
 +    p.add_argument("--fit-parser",type=Path,required=True)
 +    p.add_argument("--debugfs",type=Path,required=True)
 +    p.add_argument("--swu",type=Path,help="optional already-restored exact object; SHA still checked")
++    p.add_argument("--ephemeral-hosted-runner",action="store_true",
++                   help="explicit separate GitHub Linux ephemeral scratch policy, never local")
 +    prepare(p.parse_args())
 diff --git a/tests/guest/qualify-imx93-case.py b/tests/guest/qualify-imx93-case.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..7bbada67f705724437460e2cb643ba547ca5b5d9
+index 0000000000000000000000000000000000000000..8e3888ef5eb60997cdcbae3ac01aa9daa8af9aef
 --- /dev/null
 +++ b/tests/guest/qualify-imx93-case.py
-@@ -0,0 +1,299 @@
+@@ -0,0 +1,310 @@
 +#!/usr/bin/env python3
 +# SPDX-License-Identifier: GPL-2.0-or-later
 +"""One exact original Move/Pure firmware diagnostic case, sequential guests.
@@ -13291,8 +13304,16 @@ index 0000000000000000000000000000000000000000..7bbada67f705724437460e2cb643ba54
 +
 +
 +def guard(a):
-+    if shutil.disk_usage(a.output.parent).free < 30*2**30:
-+        raise RuntimeError("free disk below 30GiB")
++    floor=30*2**30
++    if getattr(a,"ephemeral_hosted_runner",False):
++        runner=Path(os.environ.get("RUNNER_TEMP","")).resolve()
++        if (os.environ.get("GITHUB_ACTIONS")!="true" or
++            os.environ.get("RUNNER_OS")!="Linux" or not os.environ.get("RUNNER_TEMP") or
++            runner not in a.output.resolve().parents):
++            raise ValueError("ephemeral hosted scratch flag only allowed under GitHub RUNNER_TEMP")
++        floor=2*2**30
++    if shutil.disk_usage(a.output.parent).free < floor:
++        raise RuntimeError("free disk below selected bounded scratch floor")
 +    if a.guard_aurral:
 +        with urllib.request.urlopen("http://127.0.0.1:3001",timeout=5) as response:
 +            if response.status!=200:
@@ -13410,7 +13431,8 @@ index 0000000000000000000000000000000000000000..7bbada67f705724437460e2cb643ba54
 +        if own_fixture:
 +            rc=stage(a,"prepare",[HERE/"prepare-imx93-stock-fixture.py","--archive-root",
 +                      a.archive_root,"--key",a.key,"--destination",fixture,
-+                      "--fit-parser",a.fit_parser,"--debugfs",a.debugfs])
++                      "--fit-parser",a.fit_parser,"--debugfs",a.debugfs,
++                      *(["--ephemeral-hosted-runner"] if getattr(a,"ephemeral_hosted_runner",False) else [])])
 +            if rc or not identity_path.is_file():
 +                raise RuntimeError("original fixture extraction failed")
 +            identity=json.loads(identity_path.read_text())
@@ -13561,6 +13583,8 @@ index 0000000000000000000000000000000000000000..7bbada67f705724437460e2cb643ba54
 +    p.add_argument("--pcap-checker",type=Path)
 +    p.add_argument("--cleanup-generated",action="store_true")
 +    p.add_argument("--guard-aurral",action="store_true")
++    p.add_argument("--ephemeral-hosted-runner",action="store_true",
++                   help="explicit separate GitHub Linux ephemeral scratch policy, never local")
 +    a=p.parse_args()
 +    # Caller chooses the same shared resource lock as other coordinated runs.
 +    with a.lock.open("a") as lock:
@@ -14404,6 +14428,33 @@ index 0000000000000000000000000000000000000000..90eec790fbde1ad28abe07501c45ce6c
 +    else:
 +        raise AssertionError("mismatched firmware evidence accepted")
 +print("PASS exact-content alias propagation and explicit no Weft promotion")
+diff --git a/tests/guest/test-imx93-hosted-scratch.py b/tests/guest/test-imx93-hosted-scratch.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..f08642edbe1c338ebd27d3a88a117d03ae06746a
+--- /dev/null
++++ b/tests/guest/test-imx93-hosted-scratch.py
+@@ -0,0 +1,21 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""A normal local case cannot opt into ephemeral runner scratch."""
++import argparse
++from pathlib import Path
++import runpy
++from unittest.mock import patch
++
++case=runpy.run_path(str(Path(__file__).with_name("qualify-imx93-case.py")))
++args=argparse.Namespace(output=Path("/tmp/unrelated/case"),guard_aurral=False,
++                        ephemeral_hosted_runner=True)
++with patch.dict("os.environ",{"GITHUB_ACTIONS":"true","RUNNER_OS":"Linux",
++                             "RUNNER_TEMP":"/tmp/runner-sandbox"},clear=True):
++    try:case["guard"](args)
++    except ValueError:pass
++    else:raise AssertionError("out-of-runner path accepted")
++with patch.dict("os.environ",{},clear=True):
++    try:case["guard"](args)
++    except ValueError:pass
++    else:raise AssertionError("local flag accepted")
++print("PASS local and out-of-runner scratch flags rejected")
 diff --git a/tests/guest/test-imx93-matrix-runner.py b/tests/guest/test-imx93-matrix-runner.py
 new file mode 100644
 index 0000000000000000000000000000000000000000..f5a06ca370f121fe438d3ff7374945814f915dc5
