@@ -37,7 +37,7 @@ jobs:
       - name: Install build and filesystem tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev e2fsprogs gdisk dosfstools cpio device-tree-compiler zstd curl
+          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev binutils-arm-linux-gnueabihf e2fsprogs gdisk dosfstools cpio device-tree-compiler zstd curl
       - name: Prepare exact pinned RM1 QEMU source and test metadata parsers
         run: |
           set -euo pipefail
