@@ -1,0 +1,583 @@
+diff --git a/hw/arm/fsl-imx93.c b/hw/arm/fsl-imx93.c
+index 94f2b2a..5ebc780 100644
+--- a/hw/arm/fsl-imx93.c
++++ b/hw/arm/fsl-imx93.c
+@@ -995,6 +995,10 @@ static void fsl_imx93_realize(DeviceState *dev, Error **errp)
+             sysbus_connect_irq(sbd, i,
+                 qdev_get_gpio_in(gicdev, FSL_IMX93_EDMA1_IRQ_BASE + i));
+         }
++        if (s->edma1.strict_bus_errors) {
++            sysbus_connect_irq(sbd, FSL_IMX93_EDMA1_CHANNELS,
++                qdev_get_gpio_in(gicdev, FSL_IMX93_EDMA1_ERROR_IRQ));
++        }
+     }
+ 
+     /*
+@@ -1018,6 +1022,10 @@ static void fsl_imx93_realize(DeviceState *dev, Error **errp)
+             sysbus_connect_irq(sbd, i,
+                 qdev_get_gpio_in(gicdev, FSL_IMX93_EDMA2_IRQ_BASE + i / 2));
+         }
++        if (s->edma2.strict_bus_errors) {
++            sysbus_connect_irq(sbd, FSL_IMX93_EDMA2_CHANNELS,
++                qdev_get_gpio_in(gicdev, FSL_IMX93_EDMA2_ERROR_IRQ));
++        }
+     }
+ 
+     /*
+diff --git a/hw/dma/imx93_edma.c b/hw/dma/imx93_edma.c
+index c56b86a..766874f 100644
+--- a/hw/dma/imx93_edma.c
++++ b/hw/dma/imx93_edma.c
+@@ -68,6 +68,12 @@
+ #define CH_CSR_DONE     (1u << 30)
+ #define CH_CSR_ACTIVE   (1u << 31)
+ 
++/* Exact public reMarkable 3.29 fsl-edma-common.h, CH_ES error bits. */
++#define CH_ES_DBE (1u << 0)
++#define CH_ES_SBE (1u << 1)
++#define CH_ES_NCE (1u << 3)
++#define CH_ES_ERR (1u << 31)
++
+ #define CH_SBR_WR       (1u << 21)      /* tx: memory -> device */
+ #define CH_SBR_RD       (1u << 22)      /* rx: device -> memory */
+ 
+@@ -132,8 +138,97 @@ static inline void st32(uint8_t *p, uint32_t v)
+     p[0] = v; p[1] = v >> 8; p[2] = v >> 16; p[3] = v >> 24;
+ }
+ 
++/* Aggregate the real shared error interrupt independently of completion. */
++static void edma_update_error_irq(IMX93EdmaState *s)
++{
++    bool pending = false;
++    if (!s->strict_bus_errors) {
++        return;
++    }
++    for (unsigned i = 0; i < s->num_channels; ++i) {
++        const uint8_t *t = s->chan[i].regs;
++        if ((ld32(t + CH_ES) & CH_ES_ERR) &&
++            (ld32(t + CH_CSR) & CH_CSR_EEI)) {
++            pending = true;
++            break;
++        }
++    }
++    qemu_set_irq(s->error_irq, pending);
++}
++
++static void edma_bus_fault(IMX93EdmaState *s, int ch, uint32_t reason)
++{
++    IMX93EdmaChan *c = &s->chan[ch];
++    uint8_t *t = c->regs;
++    st32(t + CH_ES, CH_ES_ERR | reason);
++    st32(t + CH_CSR, ld32(t + CH_CSR) &
++         ~(CH_CSR_ERQ | CH_CSR_ACTIVE | CH_CSR_DONE));
++    c->armed = false;
++    c->cyclic = false;
++    /* Any previous unacknowledged completion is preserved. This failed
++     * beat/descriptor must never create a new completion event. */
++    edma_update_error_irq(s);
++}
++
++static bool edma_access_valid(IMX93EdmaState *s, int ch, hwaddr addr,
++                              unsigned len, bool write)
++{
++    if (!s->strict_bus_errors) {
++        return true;
++    }
++    if (!len || addr > UINT32_MAX || len - 1 > UINT32_MAX - addr ||
++        !address_space_access_valid(&address_space_memory, addr, len,
++                                    write, MEMTXATTRS_UNSPECIFIED)) {
++        edma_bus_fault(s, ch, write ? CH_ES_DBE : CH_ES_SBE);
++        return false;
++    }
++    return true;
++}
++
++static bool edma_read_checked(IMX93EdmaState *s, int ch, hwaddr addr,
++                              void *buf, unsigned len)
++{
++    if (!edma_access_valid(s, ch, addr, len, false)) {
++        return false;
++    }
++    MemTxResult result = address_space_read(&address_space_memory, addr,
++                                            MEMTXATTRS_UNSPECIFIED, buf, len);
++    if (s->strict_bus_errors && result != MEMTX_OK) {
++        edma_bus_fault(s, ch, CH_ES_SBE);
++        return false;
++    }
++    return true;
++}
++
++static bool edma_write_checked(IMX93EdmaState *s, int ch, hwaddr addr,
++                               const void *buf, unsigned len)
++{
++    if (!edma_access_valid(s, ch, addr, len, true)) {
++        return false;
++    }
++    MemTxResult result = address_space_write(&address_space_memory, addr,
++                                             MEMTXATTRS_UNSPECIFIED, buf, len);
++    if (s->strict_bus_errors && result != MEMTX_OK) {
++        edma_bus_fault(s, ch, CH_ES_DBE);
++        return false;
++    }
++    return true;
++}
++
++/* This preflights both sides of a complete beat before touching either.
++ * Prior successful beats are not rolled back. Peripheral errors after a
++ * successful preflight cannot undo earlier peripheral side effects. */
++static bool edma_beat(IMX93EdmaState *s, int ch, hwaddr src, hwaddr dst,
++                       uint8_t *buf, unsigned len)
++{
++    return edma_access_valid(s, ch, src, len, false) &&
++           edma_access_valid(s, ch, dst, len, true) &&
++           edma_read_checked(s, ch, src, buf, len) &&
++           edma_write_checked(s, ch, dst, buf, len);
++}
++
+ /* Execute a channel's TCD: move CITER * NBYTES bytes SADDR->DADDR. */
+-static void edma_run_channel(IMX93EdmaState *s, int ch)
++static bool edma_run_channel(IMX93EdmaState *s, int ch)
+ {
+     IMX93EdmaChan *c = &s->chan[ch];
+     uint8_t *t = c->regs;
+@@ -150,12 +245,18 @@ static void edma_run_channel(IMX93EdmaState *s, int ch)
+     uint32_t dsize = 1u << ATTR_DSIZE(attr);
+     uint8_t buf[8];
+ 
++    if (s->strict_bus_errors && (citer == 0 || nbytes == 0 ||
++        nbytes % ssize || nbytes % dsize)) {
++        /* NXP eDMA3 CH_ES.NCE: zero CITER/bytes or incompatible sizes. */
++        edma_bus_fault(s, ch, CH_ES_NCE);
++        return false;
++    }
+     if (citer == 0) {
+         citer = 1;
+     }
+     if (nbytes == 0 || ssize == 0 || dsize == 0 ||
+         ssize > sizeof(buf) || dsize > sizeof(buf)) {
+-        return;
++        return false;
+     }
+ 
+     /*
+@@ -176,10 +277,9 @@ static void edma_run_channel(IMX93EdmaState *s, int ch)
+     for (uint16_t ml = 0; ml < citer; ml++) {
+         if (ssize == dsize) {
+             for (uint64_t done = 0; done + ssize <= nbytes; done += ssize) {
+-                address_space_read(&address_space_memory, saddr,
+-                                   MEMTXATTRS_UNSPECIFIED, buf, ssize);
+-                address_space_write(&address_space_memory, daddr,
+-                                    MEMTXATTRS_UNSPECIFIED, buf, ssize);
++                if (!edma_beat(s, ch, saddr, daddr, buf, ssize)) {
++                    return false;
++                }
+                 saddr += soff;
+                 daddr += doff;
+             }
+@@ -187,14 +287,27 @@ static void edma_run_channel(IMX93EdmaState *s, int ch)
+             g_autofree uint8_t *mlbuf = g_malloc(nbytes);
+             uint64_t off;
+ 
++            if (s->strict_bus_errors) {
++                /* Validate all destination beats before reading any source
++                 * in this buffered minor loop. Earlier loops may stand. */
++                hwaddr check = daddr;
++                for (off = 0; off + dsize <= nbytes; off += dsize) {
++                    if (!edma_access_valid(s, ch, check, dsize, true)) {
++                        return false;
++                    }
++                    check += doff;
++                }
++            }
+             for (off = 0; off + ssize <= nbytes; off += ssize) {
+-                address_space_read(&address_space_memory, saddr,
+-                                   MEMTXATTRS_UNSPECIFIED, mlbuf + off, ssize);
++                if (!edma_read_checked(s, ch, saddr, mlbuf + off, ssize)) {
++                    return false;
++                }
+                 saddr += soff;
+             }
+             for (off = 0; off + dsize <= nbytes; off += dsize) {
+-                address_space_write(&address_space_memory, daddr,
+-                                    MEMTXATTRS_UNSPECIFIED, mlbuf + off, dsize);
++                if (!edma_write_checked(s, ch, daddr, mlbuf + off, dsize)) {
++                    return false;
++                }
+                 daddr += doff;
+             }
+         }
+@@ -218,10 +331,13 @@ static void edma_run_channel(IMX93EdmaState *s, int ch)
+     csr |= CH_CSR_DONE;
+     st32(t + CH_CSR, csr);
+ 
+-    st32(t + CH_INT, 1);
+-    if (ch < s->num_channels) {
+-        qemu_irq_raise(s->irq[ch]);
++    if (!s->strict_bus_errors || (ld16(t + TCD_CSR) & TCD_CSR_INTMAJ)) {
++        st32(t + CH_INT, 1);
++        if (ch < s->num_channels) {
++            qemu_irq_raise(s->irq[ch]);
++        }
+     }
++    return true;
+ }
+ 
+ /*
+@@ -256,16 +372,20 @@ static void edma_service_minor(IMX93EdmaState *s, int ch)
+     if (!(ld32(t + CH_CSR) & CH_CSR_ERQ)) {
+         return;                 /* stream stopped between request and service */
+     }
++    if (s->strict_bus_errors && (citer == 0 || nbytes == 0 ||
++        nbytes % ssize || nbytes % dsize)) {
++        edma_bus_fault(s, ch, CH_ES_NCE);
++        return;
++    }
+     if (nbytes == 0 || esize == 0 || esize > sizeof(buf)) {
+         return;
+     }
+ 
+     /* One minor loop: NBYTES, element by element (peripheral side is fixed). */
+     for (uint64_t done = 0; done + esize <= nbytes; done += esize) {
+-        address_space_read(&address_space_memory, saddr,
+-                           MEMTXATTRS_UNSPECIFIED, buf, esize);
+-        address_space_write(&address_space_memory, daddr,
+-                            MEMTXATTRS_UNSPECIFIED, buf, esize);
++        if (!edma_beat(s, ch, saddr, daddr, buf, esize)) {
++            return;
++        }
+         saddr += soff;
+         daddr += doff;
+     }
+@@ -297,6 +417,16 @@ static void edma_service_minor(IMX93EdmaState *s, int ch)
+         return;
+     }
+ 
++    /* With strict bus checks, stage the next TCD and check its actual
++     * read before replacing the previous descriptor. The payload period
++     * itself already transferred; do not invent a completion for a failed
++     * descriptor fetch. */
++    uint8_t next_tcd[0x20];
++    if (s->strict_bus_errors && (csr & TCD_CSR_ESG) &&
++        !edma_read_checked(s, ch, ld32(t + TCD_DLAST), next_tcd,
++                           sizeof(next_tcd))) {
++        return;
++    }
+     /* Major loop complete: one period delivered. */
+     if (csr & TCD_CSR_INTMAJ) {
+         st32(t + CH_INT, 1);
+@@ -307,8 +437,12 @@ static void edma_service_minor(IMX93EdmaState *s, int ch)
+     if (csr & TCD_CSR_ESG) {
+         /* Follow DLAST_SGA to the next period's TCD (32 bytes). */
+         uint64_t next = ld32(t + TCD_DLAST);
+-        address_space_read(&address_space_memory, next, MEMTXATTRS_UNSPECIFIED,
+-                           t + TCD_SADDR, 0x20);
++        if (s->strict_bus_errors) {
++            memcpy(t + TCD_SADDR, next_tcd, sizeof(next_tcd));
++        } else {
++            address_space_read(&address_space_memory, next, MEMTXATTRS_UNSPECIFIED,
++                               t + TCD_SADDR, 0x20);
++        }
+     } else {
+         t[TCD_CITER] = biter;
+         t[TCD_CITER + 1] = biter >> 8;
+@@ -394,8 +528,10 @@ static void edma_trigger(IMX93EdmaState *s, int ch)
+         c->armed = true;
+     } else {
+         /* memory -> device: push now, then let any armed rx channel drain. */
+-        edma_run_channel(s, ch);
+-        edma_drain_armed_rx(s);
++        bool completed = edma_run_channel(s, ch);
++        if (!s->strict_bus_errors || completed) {
++            edma_drain_armed_rx(s);
++        }
+     }
+ }
+ 
+@@ -452,6 +588,16 @@ static void imx93_edma_write(void *opaque, hwaddr offset, uint64_t value,
+         return;
+     }
+ 
++    /* Exact original GPL Linux acknowledges a channel error by writing
++     * CH_ES.ERR only. Ignore other bits in diagnostic mode. */
++    if (s->strict_bus_errors && coff >= CH_ES && coff < CH_ES + 4) {
++        if (coff == CH_ES && size == 4 && (value & CH_ES_ERR)) {
++            st32(s->chan[ch].regs + CH_ES, 0);
++            edma_update_error_irq(s);
++        }
++        return;
++    }
++
+     /* CH_INT is write-1-to-clear; also drops the channel interrupt line. */
+     if (coff == CH_INT && size >= 4) {
+         if (value & 1) {
+@@ -468,6 +614,15 @@ static void imx93_edma_write(void *opaque, hwaddr offset, uint64_t value,
+     /* Writing CH_CSR with ERQ set kicks the channel; clearing it stops it. */
+     if (coff == CH_CSR) {
+         uint32_t csr = ld32(s->chan[ch].regs + CH_CSR);
++        if (s->strict_bus_errors) {
++            /* Do not re-arm a still-faulted channel. Error indication is
++             * recomputed even when only the EEI mask changes. */
++            if (ld32(s->chan[ch].regs + CH_ES) & CH_ES_ERR) {
++                csr &= ~(CH_CSR_ERQ | CH_CSR_ACTIVE | CH_CSR_DONE);
++                st32(s->chan[ch].regs + CH_CSR, csr);
++            }
++            edma_update_error_irq(s);
++        }
+         if (csr & CH_CSR_ERQ) {
+             edma_trigger(s, ch);
+         } else {
+@@ -498,6 +653,7 @@ static void imx93_edma_reset_hold(Object *obj, ResetType type)
+             qemu_irq_lower(s->irq[i]);
+         }
+     }
++    edma_update_error_irq(s);
+ }
+ 
+ static void imx93_edma_realize(DeviceState *dev, Error **errp)
+@@ -527,6 +683,10 @@ static void imx93_edma_realize(DeviceState *dev, Error **errp)
+         sysbus_init_irq(SYS_BUS_DEVICE(dev), &s->irq[i]);
+     }
+ 
++    if (s->strict_bus_errors) {
++        sysbus_init_irq(SYS_BUS_DEVICE(dev), &s->error_irq);
++    }
++
+     /*
+      * Peripheral DMA request lines, one per request source id (e.g. the SAI's
+      * FIFO-needs-data request). A request on line n advances the channel whose
+@@ -536,6 +696,7 @@ static void imx93_edma_realize(DeviceState *dev, Error **errp)
+ }
+ 
+ static const Property imx93_edma_properties[] = {
++    DEFINE_PROP_BOOL("strict-bus-errors", IMX93EdmaState, strict_bus_errors, false),
+     DEFINE_PROP_UINT32("num-channels", IMX93EdmaState, num_channels, 31),
+     DEFINE_PROP_UINT32("chan-stride", IMX93EdmaState, chan_stride,
+                        IMX93_EDMA_CHAN_STRIDE),
+@@ -557,6 +718,7 @@ static void imx93_edma_update_irq(IMX93EdmaState *s)
+     for (i = 0; i < s->num_channels; i++) {
+         qemu_set_irq(s->irq[i], ld32(s->chan[i].regs + CH_INT) & 1);
+     }
++    edma_update_error_irq(s);
+ }
+ 
+ static int imx93_edma_post_load(void *opaque, int version_id)
+diff --git a/include/hw/arm/fsl-imx93.h b/include/hw/arm/fsl-imx93.h
+index 77eb372..9faf75c 100644
+--- a/include/hw/arm/fsl-imx93.h
++++ b/include/hw/arm/fsl-imx93.h
+@@ -411,9 +411,11 @@ enum FslImx93Irqs {
+     FSL_IMX93_MICFIL_IRQ2   = 200,
+     FSL_IMX93_MICFIL_IRQ3   = 199,
+     /* eDMA1: channel N raises GIC SPI (EDMA1_IRQ_BASE + N). */
++    FSL_IMX93_EDMA1_ERROR_IRQ = 94,
+     FSL_IMX93_EDMA1_IRQ_BASE = 95,
+     FSL_IMX93_EDMA1_CHANNELS = 31,
+     /* eDMA2 (edma4): 64 channels, paired - channel N -> GIC SPI (128 + N/2). */
++    FSL_IMX93_EDMA2_ERROR_IRQ = 127,
+     FSL_IMX93_EDMA2_IRQ_BASE = 128,
+     FSL_IMX93_EDMA2_CHANNELS = 64,
+     FSL_IMX93_EDMA2_CHAN_STRIDE = 0x8000,
+diff --git a/include/hw/dma/imx93_edma.h b/include/hw/dma/imx93_edma.h
+index 8b0a4e7..11596a1 100644
+--- a/include/hw/dma/imx93_edma.h
++++ b/include/hw/dma/imx93_edma.h
+@@ -38,11 +38,13 @@ struct IMX93EdmaState {
+ 
+     MemoryRegion iomem;
+     uint32_t     num_channels;
++    bool         strict_bus_errors; /* Opt-in checked transaction diagnostic */
+     uint32_t     chan_stride;   /* page size: edma3 0x10000, edma4 0x8000 */
+ 
+     uint32_t     mgmt[IMX93_EDMA_MGMT_REGS];
+     IMX93EdmaChan chan[IMX93_EDMA_MAX_CHANNELS];
+     qemu_irq     irq[IMX93_EDMA_MAX_CHANNELS];
++    qemu_irq     error_irq;
+ };
+ 
+ #endif /* IMX93_EDMA_H */
+diff --git a/tests/functional/aarch64/imx93_edma_bus_errors_qtest.py b/tests/functional/aarch64/imx93_edma_bus_errors_qtest.py
+new file mode 100644
+index 0000000..abbc4c4
+--- /dev/null
++++ b/tests/functional/aarch64/imx93_edma_bus_errors_qtest.py
+@@ -0,0 +1,142 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Source-only candidate Qtest: real eDMA MMIO and original shared error lines."""
++import argparse
++import subprocess
++import json
++import os
++import socket
++import tempfile
++import time
++
++DDR=0x80000000
++END=DDR+128*1024*1024
++SRC=DDR+0x1000
++DST=DDR+0x2000
++UNMAPPED=0x90000000 # verified beyond the exact 128MiB DDR mapping
++ERR=1<<31
++DBE=1
++SBE=2
++NCE=8
++ERQ=1
++EEI=4
++DONE=1<<30
++ACTIVE=1<<31
++
++
++def check(binary,strict):
++    cmd=[binary,'-M','imx93-11x11-evk','-m','128M','-accel','qtest','-nic','none',
++         '-display','none','-monitor','none','-serial','none','-qtest','stdio',
++         '-qtest-log','/dev/null']
++    tmp=tempfile.TemporaryDirectory(prefix='imx93-edma-qtest-')
++    qmp=f'{tmp.name}/qmp.sock';cmd+=['-qmp',f'unix:{qmp},server=on,wait=off']
++    if strict:cmd+=['-global','driver=imx93.edma3,property=strict-bus-errors,value=on']
++    p=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
++                       stderr=subprocess.DEVNULL,text=True,bufsize=1)
++    pending={};edges=[]
++    def send(cmd):
++        p.stdin.write(cmd+'\n');p.stdin.flush()
++        while True:
++            line=p.stdout.readline().strip();assert line,(cmd,p.poll())
++            if line.startswith('IRQ '):
++                _,level,number=line.split();number=int(number)
++                pending[number]=level=='raise';edges.append((number,level));continue
++            parts=line.split();assert parts[0]=='OK',(cmd,line)
++            return parts[1] if len(parts)>1 else None
++    def wr(addr,v):send(f'writel {addr:#x} {v:#x}')
++    def rd(addr):return int(send(f'readl {addr:#x}'),0)
++    def setram(addr,b):send(f'write {addr:#x} {len(b):#x} 0x{b.hex()}')
++    def getram(addr,n):return bytes.fromhex(send(f'read {addr:#x} {n:#x}')[2:])
++    def chaddr(dma,ch):return (0x44000000 if dma==1 else 0x42000000)+0x10000+ch*(0x10000 if dma==1 else 0x8000)
++    def setup(dma,ch,src,dst,*,nbytes=4,ssize=2,dsize=2,soff=4,doff=4,csr=2,next_tcd=0,citer=1):
++        a=chaddr(dma,ch)
++        # Preserve previous positive IRQ until the explicit W1C below.
++        wr(a+8,1)
++        if strict:wr(a+4,ERR)
++        wr(a+0x0c,0x00208007) # memory-to-device direction shortcut, MID/PAL reset unchanged
++        wr(a+0x14,7)
++        wr(a+0x20,src);wr(a+0x24,((ssize<<8|dsize)<<16)|(soff&0xffff))
++        wr(a+0x28,nbytes);wr(a+0x2c,0);wr(a+0x30,dst)
++        wr(a+0x34,(citer<<16)|(doff&0xffff));wr(a+0x38,next_tcd)
++        wr(a+0x3c,(citer<<16)|csr)
++        return a
++    def trigger(a,eei=True):wr(a,ERQ|(EEI if eei else 0))
++    def fault(a,reason):
++        assert rd(a+4)==ERR|reason,(hex(a),hex(rd(a+4)),hex(rd(a)),hex(rd(a+8)),hex(rd(a+0x20)),hex(rd(a+0x30)),getram(DST,8).hex(),edges)
++        assert rd(a)&(ERQ|ACTIVE|DONE)==0,hex(rd(a))
++        assert rd(a+8)==0,hex(rd(a+8))
++    try:
++        for _ in range(100):
++            if os.path.exists(qmp):break
++            time.sleep(.01)
++        with socket.socket(socket.AF_UNIX) as sock:
++            sock.settimeout(5);sock.connect(qmp);f=sock.makefile('rwb',buffering=0);f.readline()
++            def rpc(command,args=None):
++                req={'execute':command}
++                if args:req['arguments']=args
++                f.write(json.dumps(req).encode()+b'\r\n')
++                while True:
++                    r=json.loads(f.readline())
++                    if 'event' in r:continue
++                    assert 'return' in r,r
++                    return r['return']
++            rpc('qmp_capabilities')
++            for dev in ('edma1','edma2'):
++                assert rpc('qom-get',{'path':f'/machine/soc/{dev}','property':'strict-bus-errors'}) is strict
++        send('irq_intercept_in /machine/soc/gic')
++        for dma,irq,errirq in ((1,95,94),(2,128,127)):
++            setram(SRC,b'abcdefgh');setram(DST,b'XXXXXXXX')
++            a=setup(dma,0,SRC,DST,nbytes=8);trigger(a)
++            assert getram(DST,8)==b'abcdefgh' and rd(a)&DONE and rd(a+8)==1
++            assert pending.get(irq,False) and not pending.get(errirq,False)
++            wr(a+8,1);assert not pending.get(irq,False)
++        if not strict:
++            print('PASS baseline eDMA1/eDMA2 actual data and completion')
++            return
++        for dma,irq,errirq in ((1,95,94),(2,128,127)):
++            setram(DST,b'XXXXXXXX');a=setup(dma,0,UNMAPPED,DST);trigger(a)
++            fault(a,SBE);assert getram(DST,8)==b'XXXXXXXX';assert pending.get(errirq) and not pending.get(irq,False)
++            wr(a+4,SBE);assert rd(a+4)==ERR|SBE and pending.get(errirq)
++            wr(a+4,ERR);assert rd(a+4)==0 and not pending.get(errirq)
++            a=setup(dma,0,SRC,UNMAPPED);trigger(a);fault(a,DBE)
++            assert getram(SRC,8)==b'abcdefgh' and pending.get(errirq) and not pending.get(irq,False)
++            wr(a+4,ERR);assert not pending.get(errirq)
++            # EEI gates the aggregate external line, not the underlying status.
++            a=setup(dma,0,UNMAPPED,DST);trigger(a,False);fault(a,SBE);assert not pending.get(errirq,False)
++            wr(a,EEI);assert pending.get(errirq)
++            b=setup(dma,1,SRC,UNMAPPED);trigger(b);fault(b,DBE)
++            wr(a+4,ERR);assert pending.get(errirq) # second channel still pending
++            wr(b+4,ERR);assert not pending.get(errirq)
++        # Prior successful equal-width beat persists; failed subsequent beat
++        # must not write stale bytes. A buffered mixed-source failure writes none.
++        setram(END-4,b'1234');setram(DST,b'XXXXXXXX')
++        a=setup(1,0,END-4,DST,nbytes=8);trigger(a);fault(a,SBE)
++        assert getram(DST,8)==b'1234XXXX';wr(a+4,ERR)
++        setram(DST,b'XXXXXXXX')
++        a=setup(1,0,END-4,DST,nbytes=8,dsize=0,doff=1);trigger(a);fault(a,SBE)
++        assert getram(DST,8)==b'XXXXXXXX';wr(a+4,ERR)
++        # Genuine configuration negative from NXP NCE: bytes not multiple of widths.
++        a=setup(1,0,SRC,DST,nbytes=3);trigger(a);fault(a,NCE);wr(a+4,ERR)
++        # Actual cyclic request: previous 4-byte payload completes, invalid
++        # aligned next TCD bus read must not replace the descriptor or invent an IRQ.
++        setram(DST,b'XXXXXXXX');a=setup(2,0,SRC,DST,csr=0x12,next_tcd=UNMAPPED);trigger(a)
++        send('set_irq_in /machine/soc/edma2 dma-req 7 1')
++        send('set_irq_in /machine/soc/edma2 dma-req 7 0')
++        fault(a,SBE);assert getram(DST,8)==b'abcdXXXX'
++        assert rd(a+0x38)==UNMAPPED and rd(a+0x3c)&0xffff==0x12
++        assert pending.get(127) and not pending.get(128,False)
++        wr(a+4,ERR);assert not pending.get(127)
++        # A pending error must not re-arm or complete until explicit W1C.
++        a=setup(1,0,UNMAPPED,DST);trigger(a);fault(a,SBE);assert pending.get(94)
++        wr(a,ERQ|EEI);fault(a,SBE);assert pending.get(94)
++        wr(a+4,ERR);assert not pending.get(94)
++        setram(DST,b'XXXXXXXX');a=setup(1,0,SRC,DST);trigger(a)
++        assert getram(DST,8)==b'abcdXXXX' and rd(a)&DONE and rd(a+8)==1
++        print('PASS opt-in eDMA source/destination errors, partial beat semantics, aggregate IRQ, W1C, EEI, and failed SG fetch')
++    finally:
++        if p.poll() is None:p.terminate();p.wait(timeout=5)
++        tmp.cleanup()
++
++if __name__=='__main__':
++    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('binary');a=parser.parse_args()
++    check(a.binary,False);check(a.binary,True)
+diff --git a/tests/guest/evidence/imx93-edma-bus-errors-diagnostic-2027-01-02.json b/tests/guest/evidence/imx93-edma-bus-errors-diagnostic-2027-01-02.json
+new file mode 100644
+index 0000000..5e2fe9a
+--- /dev/null
++++ b/tests/guest/evidence/imx93-edma-bus-errors-diagnostic-2027-01-02.json
+@@ -0,0 +1,32 @@
++{
++  "scope": "synthetic eDMA opt-in bus-error diagnosis; no stock firmware kernel, TRDC ownership or DID filter, secure boot, provisioner or auth claim",
++  "hardware_source_commit": "b939d14ccf066e243b2ab6bdc20aee1041600326",
++  "build_exit": 0,
++  "qtest_exit": 0,
++  "native_binary_sha256": "dfeb5890c5d0a6250ead628b2900295ea4cf0c32f0bfa4b37f18fa66401e74ee",
++  "build_log_sha256": "69dc37926f340790ce1580d02b76021d4f6252650fcfb3b9f6cc4cda3d8fe4ae",
++  "final_qtest_log_sha256": "5878d7df3de60f72f3bd52e047ce99c0784c9543a527ead360fa76d2a379679c",
++  "initial_failed_harness_logs": {
++    "dotted_global_class": "8a61e354b0e01e0080553dcaf8d6f3adf6224dba72cd9c92b801af734da526ce",
++    "valid_virtio_address": "3fed56afd1dbe78ae3d88fce25e0a06a6fecaac367916846bb5d7956b3ac399b",
++    "actual_virtio_data": "53d1d3b78ea3d076ce630496ddc6d18fe003769121680de539768586592f5d88"
++  },
++  "harness_corrections": [
++    "Actual QOM showed both device properties false under ambiguous dotted shorthand, true under driver/property/value explicit global syntax; actual test now checks both properties",
++    "Original 0x70000000 negative address mapped virtio MMIO and returned real virtio magic; actual mtree showed 128 MiB DDR ending 0x87ffffff, corrected fault target to 0x90000000"
++  ],
++  "verified": [
++    "default actual eDMA1 and eDMA2 payload/IRQ parity",
++    "strict actual QOM enabled and positive data/IRQ",
++    "source and destination bus faults on both real eDMA MMIO controller bases; exact shared GIC SPI94 and SPI127",
++    "EEI masks interrupt not error status, two-channel aggregate W1C",
++    "actual first successful equal-width beat retained before subsequent source fault; failed beat no stale write",
++    "mixed-width buffered minor-loop failed source produces no destination mutation",
++    "NCE mis-sized transaction rejection",
++    "cyclic SG next TCD failed read preserves prior descriptor, previous payload completed, no new completion event",
++    "pending-error rearm rejected until explicit W1C; subsequent legitimate transfer passes"
++  ],
++  "prior_qualified_claims_unchanged": true,
++  "full_trdc_evidence": false,
++  "proprietary_payload_present": false
++}
