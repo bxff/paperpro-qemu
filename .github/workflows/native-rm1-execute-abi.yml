@@ -1,0 +1,56 @@
+name: Native RM1 execute ABI qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/native-rm1-execute-abi.yml'
+      - 'ci/native-rm1-execute-abi.py'
+      - 'ci/prepare-rm1-exact-abi-swu.py'
+      - 'ci/test_native_rm1_execute_abi.py'
+permissions:
+  contents: read
+concurrency:
+  group: native-rm1-execute-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  abi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev e2fsprogs gdisk dosfstools cpio device-tree-compiler zstd curl
+      - name: Exact source and isolated parser tests
+        run: |
+          set -euo pipefail
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
+          git -C repo submodule update --init qemu
+          test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+          for patch in cloud-lab-guest.patch rm2-runtime-timing.patch rm2-modern-getty.patch rm2-waveform-container.patch rm1-stock-getty-layout.patch; do
+            git -C repo apply --check "$PWD/$patch"
+            git -C repo apply "$PWD/$patch"
+          done
+          for patch in peripheral-models.patch rm2-models.patch rm2-input.patch rm1-rndis-host-protocol-draft.patch rm1-rndis-host-descriptor-draft.patch rm1-rndis-controller-draft.patch rm1-rndis-controller-hardening-draft.patch rm1-rndis-native-config2.patch; do
+            git -C repo/qemu apply --check "$PWD/$patch"
+            git -C repo/qemu apply "$PWD/$patch"
+          done
+          python3 -B -m unittest discover -s ci -p test_native_rm1_execute_abi.py
+      - name: Build source-only ARM runtime
+        run: sh ci/build-rm2-emulator.sh
+      - name: Qualify exact original RM1 offline execute receiver
+        run: |
+          set -euo pipefail
+          python3 -B ci/prepare-rm1-exact-abi-swu.py
+          python3 -B ci/native-rm1-execute-abi.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rm1-execute-abi-metadata-only
+          path: ci-artifacts/rm1-execute-abi-ci/abi.json
+          if-no-files-found: ignore
+          retention-days: 3
