@@ -28,7 +28,8 @@ def checked(vm,cmd,timeout=120):
 
 def helper_abi(model,raw):
     expected = {'remarkable-paper-pro': (2,183,'/lib/ld-linux-aarch64.so.1'),
-                'remarkable-2': (1,40,'/lib/ld-linux-armhf.so.3')}[model]
+                'remarkable-2': (1,40,'/lib/ld-linux-armhf.so.3'),
+                'remarkable-1': (1,40,'/lib/ld-linux-armhf.so.3')}[model]
     if (len(raw)<52 or raw[:4]!=b'\x7fELF' or raw[4]!=expected[0]
             or raw[5]!=1 or struct.unpack_from('<H',raw,18)[0]!=expected[1]
             or struct.unpack_from('<H',raw,16)[0]!=3):

@@ -16,6 +16,18 @@ def load_case(name):
 case=load_case('run-case');native=load_case('native-ui-case')
 LIBRARY='/home/root/.local/share/remarkable/xochitl'
 WORK='/home/root/.local/state/weft-qemu-test'
+RM1_VERSION='3.30.0.119'
+RM1_PACKAGE='f8afd485c2d14b561b4777602e52c110e544b212210396bf05e8f04b9b3c2b73'
+RM1_ROOT='beb8e41ac772c5d86382fe086b3dc923bfb3f857926a77f7da1fb723e8dd966d'
+RM1_BOOT='cd15a33616c6cbdf592fcdc5f1241b09cd2f495e05ccbce99dea173576f0a270'
+RM1_XOCHITL='9383c5ef0837dc33a5185c026f20ba806772f8957a181f016ec8dc391e1bd2db'
+RM1_SYNC='4fd7ce01da760cac730dd64fe8c1256471e01fe4a410da9af8572503b82483f8'
+RM1_PROFILE='weft-dbus-profile=current-metadata-drift'
+RM1_DHCP_UNIT='usb-ethernet-udhcpd-usb0.service'
+RM1_DHCP_UNIT_PATH='/usr/lib/systemd/system/'+RM1_DHCP_UNIT
+RM1_DHCP_UNIT_SHA='5a95fa3aa800dc69119988e79d7ce78a202cbcbef03dac8bb4a40c9cae60bd96'
+RM1_DHCP_CONFIG='/etc/udhcpd-usb0.conf'
+RM1_DHCP_CONFIG_SHA='e9165e28e701f3bb009283d5afc51c03a7646a7b1c0cec426aae5e2d38cc5025'
 UUID=r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 
 def private_origin(url):
@@ -102,7 +114,7 @@ def page_inventory(vm,value):
 
 def validate_elf(raw,model,limit):
     # Require the native ABI and static Linux ELF for this exact board.
-    expected={'remarkable-paper-pro':(2,183),'remarkable-2':(1,40)}[model]
+    expected={'remarkable-paper-pro':(2,183),'remarkable-2':(1,40),'remarkable-1':(1,40)}[model]
     if not 4096<=len(raw)<=limit or raw[:4]!=b'\x7fELF' or raw[4:6]!=bytes((expected[0],1)) or int.from_bytes(raw[18:20],'little')!=expected[1]:
         raise ValueError('wrong native Linux ELF for '+model)
     if expected[0]==1:
@@ -114,6 +126,79 @@ def validate_elf(raw,model,limit):
         minimum=56
     if n<1 or entsize<minimum or phoff+entsize*n>len(raw):raise ValueError('invalid program headers')
     if any(struct.unpack_from('<I',raw,phoff+i*entsize)[0]==3 for i in range(n)):raise ValueError('static executable required')
+
+def exact_owner(vm,unit,path,digest):
+    import shlex
+    raw=checked(vm,'busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s no.remarkable.sync').strip()
+    m=re.fullmatch(r's "(:[0-9]+\.[0-9]+)"',raw)
+    if not m:raise ValueError('actual sync owner missing')
+    owner=m[1];pid=checked(vm,'systemctl show -p MainPID --value '+unit).strip()
+    if not re.fullmatch(r'[1-9][0-9]*',pid):raise ValueError('sync unit inactive')
+    actual=checked(vm,'busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s '+shlex.quote(owner)).strip()
+    if actual!='u '+pid:raise ValueError('sync owner PID does not match unit')
+    checked(vm,'test "$(readlink /proc/'+pid+'/exe)" = '+shlex.quote(path)+f" && printf '%s  /proc/{pid}/exe\\n' {digest} | sha256sum -c -")
+    return {'owner':owner,'pid':int(pid),'binary_sha256':digest}
+
+def rm1_stock_excluded(vm):
+    checked(vm,"test $(systemctl show -p MainPID --value rm-sync.service) = 0 && test $(systemctl show -p ControlPID --value rm-sync.service) = 0 && test $(systemctl show -p ActiveState --value rm-sync.service) = inactive && case $(systemctl show -p UnitFileState --value rm-sync.service) in masked|masked-runtime) true;; *) false;; esac")
+
+def rm1_dhcp_identity_command():
+    enabled='/etc/systemd/system/multi-user.target.wants/'+RM1_DHCP_UNIT
+    return (f'test -e {enabled} && '
+            f"printf '%s  %s\\n' {RM1_DHCP_UNIT_SHA} {RM1_DHCP_UNIT_PATH} {RM1_DHCP_UNIT_SHA} {enabled} {RM1_DHCP_CONFIG_SHA} {RM1_DHCP_CONFIG} | sha256sum -c - && "
+            f"case $(systemctl show -p FragmentPath --value {RM1_DHCP_UNIT}) in {RM1_DHCP_UNIT_PATH}|/lib/systemd/system/{RM1_DHCP_UNIT}) true;; *) false;; esac")
+
+def rm1_rndis_preflight_diagnostic(vm,payload_url):
+    # Failure-only metadata. It never turns a failed preflight into a pass.
+    # All commands are fixed predicates or return bounded stock unit names.
+    if not re.fullmatch(r'http://10\.11\.99\.6:8081/[0-9a-f]{32}/perf-probe',payload_url):raise ValueError('unexpected isolated diagnostics payload')
+    tests={
+        'udc_configured':'test "$(cat /sys/class/udc/ci_hdrc.0/state)" = configured',
+        'usb0_carrier':'test "$(cat /sys/class/net/usb0/carrier)" = 1',
+        'stock_usb0_ip':'ip -4 addr show dev usb0 | grep -F "10.11.99.1/29"',
+        'stock_dhcp_files_verified':rm1_dhcp_identity_command(),
+        'expected_dhcp_unit_active':'systemctl is-active --quiet '+RM1_DHCP_UNIT,
+    }
+    out={'status':'preflight-failed','configured_clock':'icount2','predicates':{},'qom':{},'usb_dhcp_unit_states':[]}
+    for key,cmd in tests.items():
+        try:out['predicates'][key]=vm.guest_run(cmd,timeout=15)['returncode']==0
+        except (RuntimeError,TimeoutError,ValueError):out['predicates'][key]=None
+    try:
+        raw=vm.guest_run('systemctl show '+RM1_DHCP_UNIT+' -p LoadState -p ActiveState --no-pager',timeout=15)
+        out['expected_dhcp_unit_states']=[line for line in raw['stdout'].splitlines() if re.fullmatch(r'(?:LoadState=(?:loaded|not-found|masked|error|bad-setting)|ActiveState=(?:active|inactive|failed|activating|deactivating|reloading|maintenance))',line)]
+    except (RuntimeError,TimeoutError,ValueError):out['expected_dhcp_unit_states']=None
+    try:
+        raw=vm.guest_run("systemctl list-units --all --type=service --no-legend --plain --no-pager | awk 'tolower($1) ~ /(dhcp|usb|rndis)/ {print $1, $2, $3}'",timeout=15)
+        if raw['returncode']==0:
+            out['usb_dhcp_unit_states']=[line for line in raw['stdout'].splitlines() if re.fullmatch(r'[A-Za-z0-9_.@-]+\.service (?:loaded|not-found|masked|error|bad-setting) (?:active|inactive|failed|activating|deactivating|reloading|maintenance)',line) and re.search(r'dhcp|usb|rndis',line.split()[0],re.I)][:24]
+    except (RuntimeError,TimeoutError,ValueError):pass
+    for prop in ('rndis-host-ready','rndis-host-phase','rndis-enumeration-stage','rndis-control-stage','rndis-guest-frames','rndis-host-frames','rndis-rejected-frames'):
+        try:
+            value=vm.request('qom-get',{'path':'/machine/soc/usb0','property':prop},timeout=10)
+            out['qom'][prop]=value if type(value) in (bool,int) else None
+        except (RuntimeError,TimeoutError,ValueError):out['qom'][prop]=None
+    if all(out['predicates'].get(k) is True for k in ('udc_configured','usb0_carrier','stock_usb0_ip')):
+        for key,cmd in (
+            ('isolated_icmp','ping -I usb0 -c 3 -W 2 10.11.99.2 | grep -F "3 packets received"'),
+            ('isolated_http','wget -T 8 -q -O - '+payload_url+' | grep -Fx weft-perf-probe-ok'),
+        ):
+            try:out['predicates'][key]=vm.guest_run(cmd,timeout=15)['returncode']==0
+            except (RuntimeError,TimeoutError,ValueError):out['predicates'][key]=None
+    return out
+
+def rm1_rndis_state(vm,up):
+    if up:
+        checked(vm,rm1_dhcp_identity_command())
+        vm.wait_guest_command('test "$(cat /sys/class/udc/ci_hdrc.0/state)" = configured && test "$(cat /sys/class/net/usb0/carrier)" = 1 && ip -4 addr show dev usb0 | grep -F "10.11.99.1/29" && systemctl is-active '+RM1_DHCP_UNIT,timeout=300)
+        checked(vm,'ping -I usb0 -c 3 -W 3 10.11.99.2 | grep -F "3 packets received"',180)
+    else:
+        vm.wait_guest_command('test "$(cat /sys/class/net/usb0/carrier)" = 0',timeout=180)
+    props=('rndis-host-ready','rndis-host-phase','rndis-enumeration-stage','rndis-control-stage','rndis-guest-frames','rndis-host-frames','rndis-rejected-frames')
+    state={p:vm.request('qom-get',{'path':'/machine/soc/usb0','property':p}) for p in props}
+    if state['rndis-host-ready'] is not up or state['rndis-rejected-frames']!=0:raise ValueError('unexpected RNDIS host state')
+    if up and (state['rndis-host-phase'],state['rndis-enumeration-stage'],state['rndis-control-stage'])!=(6,5,0):raise ValueError('stock RNDIS enumeration incomplete')
+    if up:state.update(stock_dhcp_unit=RM1_DHCP_UNIT,stock_dhcp_unit_sha256=RM1_DHCP_UNIT_SHA,stock_dhcp_config_sha256=RM1_DHCP_CONFIG_SHA)
+    return state
 
 def rm2_connect(vm,identities,xochitl_sha256):
     vm.wait_guest(900)
@@ -161,7 +246,7 @@ def start_wire_monitor(vm,unit,path,stock=False):
     checked(vm,'systemd-run --unit='+unit+' --property=Type=simple /bin/sh -c '+shlex.quote(command),120)
     vm.wait_guest_command('systemctl is-active '+unit+'.service | grep -Fx active',contains='active',timeout=60)
 
-def stop_wire_monitor(vm,unit,path):
+def stop_wire_monitor(vm,unit,path,include_peers=False):
     checked(vm,'systemctl stop '+unit+'.service',120)
     raw=checked(vm,f"test $(wc -c < {path}) -le 2097152 && printf 'WIRE_SHA ' && sha256sum {path} && printf 'WIRE_BEGIN\\n' && (base64 {path} 2>/dev/null || openssl base64 -in {path}) && printf '\\nWIRE_END\\n'",180)
     lines=raw.splitlines();digests=[m.group(1) for line in lines if (m:=re.fullmatch(r'WIRE_SHA ([0-9a-f]{64})\s+'+re.escape(path),line))]
@@ -170,7 +255,24 @@ def stop_wire_monitor(vm,unit,path):
     if begin>=end:raise ValueError('native wire capture ordering invalid')
     data=base64.b64decode(''.join(lines[begin+1:end]),validate=True)
     if hashlib.sha256(data).hexdigest()!=digests[0]:raise ValueError('native wire capture SHA mismatch')
-    return load_case('stock-dbus-wire').headers(data)
+    return load_case('stock-dbus-wire').headers(data,include_peers=include_peers)
+
+def rm1_candidate_execute_probe(vm,owner):
+    import shlex
+    unit='dot-rm1-current-execute';path='/tmp/dot-rm1-current-execute.bin'
+    start_wire_monitor(vm,unit,path,stock=True)
+    try:
+        result=vm.guest_run("busctl --system --timeout=10s call "+shlex.quote(owner)+" /Synchronizer "+STOCK_INTERFACE+" execute '(asasasb)' 0 0 0 false",timeout=30)
+        time.sleep(2)
+    finally:
+        wire=stop_wire_monitor(vm,unit,path,include_peers=True)
+    calls=[h for h in wire if h.get('type')==1 and h.get('member')=='execute' and h.get('destination')==owner]
+    if len(calls)!=1 or calls[0].get('signature')!='(asasasb)' or not re.fullmatch(r':[0-9]+\.[0-9]+',calls[0].get('sender','')):raise ValueError('candidate execute call signature/owner not exact')
+    call=calls[0];replies=[h for h in wire if h.get('type') in (2,3) and h.get('reply_serial')==call['serial'] and h.get('sender')==owner and h.get('destination')==call['sender']]
+    if result['returncode'] or len(replies)!=1 or replies[0]['type']!=2 or replies[0].get('signature','')!='':raise ValueError('candidate execute void reply not exact')
+    signals=[h for h in wire if h.get('type')==4 and h.get('sender')==owner]
+    if signals:raise ValueError('ordinary current execute unexpectedly emitted sync signals')
+    return {'call':call,'reply':replies[0],'cli_returncode':0,'candidate_signal_count':0}
 
 def stock_sync_probe(vm):
     # Original stock service, before runtime mask/Weft activation. Empty
@@ -265,14 +367,16 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in ('machine','firmware','relay'):p.add_argument('--'+name,required=True)
     for name in ('profile','binary','relay-proxy','artifacts'):p.add_argument('--'+name,required=True,type=Path)
-    p.add_argument('--model',choices=('remarkable-paper-pro','remarkable-2'),default='remarkable-paper-pro')
+    p.add_argument('--model',choices=('remarkable-paper-pro','remarkable-2','remarkable-1'),default='remarkable-paper-pro')
     p.add_argument('--repo',type=Path,default=ROOT/'repo')
     p.add_argument('--transport',choices=('wifi','usb'),default='wifi')
     p.add_argument('--stock-dbus-probe',action='store_true',help='bounded original Legacy stock before Weft and matching reviewed signal metadata')
     p.add_argument('--dbus-wire-probe',action='store_true',help='capture binary actual reviewed native documentFinished wire metadata independently of stock Legacy execute')
     p.add_argument('--qt-wire-helper',type=Path,help='opt-in exact RM2 Qt6.8.2 registered type and actual subscriber diagnostic')
     a=p.parse_args();
-    if a.transport=='usb' and a.model!='remarkable-2':p.error('USB sync fixture currently requires exact RM2')
+    rm1=a.model=='remarkable-1'
+    if a.transport=='usb' and a.model not in ('remarkable-2','remarkable-1'):p.error('USB sync fixture requires RM1/RM2')
+    if rm1 and (a.firmware!=RM1_VERSION or a.transport!='usb' or not a.dbus_wire_probe or a.stock_dbus_probe or a.qt_wire_helper):p.error('RM1 qualification restricted to exact ordinary 3.30.0.119 USB and required wire probe')
     if a.qt_wire_helper and (a.model!='remarkable-2' or a.firmware!='3.27.1.0'):p.error('Qt query helper requires exact RM2 Qt6.8.2 fixture')
     payload_ip='10.11.99.6' if a.transport=='usb' else '10.11.98.100'
     relay_port=private_origin(a.relay);profile=json.loads(a.profile.read_bytes());assert profile['sync']['relay'].rstrip('/')==a.relay.rstrip('/')
@@ -283,6 +387,7 @@ def main():
     digest=hashlib.sha256(binary).hexdigest();out=a.artifacts.resolve();out.mkdir(parents=True,exist_ok=False)
     firmware=a.repo/'firmware/versions'/a.model/a.firmware;vendor=json.loads((firmware/'ci-vendor.json').read_text())
     machine=json.loads((a.repo/'machines'/a.machine/'machine.json').read_text());assert machine['firmware_version']==a.firmware and machine['model']==a.model and vendor['model']==a.model
+    if rm1 and (vendor.get('version'),vendor.get('sha256'),vendor.get('xochitl_sha256'),vendor.get('stock_sync_sha256'),vendor.get('artifacts',{}).get('rootfs'),vendor.get('artifacts',{}).get('bootloader'))!=(RM1_VERSION,RM1_PACKAGE,RM1_XOCHITL,RM1_SYNC,RM1_ROOT,RM1_BOOT):raise ValueError('wrong exact RM1 stock fixture')
     f=firmware/'peripheral-fixtures';nonce=uuid.uuid4().hex;payloads={f'/{nonce}/rmsyncd':binary,f'/{nonce}/profile':profile_bytes,f'/{nonce}/relay-proxy':proxy}
     from weft_perf_metrics import SignalCollector,awk_monitor,matching_signals,process_cpu
     import shlex
@@ -308,7 +413,9 @@ def main():
         worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
         try:
             forwards=[(8080,relay_port),(8081,server.server_address[1])]
-            if a.transport=='usb':
+            if rm1:
+                options={'rm1_usb_rndis_forwards':forwards,'clock':'icount2'}
+            elif a.transport=='usb':
                 options={'rm2_usb_service_forwards':forwards,'clock':'icount1'}
             elif a.model=='remarkable-2':
                 stock=load_case('native-rm2-wifi')
@@ -317,7 +424,28 @@ def main():
             else:
                 options={'pcba_revision':vendor['pcba_revision'],'wifi_probe':True,'wifi_control':True,'wifi_station':True,'wifi_ap':True,'wifi_firmware':f/'sd_w61x_v1.bin.se','panel_firmware':f/'cumulus_bridge.bit','elan_update':f/'elants_spi.bin','nfc_update':f/'ctn730.fw','bt_firmware':f/'uartspi_n61x_v1.bin.se','service_forward':forwards}
             with TabletVM(a.machine,repo=a.repo,artifacts=out,snapshot=True,timeout=2700,allow_initial_reboot=True,**options) as vm:
-                if a.transport=='usb':
+                rm1_network={}
+                rm1_owners={}
+                if rm1:
+                    vm.wait_guest(900)
+                    try:
+                        rm1_network['initial']=rm1_rndis_state(vm,True)
+                        checked(vm,f'wget -T 30 -q -O - http://{payload_ip}:8081/{nonce}/perf-probe | grep -Fx weft-perf-probe-ok',120)
+                        rm1_network['initial']['http_probe']=True
+                    except (RuntimeError,TimeoutError,ValueError):
+                        try:
+                            evidence=rm1_rndis_preflight_diagnostic(vm,f'http://{payload_ip}:8081/{nonce}/perf-probe')
+                        except (OSError,RuntimeError,TimeoutError,ValueError,KeyError) as exc:
+                            evidence={'status':'preflight-failed','diagnostic_error_class':type(exc).__name__}
+                        (out/'rm1-rndis-preflight-failure.json').write_text(json.dumps(evidence,indent=2)+'\n')
+                        raise
+                    checked(vm,'systemctl stop remarkable-enable-slumber.timer remarkable-enable-slumber.service 2>/dev/null || true; if test -w /sys/power/autosleep; then echo off > /sys/power/autosleep; fi')
+                    vm.wait_guest_command('systemctl is-active rm-sync.service && busctl --system status no.remarkable.sync >/dev/null',contains='active',timeout=120)
+                    rm1_owners['stock']=exact_owner(vm,'rm-sync.service','/usr/bin/rm-sync',RM1_SYNC)
+                    advertised=checked(vm,'busctl --system introspect no.remarkable.sync /Synchronizer '+STOCK_INTERFACE+" | awk '$1==\".execute\" && $2==\"method\" {print $3}'")
+                    if advertised!='(asasasbi)':raise ValueError('unexpected original advertised execute')
+                    checked(vm,'test -d '+LIBRARY+' && docs=$(find '+LIBRARY+" -name '*.metadata' -print) && test -z \"$docs\"")
+                elif a.transport=='usb':
                     vm.wait_guest(900)
                     vm.wait_guest_command('ip -4 addr show dev usb1 | grep -F "10.11.99.1/"',contains='10.11.99.1/',timeout=300)
                     if checked(vm,'cat /sys/class/udc/ci_hdrc.0/state; cat /sys/class/net/usb1/carrier').splitlines()!=['configured','1']:raise RuntimeError('native stock USB ECM not configured')
@@ -344,14 +472,23 @@ def main():
                     checked(vm,f'if command -v curl >/dev/null; then curl -fsS --max-time 240 {url} -o {WORK}/{local}; else wget -T 240 -q -O {WORK}/{local} {url}; fi',600)
                 checked(vm,f"printf '%s  {WORK}/rmsyncd\\n' {digest} | sha256sum -c - && chmod 700 {WORK}/rmsyncd && chmod 600 {WORK}/cloud.json")
                 checked(vm,f"printf '%s  {WORK}/relay-proxy\\n' {proxy_digest} | sha256sum -c - && chmod 700 {WORK}/relay-proxy")
-                dbus_profile=checked(vm,f'{WORK}/rmsyncd --check-dbus-profile').strip()
-                if dbus_profile not in ('weft-dbus-profile=current','weft-dbus-profile=legacy'):raise RuntimeError('unknown reviewed daemon D-Bus contract')
-                (out/'dbus-profile.json').write_text(json.dumps({'model':a.model,'firmware':a.firmware,'profile':dbus_profile},indent=2)+'\n')
+                if rm1:
+                    preflight=vm.guest_run(f'{WORK}/rmsyncd --check-dbus-profile',timeout=90)
+                    if preflight['returncode']!=0 or preflight['stdout'].strip()!=RM1_PROFILE:raise ValueError('expected exact metadata-drift preflight receipt')
+                    if exact_owner(vm,'rm-sync.service','/usr/bin/rm-sync',RM1_SYNC)!=rm1_owners['stock']:raise ValueError('stock owner changed before exclusion')
+                    dbus_profile=None
+                else:
+                    dbus_profile=checked(vm,f'{WORK}/rmsyncd --check-dbus-profile').strip()
+                    if dbus_profile not in ('weft-dbus-profile=current','weft-dbus-profile=legacy'):raise RuntimeError('unknown reviewed daemon D-Bus contract')
+                    (out/'dbus-profile.json').write_text(json.dumps({'model':a.model,'firmware':a.firmware,'profile':dbus_profile},indent=2)+'\n')
                 checked(vm,f'systemd-run --unit=weft-qemu-relay --property=Type=simple {WORK}/relay-proxy')
                 vm.wait_guest_command("grep -q '0100007F:1F90 .* 0A' /proc/net/tcp",timeout=300)
                 # Relay origin is accepted by production Weft unchanged: the
                 # loopback listener makes real WLAN TCP connections to QEMU.
                 checked(vm,'systemctl stop xochitl.service rm-sync.service && systemctl mask --runtime rm-sync.service',300)
+                if rm1:
+                    rm1_stock_excluded(vm)
+                    if vm.guest_run('busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetNameOwner s no.remarkable.sync',timeout=30)['returncode']==0:raise ValueError('stock D-Bus owner not excluded')
                 checked(vm,f'systemd-run --unit=weft-qemu-test --property=Type=simple {WORK}/rmsyncd --cloud-config {WORK}/cloud.json --port 18765 --sync-timings',180)
                 try:
                     vm.wait_guest_command('systemctl is-active weft-qemu-test.service && busctl --system status no.remarkable.sync >/dev/null',contains='active',timeout=300)
@@ -364,11 +501,19 @@ def main():
                     classes=[value for token,value in known.items() if token.lower() in diagnostic['stdout'].lower()]
                     (out/'startup-diagnostic.json').write_text(json.dumps({'state':lines,'error_classes':classes},indent=2)+'\n')
                     raise RuntimeError(f'actual receiver failed startup: {lines}, {classes}') from None
+                if rm1:
+                    rm1_stock_excluded(vm)
+                    rm1_owners['candidate']=exact_owner(vm,'weft-qemu-test.service',WORK+'/rmsyncd',digest)
+                    # Exact verified metadata receipt plus actual runtime owner; installer whitelist remains unchanged.
+                    dbus_profile=preflight['stdout'].strip()
+                    runtime_marker=checked(vm,"journalctl -b -u weft-qemu-test.service --no-pager -o cat | grep -Fx 'dbus: claimed no.remarkable.sync with CurrentMetadataDrift profile'")
+                    if runtime_marker!='dbus: claimed no.remarkable.sync with CurrentMetadataDrift profile':raise ValueError('exact candidate profile startup marker missing/ambiguous')
+                    (out/'dbus-profile.json').write_text(json.dumps({'model':a.model,'firmware':a.firmware,'profile':dbus_profile,'preflight_exit':0,'preflight_receipt':RM1_PROFILE,'runtime_marker':runtime_marker,'stock_advertised_execute':advertised,'original_sha256':RM1_PACKAGE,'original_rootfs_sha256':RM1_ROOT,'original_bootloader_sha256':RM1_BOOT,'stock_xochitl_sha256':RM1_XOCHITL,'stock_sync_sha256':RM1_SYNC,'owners':rm1_owners,'ordinary_unpaired':True,'stock_excluded':True},indent=2)+'\n')
                 match_monitor_started=False
                 if a.qt_wire_helper:
                     checked(vm,"test \"$(readlink /usr/lib/libQt6Core.so.6)\" = libQt6Core.so.6.8.2 && test \"$(readlink /usr/lib/libQt6DBus.so.6)\" = libQt6DBus.so.6.8.2")
                     start_match_monitor(vm);match_monitor_started=True
-                native.enable_synthetic(vm,ROOT/'ui-inspector'/('enable-qml-armv7.so' if a.model=='remarkable-2' else 'enable-qml.so'),query_helper=a.qt_wire_helper)
+                native.enable_synthetic(vm,ROOT/'ui-inspector'/('enable-qml-armv7.so' if a.model in ('remarkable-1','remarkable-2') else 'enable-qml.so'),query_helper=a.qt_wire_helper)
                 ctl=UIController(UartClient(vm),vm.tap,vm.drag)
                 is_editor=lambda snap:any(n['label']=='Primary pen' for n in snap['nodes'])
                 baseline=None
@@ -393,7 +538,7 @@ def main():
                         page=native.wait_ui(ctl,lambda snap:is_editor(snap) and not any(n['label']=='Writing tools and styles' for n in snap['nodes']),timeout=300,diagnostic=out/'native-tooltip-dismissed.json')
                     vm.tap(vm.width*1100//1620,vm.height*1400//2160)
                     time.sleep(3)
-                    if a.model=='remarkable-2':
+                    if a.model in ('remarkable-1','remarkable-2'):
                         # The original RM2 may leave the pencil palette open
                         # when the onboarding tooltip is dismissed. Verify
                         # normal canvas state via actual QML nodes before
@@ -419,6 +564,7 @@ def main():
                                 page=dismiss_tutorial(page)
                                 result={'controls':len(page['nodes'])}
                             elif op=='baseline':
+                                if rm1:raise ValueError('RM1 display fidelity not qualified; no visual claim')
                                 if a.model=='remarkable-2':
                                     native.wait_ui(ctl,lambda snap:is_editor(snap) and not any(n['type'].startswith(('FoldoutGridItem','FoldoutSectionHeader')) for n in snap['nodes']),timeout=120,diagnostic=out/'native-clean-baseline.json')
                                 baseline=scanout_roi(vm,'native-first-canvas.ppm',stable=a.model=='remarkable-2')
@@ -454,6 +600,14 @@ def main():
                                 raw=checked(vm,'cat /tmp/dot-lab-reload.log',120)
                                 from weft_perf_metrics import matching_signals
                                 signals=matching_signals(raw,path)
+                                if rm1:
+                                    # The durable file may become visible shortly before D-Bus
+                                    # notification. Wait for the actual exact signal, not a fixed delay.
+                                    deadline=time.monotonic()+60
+                                    while not signals and time.monotonic()<deadline:
+                                        time.sleep(1)
+                                        raw=checked(vm,'cat /tmp/dot-lab-reload.log',120)
+                                        signals=matching_signals(raw,path)
                                 result={'document_finished_count':sum('member=documentFinished' in line for line in raw.splitlines() if line.startswith('signal ')),'exact_relative_path_count':len(signals)}
                                 if match_monitor_started:
                                     checked(vm,'systemctl stop '+MATCH_UNIT+'.service',120);match_monitor_started=False
@@ -461,7 +615,11 @@ def main():
                                     (out/'xochitl-subscriber-after-reload.json').write_text(json.dumps(result['subscriber_after_reload'],indent=2)+'\n')
                                 if wire_monitor_started:
                                     try:
-                                        result['actual_weft_wire_headers']=stop_wire_monitor(vm,'dot-weft-wire','/tmp/dot-weft-wire.bin')
+                                        result['actual_weft_wire_headers']=stop_wire_monitor(vm,'dot-weft-wire','/tmp/dot-weft-wire.bin',include_peers=rm1)
+                                        if rm1:
+                                            rm1_stock_excluded(vm)
+                                            if exact_owner(vm,'weft-qemu-test.service',WORK+'/rmsyncd',digest)!=rm1_owners['candidate']:raise ValueError('candidate owner changed during native reload')
+                                            result['candidate_owner']=rm1_owners['candidate']['owner']
                                         journal=vm.guest_run("journalctl -b -u xochitl --no-pager -o cat | grep -Ei 'QDBus|signature|documentFinished|syncProgressChanged|Cannot connect|No such signal' | tail -80",timeout=90)['stdout']
                                         result['qt_warning_counts']={pattern:len(re.findall(pattern,journal,re.I)) for pattern in ('QDBus','signature','documentFinished','syncProgressChanged','Cannot connect','No such signal')}
                                     except (RuntimeError,TimeoutError,ValueError) as exc:result['wire_diagnostic_error']=type(exc).__name__
@@ -528,22 +686,25 @@ def main():
                                 closed=read_page(vm,path)
                                 page=open_notebook(cmd.get('label'),'native-offline-reopened.json')
                                 page=dismiss_tutorial(page)
-                                current=scanout_roi(vm,'native-reopened-canvas.ppm',stable=a.model=='remarkable-2')
-                                visual={'changed_pixels':sum(baseline[i:i+3]!=current[i:i+3] for i in range(0,len(current),3)) if baseline is not None else None,'sha256':hashlib.sha256(current).hexdigest(),'matches_open_roi':None if open_visual is None else current==open_visual,'open_to_reopened_changed_pixels':None if open_visual is None else sum(open_visual[i:i+3]!=current[i:i+3] for i in range(0,len(current),3))}
+                                current=None if rm1 else scanout_roi(vm,'native-reopened-canvas.ppm',stable=a.model=='remarkable-2')
+                                visual={'status':'not-measured','changed_pixels':None,'sha256':None,'matches_open_roi':None,'open_to_reopened_changed_pixels':None} if rm1 else {'changed_pixels':sum(baseline[i:i+3]!=current[i:i+3] for i in range(0,len(current),3)) if baseline is not None else None,'sha256':hashlib.sha256(current).hexdigest(),'matches_open_roi':None if open_visual is None else current==open_visual,'open_to_reopened_changed_pixels':None if open_visual is None else sum(open_visual[i:i+3]!=current[i:i+3] for i in range(0,len(current),3))}
                                 result={'closed':closed,'reopened':read_page(vm,path),'inventory':page_inventory(vm,path),'visual':visual}
                             elif op=='stroke':
                                 path=relative_page(cmd.get('relative'))
                                 page=native.wait_ui(ctl,is_editor,timeout=300,diagnostic=out/'native-before-stroke.json')
                                 page=dismiss_tutorial(page)
                                 before=read_page(vm,path)
-                                vm.set_pen(3072,0,0)
+                                if not rm1:vm.set_pen(3072,0,0)
                                 vm.drag([(x*vm.width//1620,1050*vm.height//2160) for x in range(700,1301,20)],pen=True,interval=.08)
                                 page=native.wait_ui(ctl,lambda snap:any(n['role']=='control' and n['label']=='Undo' and n['enabled'] for n in snap['nodes']),timeout=300,diagnostic=out/'native-after-stroke.json')
                                 after_draw=read_page(vm,path)
                                 close_notebook('native-after-close.json')
                                 result={'before':before,'after_draw':after_draw,'after_close':read_page(vm,path),'inventory':page_inventory(vm,path)}
                             elif op=='offline':
-                                if a.transport=='usb':
+                                if rm1:
+                                    vm.request('set_link',{'name':'rm1-rndis','up':False})
+                                    rm1_network['disconnected']=rm1_rndis_state(vm,False)
+                                elif a.transport=='usb':
                                     vm.request('set_link',{'name':'rm2-usb','up':False})
                                     vm.wait_guest_command('test "$(cat /sys/class/net/usb1/carrier)" = 0',timeout=180)
                                 elif a.model=='remarkable-2':
@@ -553,7 +714,13 @@ def main():
                                 result=True
                             elif op=='online':
                                 try:
-                                    if a.transport=='usb':
+                                    if rm1:
+                                        vm.request('set_link',{'name':'rm1-rndis','up':True})
+                                        rm1_network['reconnected']=rm1_rndis_state(vm,True)
+                                        checked(vm,f'wget -T 30 -q -O - http://{payload_ip}:8081/{nonce}/perf-probe | grep -Fx weft-perf-probe-ok',120)
+                                        rm1_network['reconnected']['http_probe']=True
+                                        (out/'rm1-rndis-evidence.json').write_text(json.dumps(rm1_network,indent=2)+'\n')
+                                    elif a.transport=='usb':
                                         vm.request('set_link',{'name':'rm2-usb','up':True})
                                         vm.wait_guest_command('test "$(cat /sys/class/net/usb1/carrier)" = 1 && ip -4 addr show dev usb1 | grep -F "10.11.99.1/"',timeout=300)
                                         checked(vm,'ping -I usb1 -c 3 -W 3 10.11.99.2',180)
@@ -583,6 +750,15 @@ def main():
                                 # wall/guest clock mixing, and no fixture mutation.
                                 if set(cmd)!={'op'}:raise ValueError('clock probe takes no arguments')
                                 result={'hostNowMs':time.monotonic_ns()/1e6}
+                            elif op=='rm1-current-execute-probe':
+                                if not rm1 or dbus_profile!=RM1_PROFILE:raise ValueError('exact RM1 current drift runtime only')
+                                rm1_stock_excluded(vm)
+                                before=exact_owner(vm,'weft-qemu-test.service',WORK+'/rmsyncd',digest)
+                                if before!=rm1_owners['candidate']:raise ValueError('candidate owner changed')
+                                result=rm1_candidate_execute_probe(vm,before['owner'])
+                                rm1_stock_excluded(vm)
+                                if exact_owner(vm,'weft-qemu-test.service',WORK+'/rmsyncd',digest)!=before:raise ValueError('candidate owner changed after execute')
+                                (out/'rm1-current-execute.json').write_text(json.dumps(result,indent=2)+'\n')
                             elif op=='legacy-execute-probe':
                                 if dbus_profile!='weft-dbus-profile=legacy':raise ValueError('Legacy execute only on actual Legacy profile')
                                 result=legacy_execute_probe(vm)

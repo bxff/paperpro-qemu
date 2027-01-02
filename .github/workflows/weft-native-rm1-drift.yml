@@ -1,0 +1,140 @@
+# Source-only draft. Substitute one exact reviewed candidate SHA before any publication.
+name: Native RM1 ordinary Weft signed qualification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/weft-native-rm1-drift.yml'
+      - 'ci/weft-native-bridge.py'
+      - 'ci/weft-native.e2e.ts'
+      - 'ci/native-sync-report.py'
+      - 'ci/native-ui-case.py'
+      - 'ci/stock-dbus-wire.py'
+permissions:
+  contents: read
+concurrency:
+  group: native-rm1-drift-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  WEFT_SHA: 720aadb1913616d928d989fd2c3346f5b2e11e5c
+jobs:
+  signed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify immutable reviewed candidate ref
+        run: |
+          set -euo pipefail
+          [[ "$WEFT_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@v4
+        with:
+          repository: bxff/weft
+          ref: ${{ env.WEFT_SHA }}
+          path: weft
+          persist-credentials: false
+      - name: Install build and filesystem tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ninja-build python3-venv pkg-config libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev libzstd-dev libcap-ng-dev libgnutls28-dev libgmp-dev binutils-arm-linux-gnueabihf e2fsprogs gdisk dosfstools cpio device-tree-compiler zstd curl
+      - name: Prepare exact pinned RM1 QEMU source and test metadata parsers
+        run: |
+          set -euo pipefail
+          git clone https://github.com/katadelos/eink-emulator.git repo
+          git -C repo checkout --detach a991abe423b6f01eb46abe8b36aa759d77ff5d56
+          git -C repo config submodule.qemu.url https://github.com/katadelos/qemu.git
+          git -C repo submodule update --init qemu
+          test "$(git -C repo/qemu rev-parse HEAD)" = 8e2b371ddf45231f499e320dff6cc53e16847952
+          for patch in cloud-lab-guest.patch rm2-runtime-timing.patch rm2-modern-getty.patch rm2-waveform-container.patch rm1-stock-getty-layout.patch; do
+            git -C repo apply --check "$PWD/$patch"
+            git -C repo apply "$PWD/$patch"
+          done
+          for patch in peripheral-models.patch rm2-models.patch rm2-input.patch rm1-rndis-host-protocol-draft.patch rm1-rndis-host-descriptor-draft.patch rm1-rndis-controller-draft.patch rm1-rndis-controller-hardening-draft.patch rm1-rndis-native-config2.patch; do
+            git -C repo/qemu apply --check "$PWD/$patch"
+            git -C repo/qemu apply "$PWD/$patch"
+          done
+          python3 -B -m unittest discover -s ci -p 'test*.py'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.97.1
+          targets: armv7-unknown-linux-musleabihf,wasm32-unknown-unknown
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.15.2
+      - name: Build exact ordinary ARMv7 candidate and source-only relay proxy
+        run: |
+          set -euo pipefail
+          test "$(git -C weft rev-parse HEAD)" = "$WEFT_SHA"
+          (cd weft/device && cargo +1.97.1 install --locked cargo-zigbuild --version 0.20.1 && cargo +1.97.1 zigbuild --locked --no-default-features --release --target armv7-unknown-linux-musleabihf)
+          mkdir "$RUNNER_TEMP/armv7"
+          cp weft/device/target/armv7-unknown-linux-musleabihf/release/rmsyncd "$RUNNER_TEMP/armv7/rmsyncd-armv7"
+          zig cc -target arm-linux-musleabihf -static -O2 -pthread -DLAB_RELAY_IP='"10.11.99.6"' ci/guest-loopback-relay.c -o "$RUNNER_TEMP/armv7/relay-proxy-armv7"
+          (cd "$RUNNER_TEMP/armv7"; for bin in rmsyncd-armv7 relay-proxy-armv7; do readelf -h "$bin" | grep -E 'Machine:.*ARM'; readelf -h "$bin" | grep -E 'hard-float ABI'; if readelf -l "$bin" | grep -q INTERP; then exit 1; fi; done; sha256sum rmsyncd-armv7 relay-proxy-armv7 > SHA256SUMS)
+      - name: Build source-only emulator and import exact official firmware
+        run: |
+          set -euo pipefail
+          sh ci/build-rm2-emulator.sh
+          mkdir -p ci-artifacts/rm1-weft
+          python3 -B ci/prepare-rm1-exact-abi-swu.py > ci-artifacts/rm1-weft/firmware.json
+          sh ui-inspector/build.sh armv7
+          (cd repo && ./eink create weft-ci-rm1 --model remarkable-1 --firmware 3.30.0.119)
+      - uses: ./weft/.github/actions/postgres
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.3
+      - name: Build exact browser and install Chromium
+        working-directory: weft
+        env:
+          PUBLIC_CLOUD_URL: ''
+          PUBLIC_CLERK_PUBLISHABLE_KEY: ''
+          PUBLIC_DOCS_URL: ''
+          PUBLIC_TLDRAW_LICENSE_KEY: ''
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$WEFT_SHA"
+          bun install --frozen-lockfile
+          (cd apps/web && bun run build)
+          bash scripts/install-ci-chromium.sh
+      - name: Actual signed native RM1, stock-owner exclusion, D-Bus and offline return
+        working-directory: weft
+        env:
+          PAPERPRO_REPO: ${{ github.workspace }}
+          PAPERPRO_TEST_ARTIFACTS: ${{ github.workspace }}/ci-artifacts/rm1-weft
+          PAPERPRO_TEST_MACHINE: weft-ci-rm1
+          PAPERPRO_TEST_MODEL: remarkable-1
+          PAPERPRO_TEST_FIRMWARE: 3.30.0.119
+          PAPERPRO_TEST_TRANSPORT: usb
+          PAPERPRO_TEST_BINARY: ${{ runner.temp }}/armv7/rmsyncd-armv7
+          PAPERPRO_TEST_RELAY_PROXY: ${{ runner.temp }}/armv7/relay-proxy-armv7
+          PAPERPRO_TEST_WIRE_PROBE: '1'
+        run: |
+          set -euo pipefail
+          (cd "$RUNNER_TEMP/armv7" && sha256sum -c SHA256SUMS)
+          cp ../ci/weft-native.e2e.ts e2e/paperpro-native.e2e.ts
+          cat > playwright.paperpro.config.ts <<'TS'
+          import { defineConfig } from '@playwright/test'
+          export default defineConfig({testDir:'e2e',testMatch:'paperpro-native.e2e.ts',workers:1,retries:0,use:{channel:'chromium'}})
+          TS
+          node node_modules/@playwright/test/cli.js test --config=playwright.paperpro.config.ts --reporter=list
+      - name: Validate metadata-only exact signed native gate
+        if: always()
+        run: |
+          set -euo pipefail
+          binary="$(sha256sum "$RUNNER_TEMP/armv7/rmsyncd-armv7" | cut -d' ' -f1)"
+          python3 -B ci/native-sync-report.py --artifacts ci-artifacts/rm1-weft --output ci-artifacts/rm1-weft/native-sync-report.json --model remarkable-1 --firmware 3.30.0.119 --weft "$WEFT_SHA" --binary "$binary" --transport usb --profile current-metadata-drift --wire-required
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sanitized-rm1-native-drift
+          path: |
+            ci-artifacts/rm1-weft/native-sync-report.json
+            ci-artifacts/rm1-weft/firmware.json
+            ci-artifacts/rm1-weft/guest/dbus-profile.json
+            ci-artifacts/rm1-weft/guest/startup-diagnostic.json
+            ci-artifacts/rm1-weft/guest/rm1-current-execute.json
+            ci-artifacts/rm1-weft/guest/rm1-rndis-evidence.json
+            ci-artifacts/rm1-weft/guest/rm1-rndis-preflight-failure.json
+          if-no-files-found: warn
+          retention-days: 7
