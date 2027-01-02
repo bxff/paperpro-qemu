@@ -9,6 +9,8 @@ on:
       - imx93-usb-bound-observation.patch
       - imx93-edma-bus-errors.patch
       - imx93-lcdif-dma-errors.patch
+      - imx93-move-frontlight.patch
+      - ci/run-imx93-native-frontlight.py
       - ci/run-imx93-native-digitizer.py
       - ci/build-imx93.sh
       - ci/test-imx93-source.sh
@@ -60,4 +62,14 @@ jobs:
         with:
           name: imx93-native-digitizer-sanitized
           path: native-digitizer-summary.json
+          if-no-files-found: warn
+
+      - name: Actual two exact original Move native frontlight gates
+        run: python3 ci/run-imx93-native-frontlight.py --qemu-tree repo-imx93 --output native-frontlight-summary.json
+      - name: Upload sanitized stock frontlight gate metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imx93-native-frontlight-sanitized
+          path: native-frontlight-summary.json
           if-no-files-found: warn

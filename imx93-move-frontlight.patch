@@ -1,0 +1,786 @@
+diff --git a/hw/arm/imx93-evk.c b/hw/arm/imx93-evk.c
+index bb8fd78..b16cd9b 100644
+--- a/hw/arm/imx93-evk.c
++++ b/hw/arm/imx93-evk.c
+@@ -49,6 +49,7 @@ struct Imx93EvkMachineState {
+     bool remarkable_wifi_ap;
+     bool remarkable_move_rev_d;
+     bool remarkable_usb_ecm;
++    bool remarkable_move_frontlight;
+     bool diagnostic_usdhc1_dma;
+ };
+ 
+@@ -148,6 +149,17 @@ static void imx93_remarkable_power_init(Imx93EvkMachineState *m,
+                          qdev_get_gpio_in_named(panel, "power", 0));
+     qdev_connect_gpio_out_named(panel, "power-good", 0,
+                               qdev_get_gpio_in(DEVICE(&s->gpio[3]), 18));
++    if (move && m->remarkable_move_frontlight) {
++        /* Exact earliest/current Move DT: LPI2C2 0x36, GPIO4.14
++         * active-high enable. This is the digital frontlight controller
++         * only, not analog illumination; Pure has no such DT node. */
++        dev = i2c_slave_new("aw99703", 0x36);
++        DeviceState *frontlight = DEVICE(dev);
++        object_property_add_child(OBJECT(m), "frontlight", OBJECT(frontlight));
++        i2c_slave_realize_and_unref(dev, s->lpi2c2.bus, &error_abort);
++        qdev_connect_gpio_out(DEVICE(&s->gpio[3]), 14,
++                             qdev_get_gpio_in_named(frontlight, "enable", 0));
++    }
+     if (move) {
+         /* Move also has EPD VDD=GPIO2.26 and XON=GPIO2.24. */
+         qdev_connect_gpio_out(DEVICE(&s->gpio[1]), 26,
+@@ -305,6 +317,16 @@ static void imx93_set_diagnostic_dma(Object *obj, bool value, Error **errp)
+     IMX93_EVK_MACHINE(obj)->diagnostic_usdhc1_dma = value;
+ }
+ 
++static bool imx93_get_move_frontlight(Object *obj, Error **errp)
++{
++    return IMX93_EVK_MACHINE(obj)->remarkable_move_frontlight;
++}
++
++static void imx93_set_move_frontlight(Object *obj, bool value, Error **errp)
++{
++    IMX93_EVK_MACHINE(obj)->remarkable_move_frontlight = value;
++}
++
+ static bool imx93_get_usb_ecm(Object *obj, Error **errp)
+ {
+     return IMX93_EVK_MACHINE(obj)->remarkable_usb_ecm;
+@@ -390,6 +412,11 @@ static void imx93_evk_init(MachineState *machine)
+         }
+     }
+ 
++    if (m->remarkable_move_frontlight &&
++        (!m->remarkable_power || strcmp(m->remarkable_power, "chiappa"))) {
++        error_report("remarkable-move-frontlight requires remarkable-power=chiappa");
++        exit(1);
++    }
+     if (m->remarkable_move_rev_d &&
+         (!m->remarkable_power || strcmp(m->remarkable_power, "chiappa"))) {
+         error_report("remarkable-move-rev-d requires remarkable-power=chiappa");
+@@ -491,6 +518,8 @@ static void imx93_evk_machine_instance_init(Object *obj)
+                             imx93_get_wifi_firmware, imx93_set_wifi_firmware);
+     object_property_add_bool(obj, "remarkable-move-rev-d",
+                              imx93_get_move_rev_d, imx93_set_move_rev_d);
++    object_property_add_bool(obj, "remarkable-move-frontlight",
++                             imx93_get_move_frontlight, imx93_set_move_frontlight);
+     object_property_add_bool(obj,"diagnostic-usdhc1-dma",
+                              imx93_get_diagnostic_dma,imx93_set_diagnostic_dma);
+     object_property_add_bool(obj,"remarkable-usb-ecm",
+diff --git a/hw/i2c/aw99703.c b/hw/i2c/aw99703.c
+new file mode 100644
+index 0000000..798414d
+--- /dev/null
++++ b/hw/i2c/aw99703.c
+@@ -0,0 +1,181 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++/*
++ * Awinic AW99703 frontlight register interface.
++ *
++ * Prosecco U-Boot probes register 0 for ID 3 and programs the 11-bit
++ * brightness through registers 6/7. The register defaults and writable
++ * fields follow AW99703 datasheet V1.6, pp. 28-33:
++ * https://doc.awinic.com/doc/202403/4635fa96-003b-4dd8-ad18-b47173a9429f.pdf
++ * LED current, boost conversion and physical fault conditions are not modeled.
++ */
++#include "qemu/osdep.h"
++#include "hw/i2c/aw99703.h"
++#include "migration/vmstate.h"
++#include "qemu/module.h"
++#include "qemu/timer.h"
++#include "qapi/visitor.h"
++
++#define AW99703_REG_COUNT 0x10
++#define AW99703_SFTRST 0x01
++#define AW99703_RESET_TIME_NS (2 * SCALE_MS)
++#define AW99703_STARTUP_TIME_NS (250 * SCALE_US)
++
++struct AW99703State {
++    I2CSlave parent_obj;
++    uint8_t regs[AW99703_REG_COUNT];
++    uint8_t pointer;
++    bool expect_pointer;
++    bool enabled;
++    int64_t ready_ns;
++};
++
++static const uint8_t aw99703_defaults[AW99703_REG_COUNT] = {
++    0x03, 0x00, 0x00, 0x9f, 0x2e, 0x00, 0x07, 0xff,
++    0x93, 0x44, 0x00, 0x58, 0x80, 0x10, 0x00, 0x00,
++};
++
++static const uint8_t aw99703_writable[AW99703_REG_COUNT] = {
++    0x00, 0x01, 0x17, 0xff, 0xff, 0xf8, 0x07, 0xff,
++    0xff, 0xff, 0x7f, 0xff, 0xff, 0xff, 0x00, 0x00,
++};
++
++static void aw99703_reset(DeviceState *dev)
++{
++    AW99703State *s = AW99703(dev);
++
++    memcpy(s->regs, aw99703_defaults, sizeof(s->regs));
++    s->pointer = 0;
++    s->expect_pointer = true;
++    s->enabled = false;
++    s->ready_ns = 0;
++}
++
++static void aw99703_enable(void *opaque, int line, int level)
++{
++    AW99703State *s = opaque;
++
++    if (s->enabled == !!level) {
++        return;
++    }
++    if (!level) {
++        aw99703_reset(DEVICE(s));
++    } else {
++        s->enabled = true;
++        s->ready_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) +
++                      AW99703_STARTUP_TIME_NS;
++    }
++}
++
++static int aw99703_send(I2CSlave *i2c, uint8_t data)
++{
++    AW99703State *s = AW99703(i2c);
++    uint8_t reg, mask;
++
++    if (!s->enabled || qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) < s->ready_ns) {
++        return -1;
++    }
++    if (s->expect_pointer) {
++        if (data >= AW99703_REG_COUNT) {
++            return -1;
++        }
++        s->pointer = data;
++        s->expect_pointer = false;
++        return 0;
++    }
++    reg = s->pointer++;
++    if (reg >= AW99703_REG_COUNT) {
++        return -1;
++    }
++    if (reg == AW99703_SFTRST && (data & 1)) {
++        memcpy(s->regs, aw99703_defaults, sizeof(s->regs));
++        s->ready_ns = qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) +
++                      AW99703_RESET_TIME_NS;
++        return 0;
++    }
++    mask = aw99703_writable[reg];
++    s->regs[reg] = (s->regs[reg] & ~mask) | (data & mask);
++    return 0;
++}
++
++static uint8_t aw99703_recv(I2CSlave *i2c)
++{
++    AW99703State *s = AW99703(i2c);
++    unsigned reg = s->pointer++;
++
++    return reg < AW99703_REG_COUNT ? s->regs[reg] : 0xff;
++}
++
++static int aw99703_event(I2CSlave *i2c, enum i2c_event event)
++{
++    AW99703State *s = AW99703(i2c);
++
++    if (event == I2C_START_SEND || event == I2C_START_RECV) {
++        if (!s->enabled || qemu_clock_get_ns(QEMU_CLOCK_VIRTUAL) < s->ready_ns) {
++            return -1;
++        }
++        if (event == I2C_START_SEND) {
++            s->expect_pointer = true;
++        }
++    }
++    return 0;
++}
++
++static const VMStateDescription aw99703_vmstate = {
++    .name = TYPE_AW99703,
++    .version_id = 1,
++    .minimum_version_id = 1,
++    .fields = (const VMStateField[]) {
++        VMSTATE_I2C_SLAVE(parent_obj, AW99703State),
++        VMSTATE_UINT8_ARRAY(regs, AW99703State, AW99703_REG_COUNT),
++        VMSTATE_UINT8(pointer, AW99703State),
++        VMSTATE_BOOL(expect_pointer, AW99703State),
++        VMSTATE_BOOL(enabled, AW99703State),
++        VMSTATE_INT64(ready_ns, AW99703State),
++        VMSTATE_END_OF_LIST()
++    },
++};
++
++static void aw99703_class_init(ObjectClass *oc, const void *data)
++{
++    DeviceClass *dc = DEVICE_CLASS(oc);
++    I2CSlaveClass *sc = I2C_SLAVE_CLASS(oc);
++
++    dc->desc = "Awinic AW99703 frontlight controller";
++    device_class_set_legacy_reset(dc, aw99703_reset);
++    dc->vmsd = &aw99703_vmstate;
++    sc->send = aw99703_send;
++    sc->recv = aw99703_recv;
++    sc->event = aw99703_event;
++}
++
++/* Read actual programmed register state; not an optical brightness estimate. */
++static void aw99703_get_brightness(Object *obj,Visitor *v,const char *name,void *opaque,Error **errp)
++{
++    AW99703State *s=AW99703(obj);
++    int32_t value=(s->regs[6]&7)|(s->regs[7]<<3);
++    visit_type_int32(v,name,&value,errp);
++}
++static bool aw99703_get_enabled(Object *obj,Error **errp)
++{
++    return AW99703(obj)->enabled;
++}
++static void aw99703_init(Object *obj)
++{
++    qdev_init_gpio_in_named(DEVICE(obj), aw99703_enable, "enable", 1);
++    object_property_add(obj,"brightness-code","int32",aw99703_get_brightness,NULL,NULL,NULL);
++    object_property_add_bool(obj,"gpio-enabled",aw99703_get_enabled,NULL);
++}
++
++static const TypeInfo aw99703_info = {
++    .name = TYPE_AW99703,
++    .parent = TYPE_I2C_SLAVE,
++    .instance_size = sizeof(AW99703State),
++    .instance_init = aw99703_init,
++    .class_init = aw99703_class_init,
++};
++
++static void aw99703_register_types(void)
++{
++    type_register_static(&aw99703_info);
++}
++type_init(aw99703_register_types)
+diff --git a/hw/i2c/meson.build b/hw/i2c/meson.build
+index ce60117..25f7249 100644
+--- a/hw/i2c/meson.build
++++ b/hw/i2c/meson.build
+@@ -19,6 +19,7 @@ i2c_ss.add(when: 'CONFIG_PCA954X', if_true: files('i2c_mux_pca954x.c'))
+ i2c_ss.add(when: 'CONFIG_PMBUS', if_true: files('pmbus_device.c'))
+ i2c_ss.add(when: 'CONFIG_BCM2835_I2C', if_true: files('bcm2835_i2c.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('imx_lpi2c.c', 'max77818.c', 'remarkable-imx93-power.c', 'ctn730-rm.c', 'fusb303b.c'))
++i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('aw99703.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('imx93_i2c_regdev.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('mt9m114.c'))
+ i2c_ss.add(when: 'CONFIG_IMX_LPI2C', if_true: files('ov5640.c'))
+diff --git a/include/hw/i2c/aw99703.h b/include/hw/i2c/aw99703.h
+new file mode 100644
+index 0000000..6297c1c
+--- /dev/null
++++ b/include/hw/i2c/aw99703.h
+@@ -0,0 +1,10 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef HW_I2C_AW99703_H
++#define HW_I2C_AW99703_H
++
++#include "hw/i2c/i2c.h"
++
++#define TYPE_AW99703 "aw99703"
++OBJECT_DECLARE_SIMPLE_TYPE(AW99703State, AW99703)
++
++#endif
+diff --git a/tests/functional/aarch64/imx93_move_aw99703_qtest.py b/tests/functional/aarch64/imx93_move_aw99703_qtest.py
+new file mode 100644
+index 0000000..e4a99ab
+--- /dev/null
++++ b/tests/functional/aarch64/imx93_move_aw99703_qtest.py
+@@ -0,0 +1,185 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Prepared UNRUN Move-only AW99703 GPIO and actual LPI2C register Qtest."""
++import argparse
++import json
++import pathlib
++import socket
++import subprocess
++import tempfile
++import time
++
++LPI2C1 = 0x44340000
++LPI2C2 = 0x44350000
++GPIO4 = 0x43830000
++ENABLE = 1 << 14
++NACK = 1 << 10
++PATH = "/machine/frontlight"
++MODEL = "imx93-11x11-evk"
++
++
++def command_line(binary, profile):
++    return [binary, '-M', profile, '-m', '128M', '-accel', 'qtest',
++            '-nic', 'none', '-display', 'none', '-monitor', 'none',
++            '-serial', 'none', '-qtest', 'stdio', '-qtest-log', '/dev/null']
++
++
++def check(binary, profile, enabled):
++    with tempfile.TemporaryDirectory(prefix='imx93-aw99703-') as temp:
++        qmp = str(pathlib.Path(temp) / 'qmp.sock')
++        p = subprocess.Popen(command_line(binary, profile) +
++                             ['-qmp', f'unix:{qmp},server=on,wait=off'],
++                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
++                             stderr=subprocess.DEVNULL, text=True, bufsize=1)
++        def qt(cmd):
++            p.stdin.write(cmd + '\n')
++            p.stdin.flush()
++            while True:
++                r = p.stdout.readline().split()
++                assert r, (cmd, p.poll())
++                if r[0] == 'IRQ':
++                    continue
++                assert r[0] == 'OK', (cmd, r)
++                return int(r[1], 0) if len(r) > 1 else 0
++
++        def wr(address, value):
++            qt(f'writel {address:#x} {value:#x}')
++
++        def rd(address):
++            return qt(f'readl {address:#x}')
++
++        def step(ns):
++            qt(f'clock_step {ns}')
++
++        def cmd(bus, cmd, val=0):
++            wr(bus + 0x60, cmd << 8 | val)
++
++        def start(bus, addr, read=False, ack=True):
++            wr(bus + 0x14, 0x600)
++            cmd(bus, 4, addr << 1 | read)
++            assert bool(rd(bus+0x14) & NACK) is not ack
++
++        def probe(ack):
++            start(LPI2C2, 0x36, ack=ack)
++            cmd(LPI2C2, 2)
++
++        def get(reg, n=1, bus=LPI2C2):
++            start(bus, 0x36)
++            cmd(bus, 0, reg)
++            start(bus, 0x36, read=True)
++            cmd(bus, 1, n-1)
++            data = [rd(bus + 0x70) & 0xff for _ in range(n)]
++            cmd(bus, 2)
++            return data
++
++        def put(reg, data):
++            start(LPI2C2, 0x36)
++            cmd(LPI2C2, 0, reg)
++            for val in data:
++                cmd(LPI2C2, 0, val)
++            cmd(LPI2C2, 2)
++
++        try:
++            for _ in range(100):
++                if pathlib.Path(qmp).exists():
++                    break
++                time.sleep(.01)
++            with socket.socket(socket.AF_UNIX) as sock:
++                sock.settimeout(5)
++                sock.connect(qmp)
++                f = sock.makefile('rwb', buffering=0)
++                f.readline()
++                def rpc(command, args=None, allow_error=False):
++                    req = {'execute':command}
++                    if args:
++                        req['arguments'] = args
++                    f.write(json.dumps(req).encode()+b'\r\n')
++                    while True:
++                        r = json.loads(f.readline())
++                        if 'event' in r:
++                            continue
++                        if allow_error:
++                            return r
++                        assert 'return' in r, r
++                        return r['return']
++
++                def prop(name):
++                    return rpc('qom-get', {'path':PATH, 'property':name})
++
++                rpc('qmp_capabilities')
++                assert rpc('qom-get', {'path':'/machine',
++                                       'property':'remarkable-move-frontlight'}) is enabled
++                wr(LPI2C2 + 0x10, 1)
++                wr(GPIO4 + 0x54, ENABLE)
++                wr(GPIO4 + 0x48, ENABLE)
++                probe(False)
++                if not enabled:
++                    assert 'error' in rpc('qom-get', {'path':PATH,
++                                            'property':'gpio-enabled'}, True)
++                    wr(GPIO4 + 0x44, ENABLE)
++                    step(1_000_000)
++                    probe(False)
++                    print(f'PASS absent AW99703 profile {profile}')
++                    return
++
++                # Real board GPIO4.14, not QMP-forced device enable.
++                assert prop('gpio-enabled') is False
++                wr(GPIO4 + 0x44, ENABLE)
++                assert prop('gpio-enabled') is True
++                probe(False)  # below documented 250 us startup
++                step(300_000)
++                assert get(0) == [3]
++                assert get(6, 2) == [7, 255]
++                assert prop('brightness-code') == 2047
++                put(0, [0xff])
++                assert get(0) == [3]  # immutable ID
++                put(6, [0xfb, 64])
++                assert get(6, 2) == [3, 64]
++                assert prop('brightness-code') == 515
++                put(1, [1])  # actual software reset and startup delay
++                probe(False)
++                step(2_100_000)
++                assert get(0) == [3] and get(6, 2) == [7, 255]
++                assert prop('brightness-code') == 2047
++                put(6, [0, 0])
++                assert prop('brightness-code') == 0
++                # Same 7-bit address on the other bus is the stock gauge,
++                # not an accidentally aliased AW99703.
++                wr(LPI2C1+0x10, 1)
++                assert get(6, 2, LPI2C1) == [0, 85]
++                wr(GPIO4 + 0x48, ENABLE)
++                assert prop('gpio-enabled') is False
++                probe(False)
++                wr(GPIO4 + 0x44, ENABLE)
++                probe(False)
++                step(300_000)
++                assert get(0) == [3] and prop('brightness-code') == 2047
++                put(6, [0, 0])
++                assert prop('brightness-code') == 0
++                print(f'PASS real Move GPIO/LPI2C2 ID, brightness, reset, NACK, recovery {profile}')
++        finally:
++            p.terminate()
++            p.wait(timeout=5)
++
++
++def check_wrong_profile(binary, profile):
++    # Explicit option must fail closed on unsupported or generic board; no
++    # accidental attachment to Pure. Launch with closed stdin, bounded time.
++    result = subprocess.run(command_line(binary, profile), input='',
++                            text=True, capture_output=True, timeout=10)
++    assert result.returncode != 0
++    assert 'remarkable-move-frontlight requires remarkable-power=chiappa' in result.stderr
++    print(f'PASS invalid profile rejected {profile}')
++
++
++if __name__ == '__main__':
++    p = argparse.ArgumentParser()
++    p.add_argument('qemu')
++    b = p.parse_args().qemu
++    check(b, MODEL, False)
++    check(b, MODEL + ',remarkable-power=chiappa', False)
++    check(b, MODEL + ',remarkable-power=tatsu', False)
++    check(b, MODEL + ',remarkable-power=chiappa,remarkable-move-frontlight=on', True)
++    check(b, MODEL + ',remarkable-power=chiappa,remarkable-move-rev-d=on,remarkable-move-frontlight=on', True)
++    check_wrong_profile(b, MODEL + ',remarkable-move-frontlight=on')
++    check_wrong_profile(b, MODEL + ',remarkable-power=tatsu,remarkable-move-frontlight=on')
+diff --git a/tests/guest/evidence/imx93-move-aw99703-diagnostic-2027-01-02.json b/tests/guest/evidence/imx93-move-aw99703-diagnostic-2027-01-02.json
+new file mode 100644
+index 0000000..2274318
+--- /dev/null
++++ b/tests/guest/evidence/imx93-move-aw99703-diagnostic-2027-01-02.json
+@@ -0,0 +1,25 @@
++{
++  "source_commit": "a6d305ca77034a72b1d1c0e95e5599160ce1bbc4",
++  "native_incremental_build_exit": 0,
++  "synthetic_qtest_exit": 0,
++  "qtest_profiles_passed": 7,
++  "results": [
++    "PASS absent AW99703 profile imx93-11x11-evk",
++    "PASS absent AW99703 profile imx93-11x11-evk,remarkable-power=chiappa",
++    "PASS absent AW99703 profile imx93-11x11-evk,remarkable-power=tatsu",
++    "PASS real Move GPIO/LPI2C2 ID, brightness, reset, NACK, recovery imx93-11x11-evk,remarkable-power=chiappa,remarkable-move-frontlight=on",
++    "PASS real Move GPIO/LPI2C2 ID, brightness, reset, NACK, recovery imx93-11x11-evk,remarkable-power=chiappa,remarkable-move-rev-d=on,remarkable-move-frontlight=on",
++    "PASS invalid profile rejected imx93-11x11-evk,remarkable-move-frontlight=on",
++    "PASS invalid profile rejected imx93-11x11-evk,remarkable-power=tatsu,remarkable-move-frontlight=on"
++  ],
++  "coverage": "actual GPIO4.14 and LPI2C2 I2C, early/disabled NACK, immutable ID3, 11-bit brightness, reset, recovery, independent gauge; no default/Pure AW99703; explicit wrong profile fails closed",
++  "scope": "synthetic board/profile hardware register test only; original stock kernel driver gate pending; no analog illumination, real tablet, proprietary firmware or security claim",
++  "sha256": {
++    "qualified_binary": "af58a06cb4c4c5e41b3d921967a010eb77531a92bc46a37d83cab131be051478",
++    "build_log": "a90ddc291e2af7e2e5152a5ad1153dc1b28ad20cf5863650c43c2a3d9c0d80ae",
++    "qtest_log": "04b699c17870090350e082c897c57390c4fbd9fe1aefab699d3484923bdca89e",
++    "test_script": "7e07f00483254c3dc38b06096f3bd5a77e9cdbf722ae1119f293dfe8781e8311",
++    "aw99703_source": "e240de10227e5dc4064537435024dd715c1698f8b2a03b1570e103fff5a28764",
++    "aw99703_header": "d334f3cdf6dd4248d029071ac13dadfc3ae985a76f58ec9adc90d86195e79af2"
++  }
++}
+diff --git a/tests/guest/evidence/imx93-stock-frontlight-representatives-2027-01-02.json b/tests/guest/evidence/imx93-stock-frontlight-representatives-2027-01-02.json
+new file mode 100644
+index 0000000..1ea8cde
+--- /dev/null
++++ b/tests/guest/evidence/imx93-stock-frontlight-representatives-2027-01-02.json
+@@ -0,0 +1,121 @@
++{
++  "scope": "two exact original Move stock direct-root AW99703 driver and digital register qualification; no stock authenticated boot, Xochitl or physical illumination claim",
++  "hardware_source_commit": "a6d305ca77034a72b1d1c0e95e5599160ce1bbc4",
++  "qemu_sha256": "af58a06cb4c4c5e41b3d921967a010eb77531a92bc46a37d83cab131be051478",
++  "runner_sha256": "3ecf6d35039003999a99f8fa96d42687ef88c75b5d83f4a134830c23e5a6f53e",
++  "actual_exit_codes": [
++    0,
++    0
++  ],
++  "actual_cases_passed": 2,
++  "cases": [
++    {
++      "scope": "exact original Move direct-root AW99703 driver and digital register parity; no physical output or authenticated boot",
++      "board": "chiappa",
++      "version": "3.29.1.0",
++      "original_swu_sha256": "ce3b42e6178dc26fe5658c505aa97b54c062fe30597be26661c01ecd803e62df",
++      "original_root_sha256": "ac7c44acec3a2af2d6c3187afc8347a50b6eea654fef45faea474c27009df7c7",
++      "kernel_sha256": "4d36808351dae2654ba04d052e3a1b6aa1ac6c0216124dbc2dda070e128ae641",
++      "dtb_sha256": "0d8d89e461226962edefb46756ed7946c3d9c3baf8013b15ce3206b4c6156f70",
++      "qemu_sha256": "af58a06cb4c4c5e41b3d921967a010eb77531a92bc46a37d83cab131be051478",
++      "stock_frontlight": "pass-exact-stock-diagnostic",
++      "register_observations": [
++        {
++          "stage": "probe",
++          "gpio_enabled": true,
++          "brightness_code": 0
++        },
++        {
++          "stage": "write-1",
++          "gpio_enabled": true,
++          "brightness_code": 1
++        },
++        {
++          "stage": "write-515",
++          "gpio_enabled": true,
++          "brightness_code": 515
++        },
++        {
++          "stage": "write-1023",
++          "gpio_enabled": true,
++          "brightness_code": 1023
++        },
++        {
++          "stage": "write-0",
++          "gpio_enabled": true,
++          "brightness_code": 0
++        },
++        {
++          "stage": "unbind",
++          "gpio_enabled": false,
++          "brightness_code": 2047
++        },
++        {
++          "stage": "rebind-restored",
++          "gpio_enabled": true,
++          "brightness_code": 0
++        }
++      ],
++      "stock_driver": "aw99703-bl",
++      "max_brightness": 2047,
++      "original_brightness": 0,
++      "initial_probe_count": 1,
++      "reprobe_count": 2,
++      "raw_native_log_sha256": "df0296ac0a88fd3bdb0dab67384f6c80e04004a70692ed9cd81c2495dee79ee3"
++    },
++    {
++      "scope": "exact original Move direct-root AW99703 driver and digital register parity; no physical output or authenticated boot",
++      "board": "chiappa",
++      "version": "3.22.0.65",
++      "original_swu_sha256": "b494b36e6c1749bbe205ef26f2cea31728f6fe82aa5abf5057e37a09ec326ffa",
++      "original_root_sha256": "a0141c0ede8f89e9d76f4ab60663735724bbea8c2e9e407810a973476350c003",
++      "kernel_sha256": "4e7c0aa2f33a4a0f29c55d3d480f56b85abb1cf58cf2fa71699e04d9776762db",
++      "dtb_sha256": "c0e821189d7431e75a68be2abd70989aa29ab018449e710c9d856e8341713da2",
++      "qemu_sha256": "af58a06cb4c4c5e41b3d921967a010eb77531a92bc46a37d83cab131be051478",
++      "stock_frontlight": "pass-exact-stock-diagnostic",
++      "register_observations": [
++        {
++          "stage": "probe",
++          "gpio_enabled": true,
++          "brightness_code": 0
++        },
++        {
++          "stage": "write-1",
++          "gpio_enabled": true,
++          "brightness_code": 1
++        },
++        {
++          "stage": "write-515",
++          "gpio_enabled": true,
++          "brightness_code": 515
++        },
++        {
++          "stage": "write-1023",
++          "gpio_enabled": true,
++          "brightness_code": 1023
++        },
++        {
++          "stage": "write-0",
++          "gpio_enabled": true,
++          "brightness_code": 0
++        },
++        {
++          "stage": "unbind",
++          "gpio_enabled": false,
++          "brightness_code": 2047
++        },
++        {
++          "stage": "rebind-restored",
++          "gpio_enabled": true,
++          "brightness_code": 0
++        }
++      ],
++      "stock_driver": "aw99703-bl",
++      "max_brightness": 2047,
++      "original_brightness": 0,
++      "initial_probe_count": 1,
++      "reprobe_count": 2,
++      "raw_native_log_sha256": "6f9e0cd841ea490fe93264f07f20151d537ec329f8e0e234d68ad0d7aa12de03"
++    }
++  ]
++}
+diff --git a/tests/guest/run-imx93-stock-frontlight.py b/tests/guest/run-imx93-stock-frontlight.py
+new file mode 100644
+index 0000000..df97693
+--- /dev/null
++++ b/tests/guest/run-imx93-stock-frontlight.py
+@@ -0,0 +1,148 @@
++#!/usr/bin/env python3
++# SPDX-License-Identifier: GPL-2.0-or-later
++"""Original Move native AW99703 stock driver sysfs/register diagnostic."""
++import argparse
++import hashlib
++import json
++import os
++from pathlib import Path
++import re
++import runpy
++import select
++import subprocess
++import tempfile
++import time
++
++BASE = Path(__file__).resolve().parent
++rpc = runpy.run_path(str(BASE / "run-imx93-stock-usb-ecm.py"))["qmp"]
++verify = runpy.run_path(str(BASE / "qualify-imx93-case.py"))["verify_prepared"]
++
++
++def run(a):
++    a.output.mkdir(mode=0o700, exist_ok=False)
++    identity = verify(a, a.fixture)
++    if identity["board"] != "chiappa":
++        raise ValueError("Move original required")
++    qemu_hash = hashlib.file_digest(a.qemu.open("rb"), "sha256").hexdigest()
++    if qemu_hash != a.qemu_sha256:
++        raise ValueError("qualified QEMU binary hash mismatch")
++    r = {"scope":"exact original Move direct-root AW99703 driver and digital register parity; no physical output or authenticated boot",
++         "board":identity["board"],"version":identity["version"],
++         "original_swu_sha256":identity["original_swu_sha256"],
++         "original_root_sha256":identity["original_root"]["sha256"],
++         "kernel_sha256":identity["kernel_sha256"],"dtb_sha256":identity["dtb_sha256"],
++         "qemu_sha256":qemu_hash,"stock_frontlight":"not-proven",
++         "register_observations":[]}
++    raw = bytearray()
++    with tempfile.TemporaryDirectory(prefix="imx93-frontlight-native-") as temp:
++        qmp = str(Path(temp) / "qmp.sock")
++        profile = "imx93-11x11-evk,remarkable-power=chiappa,remarkable-move-frontlight=on"
++        if a.move_rev_d:
++            profile += ",remarkable-move-rev-d=on"
++        if (a.fixture / "nfc.private").is_file():
++            profile += ",remarkable-nfc-firmware=" + str((a.fixture / "nfc.private").resolve())
++        guest = subprocess.Popen([str(a.qemu.resolve()), "-M", profile, "-m", "1G",
++            "-accel","tcg,thread=single","-nic","none","-display","none",
++            "-monitor","none","-serial","null","-serial","stdio","-snapshot","-no-reboot",
++            "-qmp",f"unix:{qmp},server=on,wait=off",
++            "-drive",f"if=none,id=card,file={(a.fixture/'direct-card.img').resolve()},format=raw",
++            "-device","emmc,bus=/usdhc1/sd-bus,drive=card",
++            "-kernel",str((a.fixture/"kernel.img").resolve()),
++            "-dtb",str((a.fixture/"stock.dtb").resolve()),
++            "-append","earlycon=lpuart32,mmio32,0x44390010 console=ttyLP1,115200 cpuidle.off=1 root=/dev/mmcblk0 rootwait ro init=/bin/sh"],
++            stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
++        deadline = time.monotonic() + a.timeout
++        try:
++            def wait(predicate):
++                while time.monotonic() < deadline:
++                    if predicate():
++                        return
++                    if not select.select([guest.stdout], [], [], .25)[0]:
++                        continue
++                    data = os.read(guest.stdout.fileno(),65536)
++                    if not data:
++                        break
++                    raw.extend(data)
++                    with (a.output/"guest.live.log").open("ab") as f:
++                        f.write(data)
++                if not predicate():
++                    raise RuntimeError("native frontlight gate timed out or guest exited")
++
++            def send(cmd):
++                guest.stdin.write((cmd+"\n").encode())
++                guest.stdin.flush()
++
++            def marker(name, payload_regex):
++                pattern = re.compile(b"\r\n"+name.encode()+b"="+payload_regex+b"\r\n")
++                wait(lambda: bool(pattern.search(raw)))
++                match = pattern.search(raw)
++                return match.groups()
++
++            def model_state(label, expected_enable, expected_code):
++                prop = lambda name: rpc(qmp,"qom-get",
++                    {"path":"/machine/frontlight","property":name})
++                enabled, code = prop("gpio-enabled"), prop("brightness-code")
++                r["register_observations"].append(dict(stage=label,gpio_enabled=enabled,brightness_code=code))
++                if enabled is not expected_enable or code != expected_code:
++                    raise RuntimeError("native driver register parity failed: "+label)
++
++            wait(lambda: bool(re.search(rb"(?:^|[\r\n])(?:(?:sh|bash)-[0-9]+\.[0-9]+# |/ # )",raw)))
++            send("mount -t proc proc /proc; mount -t sysfs sysfs /sys; "
++                 "modprobe aw99703_bl 2>/dev/null || true; "
++                 "b=/sys/class/backlight/rm_frontlight; d=/sys/bus/i2c/devices/1-0036; "
++                 "for i in $(seq 1 12); do test -e \"$b/brightness\" && break; sleep 1; done; "
++                 "printf 'FRONTLIGHT_READY=%s|%s|%s|%s\\n' \"$(basename \"$(readlink \"$d/driver\")\")\" "
++                 "\"$(cat \"$b/max_brightness\")\" \"$(cat \"$b/brightness\")\" "
++                 "\"$(dmesg | grep -c 'registering aw99703-bl with id 3')\"")
++            driver,maxb,original,probes=marker("FRONTLIGHT_READY",rb"([^|\r\n]*)\|([0-9]+)\|([0-9]+)\|([0-9]+)")
++            if driver != b"aw99703-bl" or int(maxb) != 2047 or int(original) != 0 or int(probes) < 1:
++                raise RuntimeError("original stock driver/ID/default brightness gate failed")
++            r.update(stock_driver=driver.decode(),max_brightness=int(maxb),original_brightness=int(original),initial_probe_count=int(probes))
++            model_state("probe",True,int(original))
++
++            for n in (1,515,1023,0):
++                send(f"printf '%s' {n} > \"$b/brightness\" && printf 'FRONTLIGHT_WRITE_{n}=%s\\n' \"$(cat \"$b/brightness\")\"")
++                (observed,) = marker(f"FRONTLIGHT_WRITE_{n}",rb"([0-9]+)")
++                if int(observed)!=n:
++                    raise RuntimeError("stock brightness write readback mismatch")
++                model_state(f"write-{n}",True,n)
++
++            # Real stock remove() powers GPIO low; no direct QOM writes.
++            send("printf '%s' 1-0036 > /sys/bus/i2c/drivers/aw99703-bl/unbind && "
++                 "test ! -e \"$b\" && test ! -e \"$d/driver\" && echo FRONTLIGHT_UNBOUND=1")
++            marker("FRONTLIGHT_UNBOUND",rb"(1)")
++            # Existing chip model resets brightness registers on HWEN low;
++            # prove actual register reset, not a physical emitted brightness.
++            model_state("unbind",False,2047)
++            send("printf '%s' 1-0036 > /sys/bus/i2c/drivers/aw99703-bl/bind && "
++                 "printf 'FRONTLIGHT_REBOUND=%s|%s|%s|%s\\n' \"$(basename \"$(readlink \"$d/driver\")\")\" "
++                 "\"$(cat \"$b/max_brightness\")\" \"$(cat \"$b/brightness\")\" "
++                 "\"$(dmesg | grep -c 'registering aw99703-bl with id 3')\"")
++            d2,m2,b2,p2 = marker("FRONTLIGHT_REBOUND",rb"([^|\r\n]*)\|([0-9]+)\|([0-9]+)\|([0-9]+)")
++            if d2!=driver or int(m2)!=2047 or int(b2)!=int(original) or int(p2)<=int(probes):
++                raise RuntimeError("stock frontlight reprobe/default recovery failed")
++            model_state("rebind-restored",True,int(original))
++            r["reprobe_count"]=int(p2)
++            r["stock_frontlight"]="pass-exact-stock-diagnostic"
++        finally:
++            if guest.poll() is None:
++                guest.terminate()
++                try:
++                    guest.wait(timeout=5)
++                except subprocess.TimeoutExpired:
++                    guest.kill()
++                    guest.wait(timeout=5)
++            (a.output/"guest.log").write_bytes(raw)
++            (a.output/"result.json").write_text(json.dumps(r,indent=2)+"\n")
++    print(json.dumps(r))
++
++
++if __name__=="__main__":
++    p=argparse.ArgumentParser(description=__doc__)
++    for n in ("archive-root","fixture","qemu","output"):
++        p.add_argument("--"+n,type=Path,required=True)
++    p.add_argument("--key",required=True)
++    p.add_argument("--qemu-sha256",required=True)
++    p.add_argument("--move-rev-d",action="store_true")
++    p.add_argument("--timeout",type=int,default=160)
++    run(p.parse_args())
