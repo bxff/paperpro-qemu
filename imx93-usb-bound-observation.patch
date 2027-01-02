@@ -1,0 +1,105 @@
+diff --git a/tests/guest/run-imx93-stock-usb-ecm.py b/tests/guest/run-imx93-stock-usb-ecm.py
+index 77052b3..7728d80 100644
+--- a/tests/guest/run-imx93-stock-usb-ecm.py
++++ b/tests/guest/run-imx93-stock-usb-ecm.py
+@@ -50,6 +50,31 @@ def wait_actual_host_ready(check,deadline,clock=time.monotonic,sleep=time.sleep)
+         sleep(min(0.05,remaining))
+ 
+ 
++def stock_control_sample(raw):
++    """Strict final, complete observation of the actual bound controller.
++
++    Do not infer a device role from host packets, another controller, an
++    earlier sample, or UART-interleaved/incomplete records.
++    """
++    samples = re.findall(rb"\r\nUSB_CONTROL_SAMPLE=([^|\r\n]*)\|([^|\r\n]*)\|([^|\r\n]*)(?=\r\n)", raw)
++    # Require the final sample itself to be complete; a prior positive
++    # must not survive a corrupt later observation.
++    markers = raw.count(b"\r\nUSB_CONTROL_SAMPLE=")
++    if not samples or markers != len(samples):
++        return [], False, False
++    bound, role, udc = samples[-1]
++    allowed = ({b"ci_hdrc.0", b"ci_hdrc.1", b""},
++               {b"device", b"host", b"none", b""},
++               {b"not attached", b"attached", b"powered", b"reconnecting",
++                b"unauthenticated", b"default", b"addressed", b"configured",
++                b"suspended", b""})
++    # Whitelist only expected non-identifying values; never export raw UART.
++    decoded = [[x.decode() if x in valid else "other"
++                for x, valid in zip(sample, allowed)] for sample in samples]
++    exact = bound == b"ci_hdrc.0"
++    return decoded, exact and role == b"device", exact and udc == b"configured"
++
++
+ def run(a):
+     a.output.mkdir(mode=0o700,parents=True,exist_ok=False)
+     raw=bytearray();result={"stock_usb_gadget_control":"not-proven","stock_usb_gadget_data":"not-proven"}
+@@ -101,22 +126,29 @@ def send(cmd):
+                  "test -n \"$(cat /sys/devices/soc0/serial_number 2>/dev/null)\" && echo SOC_SERIAL_SOURCE_PRESENT; "
+                  "if command -v timeout >/dev/null 2>&1; then timeout 30 /usr/sbin/usb-ether-once; "
+                  "else /usr/sbin/usb-ether-once; fi; echo ORIGINAL_GADGET_SCRIPT_RC=$?; "
+-                 "for x in $(seq 1 25); do test \"$(cat /sys/class/udc/*/state 2>/dev/null | grep configured)\" = configured && break; sleep 1; done; "
+-                 "for role in /sys/class/usb_role/*; do printf 'USB_ROLE_AFTER=%s:' \"$(basename \"$role\")\"; cat \"$role/role\"; done; "
+-                 "for udc in /sys/class/udc/*; do printf 'UDC_STATE_AFTER=%s:' \"$(basename \"$udc\")\"; cat \"$udc/state\"; done; "
+-                 "cat /sys/kernel/config/usb_gadget/g_ether/UDC; "
++                 "for x in $(seq 1 25); do "
++                 "bound=$(cat /sys/kernel/config/usb_gadget/g_ether/UDC 2>/dev/null); "
++                 "role=$(cat /sys/class/usb_role/ci_hdrc.0-role-switch/role 2>/dev/null); "
++                 "udc=$(cat /sys/class/udc/ci_hdrc.0/state 2>/dev/null); "
++                 "printf 'USB_CONTROL_SAMPLE=%s|%s|%s\\n' \"$bound\" \"$role\" \"$udc\"; "
++                 "if test \"$bound\" = ci_hdrc.0 && test \"$role\" = device && "
++                 "test \"$udc\" = configured; then break; fi; sleep 1; done; "
+                  "printf 'NATIVE_ECM_MAC=%s\\n' \"$(cat /sys/kernel/config/usb_gadget/g_ether/functions/ecm.usb1/host_addr 2>/dev/null)\"; "
+                  "echo ORIGINAL_USB_SETUP_END")
+             wait_until(lambda:b"\r\nORIGINAL_USB_SETUP_END\r\n" in raw)
+             result["runtime_after_setup"]={key:qmp(path,"qom-get",{"path":"/machine/soc/usb1","property":key})
+                 for key in ("ecm-runtime-state","ecm-bus-resets","ecm-setup-packets","ecm-port-changes",
+                             "ecm-host-configured","ecm-tx-packets","ecm-rx-packets")}
+-            result["stock_role_after_setup"]=[x.decode(errors="replace") for x in re.findall(rb"\r\nUSB_ROLE_AFTER=([^\r\n]+)",raw)]
+-            result["stock_udc_after_setup"]=[x.decode(errors="replace") for x in re.findall(rb"\r\nUDC_STATE_AFTER=([^\r\n]+)",raw)]
++            samples, role_ok, udc_ok = stock_control_sample(raw)
++            result["stock_control_samples"] = samples
++            result["stock_control_sample_count"] = len(samples)
++            result["stock_control_observed_transition"] = bool(samples and samples[0] != samples[-1])
++            result["stock_role_after_setup"] = [f"{bound}-role-switch:{role}" for bound, role, _ in samples]
++            result["stock_udc_after_setup"] = [f"{bound}:{udc}" for bound, _, udc in samples]
+             result["original_script_returned_zero"]=b"\r\nORIGINAL_GADGET_SCRIPT_RC=0\r\n" in raw
+             result["stock_soc_source_present"]=b"\r\nSOC_SERIAL_SOURCE_PRESENT\r\n" in raw
+-            result["stock_role_device"]=any(role.endswith(":device") for role in result["stock_role_after_setup"])
+-            result["stock_udc_configured"]=any(state.endswith(":configured") for state in result["stock_udc_after_setup"])
++            result["stock_role_device"] = role_ok
++            result["stock_udc_configured"] = udc_ok
+             for predicate,reason in (
+                 (result["stock_soc_source_present"],"stock-soc-source-absent"),
+                 (result["original_script_returned_zero"],"stock-gadget-script-failed"),
+diff --git a/tests/guest/test-imx93-usb-ready.py b/tests/guest/test-imx93-usb-ready.py
+index cd628eb..884f4bd 100644
+--- a/tests/guest/test-imx93-usb-ready.py
++++ b/tests/guest/test-imx93-usb-ready.py
+@@ -4,7 +4,9 @@
+ from pathlib import Path
+ import runpy
+ 
+-wait=runpy.run_path(str(Path(__file__).with_name("run-imx93-stock-usb-ecm.py")))["wait_actual_host_ready"]
++module=runpy.run_path(str(Path(__file__).with_name("run-imx93-stock-usb-ecm.py")))
++wait=module["wait_actual_host_ready"]
++stock=module["stock_control_sample"]
+ 
+ def run(values,limit):
+     now=[0.0];calls=[0]
+@@ -25,3 +27,15 @@ def read():
+ ok,calls,elapsed=run(["true",1,None],0.11)
+ assert not ok and calls==4 and elapsed==0.11
+ print("PASS exact positive readiness, delayed completion, deadline and invalid values")
++
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device|configured\r\n")[1:] == (True, True)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|host|configured\r\n")[1:] == (False, True)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.1|device|configured\r\n")[1:] == (False, False)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device|not attached\r\n")[1:] == (True, False)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=|device|configured\r\n")[1:] == (False, False)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device\r\n[  1.0] kernel log\r\n|configured\r\n")[1:] == (False, False)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device|configured\r\nnext\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|host|configured\r\n")[1:] == (False, True)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device|configured\r\nnext\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device")[1:] == (False, False)
++print("PASS exact bound-controller sample; wrong role/controller, unconfigured, and incomplete final observation rejected")
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|host|configured\r\nUSB_CONTROL_SAMPLE=ci_hdrc.0|device|configured\r\n") == ([['ci_hdrc.0','host','configured'],['ci_hdrc.0','device','configured']],True,True)
++assert stock(b"\r\nUSB_CONTROL_SAMPLE=unexpected|device|random\r\n") == ([['other','device','other']],False,False)

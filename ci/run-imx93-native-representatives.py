@@ -186,7 +186,8 @@ def main(a):
                         "independent_pcap","original_script_returned_zero","stock_soc_source_present",
                         "stock_role_device","stock_udc_configured","actual_host_configured_after_wait",
                         "actual_descriptor_mac_valid","stock_mac_marker_present",
-                        "actual_descriptor_mac_matches","control_failure")}
+                        "actual_descriptor_mac_matches","control_failure",
+                        "stock_control_samples","stock_control_sample_count","stock_control_observed_transition")}
                     runtime=u.get("runtime_after_setup",{})
                     row["usb"]["actual_setup_packets"]=runtime.get("ecm-setup-packets")
                     row["usb"]["actual_bus_resets"]=runtime.get("ecm-bus-resets")
