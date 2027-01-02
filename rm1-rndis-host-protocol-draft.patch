@@ -1,0 +1,306 @@
+diff --git a/include/hw/usb/chipidea-rndis-host.h b/include/hw/usb/chipidea-rndis-host.h
+new file mode 100644
+--- /dev/null
++++ b/include/hw/usb/chipidea-rndis-host.h
+@@ -0,0 +1,213 @@
++/*
++ * Bounded host-side Remote NDIS framing for an emulated USB UDC.
++ * SPDX-License-Identifier: GPL-2.0-or-later
++ * No USB controller/DMA code in this helper. Only actual guest successful
++ * responses advance the handshake. No fabricated gadget firmware response.
++ */
++#ifndef CHIPIDEA_RNDIS_HOST_H
++#define CHIPIDEA_RNDIS_HOST_H
++#include <stdbool.h>
++#include <stddef.h>
++#include <stdint.h>
++#include <string.h>
++
++#define CI_RNDIS_PACKET_HEADER 44u
++#define CI_RNDIS_ETH_MIN 14u
++#define CI_RNDIS_ETH_MAX 1518u
++#define CI_RNDIS_MAX_TRANSFER 16384u
++#define CI_RNDIS_MAX_CONTROL 1024u
++#define CI_RNDIS_OID_CURRENT_ADDRESS 0x01010102u
++#define CI_RNDIS_OID_PACKET_FILTER 0x0001010eu
++#define CI_RNDIS_PACKET_FILTER 0x0000000du /* directed, all multicast, broadcast */
++
++typedef enum CIRndisPhase {
++    CI_RNDIS_INIT_SEND,
++    CI_RNDIS_INIT_GET,
++    CI_RNDIS_MAC_SEND,
++    CI_RNDIS_MAC_GET,
++    CI_RNDIS_FILTER_SEND,
++    CI_RNDIS_FILTER_GET,
++    CI_RNDIS_READY,
++    CI_RNDIS_FAILED,
++} CIRndisPhase;
++
++typedef struct CIRndisHost {
++    CIRndisPhase phase;
++    uint32_t max_transfer;
++    uint8_t mac[6];
++} CIRndisHost;
++
++static inline uint32_t ci_rndis_le32(const uint8_t *p)
++{
++    return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
++           (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
++}
++
++static inline void ci_rndis_put32(uint8_t *p, uint32_t v)
++{
++    for (unsigned i = 0; i < 4; i++) {
++        p[i] = v >> (i * 8);
++    }
++}
++
++static inline void ci_rndis_reset(CIRndisHost *host)
++{
++    memset(host, 0, sizeof(*host));
++    host->phase = CI_RNDIS_INIT_SEND;
++}
++
++/* Request creation is pure; caller marks sent only after a real dTD accepts
++ * the complete OUT payload. Request IDs are explicit and stable per reset. */
++static inline size_t ci_rndis_command(const CIRndisHost *h, uint8_t *out,
++                                      size_t capacity)
++{
++    size_t length;
++    uint32_t type, id;
++    switch (h->phase) {
++    case CI_RNDIS_INIT_SEND: length = 24; type = 2; id = 1; break;
++    case CI_RNDIS_MAC_SEND: length = 28; type = 4; id = 2; break;
++    case CI_RNDIS_FILTER_SEND: length = 32; type = 5; id = 3; break;
++    default: return 0;
++    }
++    if (capacity < length) {
++        return 0;
++    }
++    memset(out, 0, length);
++    ci_rndis_put32(out, type);
++    ci_rndis_put32(out + 4, length);
++    ci_rndis_put32(out + 8, id);
++    if (h->phase == CI_RNDIS_INIT_SEND) {
++        ci_rndis_put32(out + 12, 1); /* major version, minor is zero */
++        ci_rndis_put32(out + 20, CI_RNDIS_MAX_TRANSFER);
++    } else if (h->phase == CI_RNDIS_MAC_SEND) {
++        ci_rndis_put32(out + 12, CI_RNDIS_OID_CURRENT_ADDRESS);
++    } else {
++        ci_rndis_put32(out + 12, CI_RNDIS_OID_PACKET_FILTER);
++        ci_rndis_put32(out + 16, 4);
++        ci_rndis_put32(out + 20, 20); /* byte 28, relative to byte 8 */
++        ci_rndis_put32(out + 28, CI_RNDIS_PACKET_FILTER);
++    }
++    return length;
++}
++
++static inline bool ci_rndis_command_sent(CIRndisHost *h, size_t actual)
++{
++    uint8_t cmd[32];
++    size_t expected = ci_rndis_command(h, cmd, sizeof(cmd));
++    if (!expected || expected != actual) {
++        h->phase = CI_RNDIS_FAILED;
++        return false;
++    }
++    h->phase++;
++    return true;
++}
++
++/* The USB controller must deliver the actual encapsulated response received
++ * from guest EP0; do not advance on an arbitrary status ZLP or timeout. */
++static inline bool ci_rndis_response(CIRndisHost *h, const uint8_t *p, size_t n)
++{
++    uint32_t type, id, message, offset, length;
++    if (n < 16 || n > CI_RNDIS_MAX_CONTROL) {
++        goto invalid;
++    }
++    type = ci_rndis_le32(p);
++    message = ci_rndis_le32(p + 4);
++    id = ci_rndis_le32(p + 8);
++    if (message != n || ci_rndis_le32(p + 12) != 0) {
++        goto invalid;
++    }
++    switch (h->phase) {
++    case CI_RNDIS_INIT_GET:
++        if (type != 0x80000002u || id != 1 || n != 52 ||
++            ci_rndis_le32(p + 16) != 1 || ci_rndis_le32(p + 20) != 0 ||
++            ci_rndis_le32(p + 24) != 1 || ci_rndis_le32(p + 28) != 0 ||
++            !ci_rndis_le32(p + 32) || ci_rndis_le32(p + 40) > 7 ||
++            ci_rndis_le32(p + 44) != 0 || ci_rndis_le32(p + 48) != 0) {
++            goto invalid;
++        }
++        h->max_transfer = ci_rndis_le32(p + 36);
++        if (h->max_transfer < CI_RNDIS_PACKET_HEADER + CI_RNDIS_ETH_MAX ||
++            h->max_transfer > CI_RNDIS_MAX_TRANSFER) {
++            goto invalid;
++        }
++        h->phase = CI_RNDIS_MAC_SEND;
++        return true;
++    case CI_RNDIS_MAC_GET:
++        if (type != 0x80000004u || id != 2 || n < 30) {
++            goto invalid;
++        }
++        length = ci_rndis_le32(p + 16);
++        offset = ci_rndis_le32(p + 20);
++        if (length != sizeof(h->mac) || offset < 16 ||
++            offset > n - 8 || length > n - 8 - offset) {
++            goto invalid;
++        }
++        p += 8 + offset;
++        if ((p[0] & 1) || !(p[0] | p[1] | p[2] | p[3] | p[4] | p[5])) {
++            goto invalid;
++        }
++        memcpy(h->mac, p, sizeof(h->mac));
++        h->phase = CI_RNDIS_FILTER_SEND;
++        return true;
++    case CI_RNDIS_FILTER_GET:
++        if (type != 0x80000005u || id != 3 || n != 16) {
++            goto invalid;
++        }
++        h->phase = CI_RNDIS_READY;
++        return true;
++    default:
++        break;
++    }
++invalid:
++    h->phase = CI_RNDIS_FAILED;
++    return false;
++}
++
++/* Only the negotiated Ethernet-only RNDIS packet subset is accepted.
++ * Extra metadata and concatenated messages fail closed until validated
++ * against native guest traffic; never pass encapsulation as raw Ethernet. */
++static inline size_t ci_rndis_encode(const CIRndisHost *h, uint8_t *out,
++                                     size_t capacity, const uint8_t *ether,
++                                     size_t n)
++{
++    if (h->phase != CI_RNDIS_READY || n < CI_RNDIS_ETH_MIN ||
++        n > CI_RNDIS_ETH_MAX || capacity < CI_RNDIS_PACKET_HEADER + n ||
++        h->max_transfer < CI_RNDIS_PACKET_HEADER + n) {
++        return 0;
++    }
++    memset(out, 0, CI_RNDIS_PACKET_HEADER);
++    ci_rndis_put32(out, 1);
++    ci_rndis_put32(out + 4, CI_RNDIS_PACKET_HEADER + n);
++    ci_rndis_put32(out + 8, CI_RNDIS_PACKET_HEADER - 8);
++    ci_rndis_put32(out + 12, n);
++    memcpy(out + CI_RNDIS_PACKET_HEADER, ether, n);
++    return CI_RNDIS_PACKET_HEADER + n;
++}
++
++static inline bool ci_rndis_decode(const CIRndisHost *h, const uint8_t *p,
++                                    size_t n, const uint8_t **ether,
++                                    size_t *ether_size)
++{
++    uint32_t offset, count, message;
++    if (h->phase != CI_RNDIS_READY || n < CI_RNDIS_PACKET_HEADER ||
++        n > CI_RNDIS_MAX_TRANSFER || ci_rndis_le32(p) != 1) {
++        return false;
++    }
++    message = ci_rndis_le32(p + 4);
++    offset = ci_rndis_le32(p + 8);
++    count = ci_rndis_le32(p + 12);
++    if (message != n || offset < CI_RNDIS_PACKET_HEADER - 8 ||
++        offset > n - 8 || count < CI_RNDIS_ETH_MIN ||
++        count > CI_RNDIS_ETH_MAX || count != n - 8 - offset) {
++        return false;
++    }
++    for (unsigned i = 16; i < CI_RNDIS_PACKET_HEADER; i += 4) {
++        if (ci_rndis_le32(p + i) != 0) {
++            return false;
++        }
++    }
++    *ether = p + 8 + offset;
++    *ether_size = count;
++    return true;
++}
++#endif
+diff --git a/tests/unit/test-chipidea-rndis-host.c b/tests/unit/test-chipidea-rndis-host.c
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/test-chipidea-rndis-host.c
+@@ -0,0 +1,83 @@
++/* SPDX-License-Identifier: GPL-2.0-or-later */
++#include <assert.h>
++#include <stdio.h>
++#include "hw/usb/chipidea-rndis-host.h"
++
++static void reply(uint8_t *p, size_t n, uint32_t type, uint32_t id)
++{
++    memset(p, 0, n);
++    ci_rndis_put32(p, type);
++    ci_rndis_put32(p + 4, n);
++    ci_rndis_put32(p + 8, id);
++}
++static void init_reply(uint8_t *p)
++{
++    reply(p, 52, 0x80000002u, 1);
++    ci_rndis_put32(p + 16, 1);
++    ci_rndis_put32(p + 24, 1);
++    ci_rndis_put32(p + 32, 1);
++    ci_rndis_put32(p + 36, 1600);
++}
++static CIRndisHost ready(void)
++{
++    CIRndisHost h;
++    uint8_t out[64], p[64];
++    ci_rndis_reset(&h);
++    assert(ci_rndis_command(&h, out, sizeof(out)) == 24);
++    assert(ci_rndis_le32(out) == 2 && ci_rndis_le32(out + 8) == 1);
++    assert(h.phase == CI_RNDIS_INIT_SEND);
++    assert(ci_rndis_command_sent(&h, 24));
++    init_reply(p);
++    assert(ci_rndis_response(&h, p, 52));
++    assert(ci_rndis_command(&h, out, sizeof(out)) == 28);
++    assert(ci_rndis_le32(out + 12) == CI_RNDIS_OID_CURRENT_ADDRESS);
++    assert(ci_rndis_command_sent(&h, 28));
++    reply(p, 30, 0x80000004u, 2);
++    ci_rndis_put32(p + 16, 6);
++    ci_rndis_put32(p + 20, 16);
++    memcpy(p + 24, "\x02\x11\x22\x33\x44\x55", 6);
++    assert(ci_rndis_response(&h, p, 30));
++    assert(h.mac[0] == 2 && h.mac[5] == 0x55);
++    assert(ci_rndis_command(&h, out, sizeof(out)) == 32);
++    assert(ci_rndis_le32(out + 12) == CI_RNDIS_OID_PACKET_FILTER);
++    assert(ci_rndis_le32(out + 20) == 20);
++    assert(ci_rndis_le32(out + 28) == CI_RNDIS_PACKET_FILTER);
++    assert(ci_rndis_command_sent(&h, 32));
++    reply(p, 16, 0x80000005u, 3);
++    assert(ci_rndis_response(&h, p, 16));
++    assert(h.phase == CI_RNDIS_READY && h.max_transfer == 1600);
++    return h;
++}
++int main(void)
++{
++    CIRndisHost h = ready(), invalid;
++    uint8_t p[1600], e[1518], out[64];
++    const uint8_t *eth;
++    size_t len;
++    for (size_t j = 14; j <= sizeof(e); j++) {
++        for (size_t i = 0; i < j; i++) e[i] = (i * 31 + j) & 255;
++        size_t n = ci_rndis_encode(&h, p, sizeof(p), e, j);
++        assert(n == 44 + j);
++        assert(ci_rndis_decode(&h, p, n, &eth, &len));
++        assert(len == j && memcmp(eth, e, j) == 0);
++    }
++    size_t n = ci_rndis_encode(&h, p, sizeof(p), e, 100);
++    assert(!ci_rndis_decode(&h, p, n - 1, &eth, &len));
++    ci_rndis_put32(p + 8, UINT32_MAX);
++    assert(!ci_rndis_decode(&h, p, n, &eth, &len));
++    ci_rndis_put32(p + 8, 36); ci_rndis_put32(p + 20, 1);
++    assert(!ci_rndis_decode(&h, p, n, &eth, &len));
++    ci_rndis_reset(&invalid);
++    assert(!ci_rndis_encode(&invalid, p, sizeof(p), e, 100));
++    assert(ci_rndis_command(&invalid, out, 23) == 0);
++    assert(!ci_rndis_command_sent(&invalid, 23));
++    assert(invalid.phase == CI_RNDIS_FAILED);
++    ci_rndis_reset(&invalid); assert(ci_rndis_command_sent(&invalid, 24));
++    init_reply(p); ci_rndis_put32(p + 8, 9);
++    assert(!ci_rndis_response(&invalid, p, 52));
++    ci_rndis_reset(&invalid); assert(ci_rndis_command_sent(&invalid, 24));
++    init_reply(p); ci_rndis_put32(p + 12, 1);
++    assert(!ci_rndis_response(&invalid, p, 52));
++    puts("RNDIS handshake and exact Ethernet framing passed");
++    return 0;
++}

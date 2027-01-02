@@ -1,0 +1,633 @@
+diff --git a/include/hw/usb/chipidea.h b/include/hw/usb/chipidea.h
+--- a/include/hw/usb/chipidea.h
++++ b/include/hw/usb/chipidea.h
+@@ -2,6 +2,7 @@
+ #define CHIPIDEA_H
+ 
+ #include "hw/usb/hcd-ehci.h"
++#include "hw/usb/chipidea-rndis-host.h"
+ #include "net/net.h"
+ #include "qemu/timer.h"
+ #include "qom/object.h"
+@@ -19,6 +20,13 @@
+     qemu_irq resume;
+     bool wakeup_irq;
+     bool gadget;
++    bool gadget_rndis;
++    CIRndisHost rndis;
++    CIRndisEndpoints rndis_ep;
++    uint32_t rndis_enum_stage, rndis_control;
++    uint32_t rndis_desc_length, rndis_send_length;
++    bool rndis_response_pending;
++    int64_t rndis_deadline;
+     bool gadget_host_connected;
+     uint32_t otgsc;
+     uint32_t dc_mode;
+diff --git a/hw/usb/chipidea.c b/hw/usb/chipidea.c
+--- a/hw/usb/chipidea.c
++++ b/hw/usb/chipidea.c
+@@ -61,6 +61,45 @@
+                                 (7U << 20) | (3U << 14) | BIT(12))
+ 
+ static void chipidea_process_in(ChipideaState *ci, uint32_t bits);
++static void chipidea_complete(ChipideaState *ci, unsigned ep, bool in);
++static bool chipidea_dtd(ChipideaState *ci, unsigned ep, bool in,
++                         uint8_t *buf, size_t *length);
++static bool chipidea_dtd_capacity(ChipideaState *ci, unsigned ep, bool in,
++                                  size_t *capacity);
++
++enum { CI_RE_DEVICE, CI_RE_ADDRESS, CI_RE_HEADER, CI_RE_CONFIG,
++       CI_RE_SETCONFIG, CI_RE_DONE };
++enum { CI_RC_IDLE, CI_RC_ENUM_IN, CI_RC_ENUM_STATUS_IN,
++       CI_RC_ENUM_STATUS_OUT, CI_RC_SEND_OUT, CI_RC_SEND_STATUS_IN,
++       CI_RC_GET_IN, CI_RC_GET_STATUS_OUT };
++
++static void chipidea_rndis_reset(ChipideaState *ci)
++{
++    if (!ci->gadget_rndis) {
++        return;
++    }
++    ci_rndis_reset(&ci->rndis);
++    memset(&ci->rndis_ep, 0, sizeof(ci->rndis_ep));
++    ci->rndis_enum_stage = CI_RE_DEVICE;
++    ci->rndis_control = CI_RC_IDLE;
++    ci->rndis_desc_length = ci->rndis_send_length = 0;
++    ci->rndis_response_pending = false;
++    ci->rndis_deadline = 0;
++}
++
++static void chipidea_rndis_fail(ChipideaState *ci)
++{
++    ci->rndis.phase = CI_RNDIS_FAILED;
++    ci->rndis_control = CI_RC_IDLE;
++    ci->gadget_configured = false;
++    timer_del(ci->gadget_config_timer);
++}
++
++static void chipidea_rndis_wake(ChipideaState *ci)
++{
++    timer_mod(ci->gadget_config_timer,
++              qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 1);
++}
+ 
+ static bool chipidea_bus_active(ChipideaState *ci)
+ {
+@@ -195,6 +234,95 @@
+     chipidea_raise_irq(ci);
+ }
+ 
++/* Explicit RNDIS-only host control transfer, with no timer-driven success. */
++static bool chipidea_rndis_setup(ChipideaState *ci, uint8_t reqtype,
++                                 uint8_t req, uint16_t value, uint16_t index,
++                                 uint16_t length, unsigned next)
++{
++    EHCIState *ehci = &SYS_BUS_EHCI(ci)->ehci;
++    hwaddr qh = ehci->asynclistaddr & 0xfffff800;
++    uint8_t setup[8] = {reqtype, req, value, value >> 8,
++                        index, index >> 8, length, length >> 8};
++    if (!chipidea_bus_active(ci) || !qh || (ci->endptsetupstat & BIT(0))) {
++        return false;
++    }
++    if (dma_memory_write(&address_space_memory, qh + 40, setup, 8,
++                         MEMTXATTRS_UNSPECIFIED) != MEMTX_OK) {
++        chipidea_rndis_fail(ci);
++        return false;
++    }
++    ci->rndis_control = next;
++    ci->rndis_deadline = qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 10000;
++    ci->endptsetupstat |= BIT(0);
++    chipidea_raise_irq(ci);
++    return true;
++}
++
++static void chipidea_rndis_timer(ChipideaState *ci)
++{
++    CIRndisHost *h = &ci->rndis;
++    int64_t now = qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL);
++    uint8_t cmd[32];
++    size_t n;
++    if (h->phase == CI_RNDIS_FAILED) {
++        return;
++    }
++    if (ci->rndis_control != CI_RC_IDLE) {
++        if (now >= ci->rndis_deadline) {
++            chipidea_rndis_fail(ci);
++            return;
++        }
++        goto wait;
++    }
++    switch (ci->rndis_enum_stage) {
++    case CI_RE_DEVICE:
++        chipidea_rndis_setup(ci, 0x80, 6, 0x100, 0, 18, CI_RC_ENUM_IN);
++        break;
++    case CI_RE_ADDRESS:
++        chipidea_rndis_setup(ci, 0, 5, 1, 0, 0, CI_RC_ENUM_STATUS_IN);
++        break;
++    case CI_RE_HEADER:
++        chipidea_rndis_setup(ci, 0x80, 6, 0x200, 0, 9, CI_RC_ENUM_IN);
++        break;
++    case CI_RE_CONFIG:
++        chipidea_rndis_setup(ci, 0x80, 6, 0x200, 0, ci->rndis_desc_length,
++                             CI_RC_ENUM_IN);
++        break;
++    case CI_RE_SETCONFIG:
++        chipidea_rndis_setup(ci, 0, 9, ci->gadget_configuration, 0, 0,
++                             CI_RC_ENUM_STATUS_IN);
++        break;
++    case CI_RE_DONE:
++        n = ci_rndis_command(h, cmd, sizeof(cmd));
++        if (n) {
++            if (chipidea_rndis_setup(ci, 0x21, 0, 0,
++                                      ci->rndis_ep.control_interface, n,
++                                      CI_RC_SEND_OUT)) {
++                ci->rndis_send_length = n;
++            }
++        } else if (ci->rndis_response_pending) {
++            if (chipidea_rndis_setup(ci, 0xa1, 1, 0,
++                                      ci->rndis_ep.control_interface,
++                                      CI_RNDIS_MAX_CONTROL, CI_RC_GET_IN)) {
++                ci->rndis_response_pending = false;
++            }
++        } else if (h->phase == CI_RNDIS_READY) {
++            return;
++        } else if (now >= ci->rndis_deadline) {
++            chipidea_rndis_fail(ci);
++            return;
++        }
++        break;
++    default:
++        chipidea_rndis_fail(ci);
++        return;
++    }
++wait:
++    if (h->phase != CI_RNDIS_FAILED) {
++        timer_mod(ci->gadget_config_timer, now + 100);
++    }
++}
++
+ static void chipidea_config_timer(void *opaque)
+ {
+     ChipideaState *ci = opaque;
+@@ -207,7 +335,7 @@
+ 
+     if (!ci->gadget || (ci->dc_mode & 3) != 2 ||
+         !ci->gadget_host_connected ||
+-        ci->gadget_configured) {
++        (ci->gadget_configured && !ci->gadget_rndis)) {
+         return;
+     }
+     if (!(SYS_BUS_EHCI(ci)->ehci.usbcmd & BIT(0))) {
+@@ -229,6 +357,9 @@
+         ehci->usbsts |= CI_USBSTS_PORT_CHANGE;
+         chipidea_update_irq(ci);
+         ci->gadget_config_phase = 2;
++    } else if (ci->gadget_rndis) {
++        chipidea_rndis_timer(ci);
++        return;
+     } else if (ci->gadget_config_phase == 2) {
+         chipidea_inject_setup(ci, set_configuration);
+         ci->gadget_config_phase = 3;
+@@ -278,6 +409,9 @@
+         return false;
+     }
+     capacity = (token & CI_DTD_LENGTH_MASK) >> 16;
++    if (ci->gadget_rndis && in && capacity > *length) {
++        return false;
++    }
+     transfer = in ? capacity : MIN(capacity, *length);
+     if (in) {
+         *length = transfer;
+@@ -314,7 +448,8 @@
+     return true;
+ }
+ 
+-static bool chipidea_dtd_ready(ChipideaState *ci, unsigned ep, bool in)
++static bool chipidea_dtd_capacity(ChipideaState *ci, unsigned ep, bool in,
++                                  size_t *capacity)
+ {
+     EHCIState *ehci = &SYS_BUS_EHCI(ci)->ehci;
+     uint32_t qh_addr = (ehci->asynclistaddr & 0xfffff800) +
+@@ -335,7 +470,18 @@
+                         MEMTXATTRS_UNSPECIFIED) != MEMTX_OK) {
+         return false;
+     }
+-    return le32_to_cpu(token) & CI_DTD_ACTIVE;
++    token = le32_to_cpu(token);
++    if (!(token & CI_DTD_ACTIVE)) {
++        return false;
++    }
++    *capacity = (token & CI_DTD_LENGTH_MASK) >> 16;
++    return true;
++}
++
++static bool chipidea_dtd_ready(ChipideaState *ci, unsigned ep, bool in)
++{
++    size_t capacity;
++    return chipidea_dtd_capacity(ci, ep, in, &capacity);
+ }
+ 
+ static void chipidea_complete(ChipideaState *ci, unsigned ep, bool in)
+@@ -352,6 +498,141 @@
+     chipidea_raise_irq(ci);
+ }
+ 
++static bool chipidea_rndis_indication(const uint8_t *p, size_t n)
++{
++    return n == 20 && ci_rndis_le32(p) == 7 &&
++           ci_rndis_le32(p + 4) == n &&
++           (ci_rndis_le32(p + 8) == 0x4001000bu ||
++            ci_rndis_le32(p + 8) == 0x4001000cu) &&
++           ci_rndis_le32(p + 12) == 0 && ci_rndis_le32(p + 16) == 0;
++}
++
++static void chipidea_rndis_in(ChipideaState *ci, unsigned ep,
++                               const uint8_t *p, size_t n)
++{
++    CIRndisHost *h = &ci->rndis;
++    if (h->phase == CI_RNDIS_FAILED) {
++        return;
++    }
++    if (ep && ep == ci->rndis_ep.notify_in) {
++        if (!ci_rndis_notification(p, n)) {
++            goto invalid;
++        }
++        ci->rndis_response_pending = true;
++        chipidea_rndis_wake(ci);
++        return;
++    }
++    if (ep && ep == ci->rndis_ep.bulk_in && ci->gadget_configured) {
++        const uint8_t *ether;
++        size_t len;
++        if (ci->gadget_nic && ci_rndis_decode(h, p, n, &ether, &len)) {
++            qemu_send_packet(qemu_get_queue(ci->gadget_nic), ether, len);
++        }
++        return;
++    }
++    if (ep) {
++        return;
++    }
++    switch (ci->rndis_control) {
++    case CI_RC_ENUM_IN:
++        switch (ci->rndis_enum_stage) {
++        case CI_RE_DEVICE:
++            if (n != 18 || p[0] != 18 || p[1] != 1 || !p[17]) {
++                goto invalid;
++            }
++            break;
++        case CI_RE_HEADER: {
++            size_t total;
++            if (!ci_rndis_config_header(p, n, ci->gadget_configuration,
++                                       &total)) {
++                goto invalid;
++            }
++            ci->rndis_desc_length = total;
++            break;
++        }
++        case CI_RE_CONFIG:
++            if (n != ci->rndis_desc_length ||
++                !ci_rndis_config(p, n, ci->gadget_configuration,
++                                 &ci->rndis_ep)) {
++                goto invalid;
++            }
++            break;
++        default:
++            goto invalid;
++        }
++        ci->rndis_control = CI_RC_ENUM_STATUS_OUT;
++        return;
++    case CI_RC_ENUM_STATUS_IN:
++        if (n) {
++            goto invalid;
++        }
++        ci->rndis_enum_stage++;
++        ci->rndis_control = CI_RC_IDLE;
++        chipidea_rndis_wake(ci);
++        return;
++    case CI_RC_SEND_STATUS_IN:
++        if (n || !ci_rndis_command_sent(h, ci->rndis_send_length)) {
++            goto invalid;
++        }
++        ci->rndis_control = CI_RC_IDLE;
++        chipidea_rndis_wake(ci);
++        return;
++    case CI_RC_GET_IN:
++        if (!chipidea_rndis_indication(p, n) &&
++            !ci_rndis_response(h, p, n)) {
++            goto invalid;
++        }
++        ci->rndis_control = CI_RC_GET_STATUS_OUT;
++        return;
++    default:
++        return;
++    }
++invalid:
++    chipidea_rndis_fail(ci);
++}
++
++static void chipidea_rndis_out(ChipideaState *ci)
++{
++    uint8_t cmd[32];
++    size_t n, capacity;
++    if (!ci->gadget_rndis || ci->rndis.phase == CI_RNDIS_FAILED ||
++        !chipidea_bus_active(ci) ||
++        !chipidea_dtd_capacity(ci, 0, false, &capacity)) {
++        return;
++    }
++    switch (ci->rndis_control) {
++    case CI_RC_SEND_OUT:
++        n = ci_rndis_command(&ci->rndis, cmd, sizeof(cmd));
++        if (!n || n != ci->rndis_send_length || capacity != n ||
++            !chipidea_dtd(ci, 0, false, cmd, &n) ||
++            n != ci->rndis_send_length) {
++            chipidea_rndis_fail(ci);
++            return;
++        }
++        ci->rndis_control = CI_RC_SEND_STATUS_IN;
++        break;
++    case CI_RC_ENUM_STATUS_OUT:
++    case CI_RC_GET_STATUS_OUT:
++        n = 0;
++        if (capacity || !chipidea_dtd(ci, 0, false, cmd, &n) || n) {
++            chipidea_rndis_fail(ci);
++            return;
++        }
++        if (ci->rndis_control == CI_RC_ENUM_STATUS_OUT) {
++            ci->rndis_enum_stage++;
++        } else if (ci->rndis.phase == CI_RNDIS_READY) {
++            ci->gadget_configured = true;
++            chipidea_host_activity(ci);
++        }
++        ci->rndis_control = CI_RC_IDLE;
++        chipidea_rndis_wake(ci);
++        break;
++    default:
++        return;
++    }
++    chipidea_complete(ci, 0, false);
++}
++
+ static void chipidea_process_in(ChipideaState *ci, uint32_t bits)
+ {
+     uint8_t packet[0x4000];
+@@ -368,7 +649,9 @@
+             !chipidea_dtd(ci, ep, true, packet, &length)) {
+             continue;
+         }
+-        if (ci->gadget_nic && ep != 0 && length >= 14 &&
++        if (ci->gadget_rndis) {
++            chipidea_rndis_in(ci, ep, packet, length);
++        } else if (ci->gadget_nic && ep != 0 && length >= 14 &&
+             ((ci->endptctrl[ep] >> 18) & 3) == 2) {
+             qemu_send_packet(qemu_get_queue(ci->gadget_nic), packet, length);
+         }
+@@ -386,7 +669,8 @@
+     ChipideaState *ci = qemu_get_nic_opaque(nc);
+     unsigned ep;
+ 
+-    if (!ci->gadget_host_connected || ci->processing_in) {
++    if (!ci->gadget_host_connected || ci->processing_in ||
++        (ci->gadget_rndis && !ci->gadget_configured)) {
+         return false;
+     }
+     /* Let an actual host packet reach receive() and initiate bus resume.
+@@ -398,6 +682,9 @@
+         return false;
+     }
+     for (ep = 1; ep < 8; ep++) {
++        if (ci->gadget_rndis && ep != ci->rndis_ep.bulk_out) {
++            continue;
++        }
+         if ((ci->endptstatus & BIT(ep)) &&
+             !(ci->endptcomplete & BIT(ep)) &&
+             chipidea_dtd_ready(ci, ep, false) &&
+@@ -414,12 +701,36 @@
+     ChipideaState *ci = qemu_get_nic_opaque(nc);
+     unsigned ep;
+ 
+-    if (!ci->gadget_host_connected) {
++    if (!ci->gadget_host_connected ||
++        (ci->gadget_rndis && !ci->gadget_configured)) {
+         return 0;
+     }
+     chipidea_host_resume(ci);
+     if (!chipidea_bus_active(ci)) {
+         return 0; /* Keep the packet queued until resume completes. */
++    }
++    if (ci->gadget_rndis) {
++        uint8_t frame[CI_RNDIS_PACKET_HEADER + CI_RNDIS_ETH_MAX];
++        size_t capacity, length = ci_rndis_encode(&ci->rndis, frame,
++                                                  sizeof(frame), buf, size);
++        size_t expected = length;
++        ep = ci->rndis_ep.bulk_out;
++        if (!length) {
++            return -1;
++        }
++        if (!(ci->endptstatus & BIT(ep)) ||
++            !(ci->endptctrl[ep] & BIT(7)) ||
++            !chipidea_dtd_capacity(ci, ep, false, &capacity) ||
++            capacity < length) {
++            return 0;
++        }
++        if (!chipidea_dtd(ci, ep, false, frame, &length) ||
++            length != expected) {
++            return 0;
++        }
++        chipidea_complete(ci, ep, false);
++        chipidea_host_activity(ci);
++        return size;
+     }
+     for (ep = 1; ep < 8; ep++) {
+         size_t length = size;
+@@ -444,6 +755,7 @@
+     ci->gadget_host_connected = !nc->link_down;
+     ci->gadget_configured = false;
+     ci->gadget_config_phase = 0;
++    chipidea_rndis_reset(ci);
+     timer_del(ci->gadget_config_timer);
+     timer_del(ci->gadget_idle_timer);
+     timer_del(ci->gadget_resume_timer);
+@@ -524,6 +836,7 @@
+             timer_del(ci->gadget_resume_timer);
+             ci->gadget_configured = false;
+             ci->gadget_config_phase = 0;
++            chipidea_rndis_reset(ci);
+             ci->gadget_host_suspended = false;
+             ci->gadget_resuming = false;
+             qemu_set_irq(ci->resume, 0);
+@@ -538,6 +851,9 @@
+         ci->endptstatus |= value;
+         if (value & 0xffff0000) {
+             chipidea_host_resume(ci);
++        }
++        if (value & BIT(0)) {
++            chipidea_rndis_out(ci);
+         }
+         chipidea_process_in(ci, value);
+         for (index = 0; index < ARRAY_SIZE(ci->endptctrl); index++) {
+@@ -596,6 +912,7 @@
+                 if (!enabled) {
+                     ci->gadget_configured = false;
+                     ci->gadget_config_phase = 0;
++                    chipidea_rndis_reset(ci);
+                     timer_mod(ci->gadget_config_timer,
+                               qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 250);
+                 }
+@@ -646,6 +963,7 @@
+     timer_del(ci->gadget_resume_timer);
+     ci->gadget_configured = false;
+     ci->gadget_config_phase = 0;
++    chipidea_rndis_reset(ci);
+     ci->gadget_host_suspended = false;
+     ci->gadget_resuming = false;
+     qemu_set_irq(ci->resume, 0);
+@@ -716,6 +1034,7 @@
+         ehci->portsc[0] &= ~(CI_PORTSC_SUSPEND | CI_PORTSC_FORCE_RESUME);
+         ci->gadget_configured = false;
+         ci->gadget_config_phase = 0;
++        chipidea_rndis_reset(ci);
+         if (ci->gadget_host_connected && ci->gadget_config_timer) {
+             /* OTG gadget binds do not always restart RUN until VBUS work. */
+             timer_mod(ci->gadget_config_timer,
+@@ -725,6 +1044,7 @@
+                ci->gadget_config_timer) {
+         ci->gadget_configured = false;
+         ci->gadget_config_phase = 0;
++        chipidea_rndis_reset(ci);
+         timer_mod(ci->gadget_config_timer,
+                   qemu_clock_get_ms(QEMU_CLOCK_VIRTUAL) + 250);
+     }
+@@ -906,6 +1226,10 @@
+ {
+     ChipideaState *ci = CHIPIDEA(dev);
+ 
++    if (ci->gadget_rndis && (!ci->gadget || ci->gadget_configuration != 1)) {
++        error_setg(errp, "RNDIS host requires explicit gadget configuration 1");
++        return;
++    }
+     if (!ci->gadget_configuration || ci->gadget_configuration > UINT8_MAX) {
+         error_setg(errp, "gadget-configuration must be in 1..255");
+         return;
+@@ -952,6 +1276,7 @@
+ 
+ static const Property chipidea_properties[] = {
+     DEFINE_PROP_BOOL("gadget", ChipideaState, gadget, false),
++    DEFINE_PROP_BOOL("gadget-rndis", ChipideaState, gadget_rndis, false),
+     DEFINE_PROP_BOOL("gadget-host-connected", ChipideaState,
+                      gadget_host_connected, true),
+     DEFINE_PROP_UINT32("gadget-configuration", ChipideaState,
+@@ -976,6 +1301,7 @@
+     timer_del(ci->gadget_resume_timer);
+     ci->gadget_configured = false;
+     ci->gadget_config_phase = 0;
++    chipidea_rndis_reset(ci);
+     ci->gadget_host_suspended = false;
+     ci->gadget_resuming = false;
+     ci->processing_in = false;
+@@ -1042,6 +1368,52 @@
+     },
+ };
+ 
++static bool chipidea_rndis_needed(void *opaque)
++{
++    return CHIPIDEA(opaque)->gadget_rndis;
++}
++
++static int chipidea_rndis_post_load(void *opaque, int version_id)
++{
++    ChipideaState *ci = opaque;
++    if (ci->rndis.phase > CI_RNDIS_FAILED ||
++        ci->rndis_enum_stage > CI_RE_DONE ||
++        ci->rndis_control > CI_RC_GET_STATUS_OUT ||
++        ci->rndis_desc_length > CI_RNDIS_MAX_CONTROL ||
++        ci->rndis_send_length > 32 || ci->rndis_ep.notify_in >= 8 ||
++        ci->rndis_ep.bulk_in >= 8 || ci->rndis_ep.bulk_out >= 8 ||
++        (ci->gadget_configured && (ci->rndis.phase != CI_RNDIS_READY ||
++                                   !ci->rndis_ep.bulk_in ||
++                                   !ci->rndis_ep.bulk_out))) {
++        return -EINVAL;
++    }
++    return 0;
++}
++
++static const VMStateDescription vmstate_chipidea_rndis = {
++    .name = "usb-chipidea/rndis-host",
++    .version_id = 1,
++    .minimum_version_id = 1,
++    .needed = chipidea_rndis_needed,
++    .post_load = chipidea_rndis_post_load,
++    .fields = (const VMStateField[]) {
++        VMSTATE_UINT32(rndis.phase, ChipideaState),
++        VMSTATE_UINT32(rndis.max_transfer, ChipideaState),
++        VMSTATE_UINT8_ARRAY(rndis.mac, ChipideaState, 6),
++        VMSTATE_UINT8(rndis_ep.control_interface, ChipideaState),
++        VMSTATE_UINT8(rndis_ep.notify_in, ChipideaState),
++        VMSTATE_UINT8(rndis_ep.bulk_in, ChipideaState),
++        VMSTATE_UINT8(rndis_ep.bulk_out, ChipideaState),
++        VMSTATE_UINT32(rndis_enum_stage, ChipideaState),
++        VMSTATE_UINT32(rndis_control, ChipideaState),
++        VMSTATE_UINT32(rndis_desc_length, ChipideaState),
++        VMSTATE_UINT32(rndis_send_length, ChipideaState),
++        VMSTATE_BOOL(rndis_response_pending, ChipideaState),
++        VMSTATE_INT64(rndis_deadline, ChipideaState),
++        VMSTATE_END_OF_LIST()
++    },
++};
++
+ static const VMStateDescription vmstate_chipidea = {
+     .name = "usb-chipidea",
+     .version_id = 1,
+@@ -1053,6 +1425,7 @@
+     },
+     .subsections = (const VMStateDescription * const []) {
+         &vmstate_chipidea_gadget,
++        &vmstate_chipidea_rndis,
+         NULL
+     },
+ };
+diff --git a/hw/arm/imx6sl-remarkable1.c b/hw/arm/imx6sl-remarkable1.c
+--- a/hw/arm/imx6sl-remarkable1.c
++++ b/hw/arm/imx6sl-remarkable1.c
+@@ -29,6 +29,7 @@
+ #include "system/blockdev.h"
+ #include "system/reset.h"
+ #include "ui/input.h"
++#include "net/net.h"
+ 
+ #define RM1_RAM_BASE 0x80000000
+ #define RM1_RAM_SIZE (512 * MiB)
+@@ -58,6 +59,7 @@
+     g_autofree uint8_t *image = NULL;
+     gsize size;
+     uint32_t self;
++    bool rndis;
+ 
+     if (ms->ram_size != RM1_RAM_SIZE) {
+         error_report("reMarkable 1 requires 512 MiB RAM");
+@@ -76,6 +78,15 @@
+         qdev_prop_set_bit(DEVICE(&s->usdhc[i]), "defer-data-transfer", false);
+         qdev_prop_set_bit(DEVICE(&s->usdhc[i]),
+                           "preserve-interrupt-enables-on-reset", true);
++    }
++    /* Separate optional host on actual RM1 USB OTG0; the controller must
++     * discover a real RNDIS configuration from stock descriptors. */
++    rndis = qemu_configure_nic_device(DEVICE(&s->usb[0]), false,
++                                     "remarkable1-usb-rndis");
++    if (rndis) {
++        qdev_prop_set_bit(DEVICE(&s->usb[0]), "gadget", true);
++        qdev_prop_set_bit(DEVICE(&s->usb[0]), "gadget-rndis", true);
++        qdev_prop_set_uint32(DEVICE(&s->usb[0]), "gadget-configuration", 1);
+     }
+     qdev_realize(DEVICE(s), NULL, &error_fatal);
+     memory_region_add_subregion(get_system_memory(), RM1_RAM_BASE, ms->ram);
+@@ -102,6 +113,11 @@
+     qdev_prop_set_bit(dev, "imx6-layout", true);
+     sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
+     sysbus_mmio_map_overlap(SYS_BUS_DEVICE(dev), 0, 0x02184800, 2);
++    if (rndis) {
++        qemu_irq vbus = qdev_get_gpio_in_named(dev, "vbus", 0);
++        qdev_connect_gpio_out_named(DEVICE(&s->usb[0]), "vbus", 0, vbus);
++        qemu_set_irq(vbus, s->usb[0].gadget_host_connected);
++    }
+     i2c_slave_create_simple(s->i2c[0].bus, "pfuze100", 0x08);
+     i2c_slave_create_simple(s->i2c[0].bus, "bq27441", 0x55);
+     dev = DEVICE(i2c_slave_create_simple(s->i2c[0].bus, "max17135", 0x48));

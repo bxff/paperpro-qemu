@@ -12,6 +12,7 @@ spec.loader.exec_module(boot)
 
 class ModelBootTests(unittest.TestCase):
     def test_native_geometry(self):
+        self.assertEqual(model_geometry('remarkable-1'),('imx6sl-remarkable1',1404,1872))
         self.assertEqual(model_geometry('remarkable-2'),('imx7d-remarkable2',1404,1872))
         self.assertEqual(model_geometry('remarkable-paper-pro'),('imx8mm-remarkable-paper-pro',1620,2160))
         with self.assertRaises(ValueError):model_geometry('remarkable-paper-pure')
@@ -37,6 +38,15 @@ class ModelBootTests(unittest.TestCase):
         with self.assertRaises(ValueError):isolated_nic(wifi_ap=True,service_forward=[(8080,45678),(8080,45679)],rm2=True)
         with self.assertRaises(ValueError):isolated_nic(usb=True,ssh_forward=22,rm2=True)
 
+    def test_distinct_rm1_rndis_native_route(self):
+        nic=isolated_nic(usb=True,service_forward=[(8081,45678)],rm1_rndis=True)
+        self.assertTrue(nic.startswith('user,model=remarkable1-usb-rndis,id=rm1-rndis,restrict=on,'))
+        self.assertIn('guestfwd=tcp:10.11.99.6:8081-cmd:',nic)
+        self.assertNotIn('remarkable2-usb',nic)
+        self.assertNotIn('hostfwd=',nic)
+        for kwargs in ({'wifi_ap':True},{'usb':True,'rm2':True},{'usb':True,'ssh_forward':45678},{}):
+            with self.assertRaises(ValueError):isolated_nic(rm1_rndis=True,**kwargs)
+
     def test_panel_format(self):
         with tempfile.TemporaryDirectory() as d:
             path=Path(d)/'panel.ppm'
@@ -45,3 +55,18 @@ class ModelBootTests(unittest.TestCase):
             with self.assertRaises(ValueError):boot.panel_stats(path,1,2)
             path.write_bytes(path.read_bytes()[:-1])
             with self.assertRaises(ValueError):boot.panel_stats(path,2,1)
+
+    def test_exact_historical_identity(self):
+        digest='a'*64
+        vendor={'digest_source':'verified-private-vendor-archive legacy full CrAU embedded partition SHA','rootfs_proof':{'valid':True},'bootloader_source':'exact same original rootfs /boot/u-boot.imx'}
+        for model,platform in [('remarkable-1','reMarkable'),('remarkable-2','reMarkable2')]:
+            command=boot.identity_command(model,'3.0.4.1305',digest,vendor)
+            self.assertIn('PLATFORM='+platform+'$',command)
+            self.assertIn('REMARKABLE_RELEASE_VERSION=3.0.4.1305',command)
+            self.assertNotIn('/usr/lib/os-release',command)
+        self.assertIn('PLATFORM=reMarkable$',boot.identity_command('remarkable-1','2.10.2.356',digest,{**vendor,'digest_source':'pinned-official-legacy-full-CrAU'}))
+        modern=boot.identity_command('remarkable-2','3.29.2.1',digest,{})
+        self.assertIn('IMG_VERSION="3.29.2.1"',modern)
+        with self.assertRaises(ValueError):boot.identity_command('remarkable-1','3.0.4.1305',digest,{**vendor,'rootfs_proof':None})
+        with self.assertRaises(ValueError):boot.identity_command('remarkable-paper-pro','3.0.4.1305',digest,vendor)
+        with self.assertRaises(ValueError):boot.identity_command('remarkable-1','3.0.4.1305;',digest,vendor)

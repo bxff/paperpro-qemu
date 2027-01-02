@@ -66,7 +66,7 @@ def extract(src,dst,expected):
         if not isinstance(size,int) or not 1<=size<=MAX_PARTITION or not isinstance(sha,bytes) or len(sha)!=32:raise ValueError('missing rootfs size/hash')
         data_base=20+n;data_end=data_base+one(rows,4,0,src.stat().st_size-data_base)
         if not data_base<=data_end<=src.stat().st_size:raise ValueError('invalid signature offset')
-        occupied=[];ops=0
+        occupied=[];ops=0;operation_count=sum(k==1 for k,_,_ in rows);short_final_extent=False
         try:
             with dst.open('xb') as out:
                 out.truncate(size)
@@ -80,7 +80,7 @@ def extract(src,dst,expected):
                         if k!=6:continue
                         if w!=2:raise ValueError('invalid destination extent')
                         x=list(fields(extent));start=one(x,1,0);count=one(x,2,0)
-                        if start is None or count is None or not 0<count or (start+count)*block>size:raise ValueError('out-of-bounds destination extent')
+                        if start is None or count is None or not 0<count or start*block>=size:raise ValueError('out-of-bounds destination extent')
                         extents.append((start*block,count*block))
                     total=sum(count for _,count in extents)
                     if not 0<total<=MAX_OP or not 0<length<=MAX_OP or not data_base<=data_base+offset<=data_base+offset+length<=data_end:raise ValueError('invalid operation size/offset')
@@ -92,6 +92,16 @@ def extract(src,dst,expected):
                         decoder=bz2.BZ2Decompressor();data=decoder.decompress(blob,max_length=total+1)
                         if not decoder.eof or decoder.unused_data:raise ValueError('invalid bzip2 operation framing or length')
                     else:data=blob
+                    # Original early full CrAU packages may describe the final
+                    # nominal compression-chunk extent beyond the logical
+                    # partition. Accept only the observed single last bzip2
+                    # replacement whose decoded bytes end EXACTLY at the
+                    # embedded partition size. No out-of-range data is written.
+                    overflow=any(start+count>size for start,count in extents)
+                    if overflow:
+                        if (typ!=1 or ops+1!=operation_count or len(extents)!=1
+                                or len(data)!=size-extents[0][0]):raise ValueError('out-of-bounds destination extent')
+                        extents=[(extents[0][0],len(data))];total=len(data);short_final_extent=True
                     if not len(data)<=total or len(data)<=total-block:raise ValueError('invalid replacement length')
                     data=data.ljust(total,b'\0');pos=0
                     for start,count in extents:
@@ -106,7 +116,7 @@ def extract(src,dst,expected):
             # Only remove our newly created file; never overwrite input/destination.
             if 'out' in locals():dst.unlink(missing_ok=True)
             raise
-    return {'outer_sha256':expected,'rootfs_sha256':result,'rootfs_bytes':size,'operations':ops}
+    return {'outer_sha256':expected,'rootfs_sha256':result,'rootfs_bytes':size,'operations':ops,'short_final_extent':short_final_extent}
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('payload',type=Path);p.add_argument('output',type=Path);p.add_argument('--sha256',required=True);a=p.parse_args()

@@ -1,0 +1,55 @@
+diff --git a/hw/usb/chipidea.c b/hw/usb/chipidea.c
+--- a/hw/usb/chipidea.c
++++ b/hw/usb/chipidea.c
+@@ -1275,8 +1275,8 @@
+ {
+     ChipideaState *ci = CHIPIDEA(dev);
+ 
+-    if (ci->gadget_rndis && (!ci->gadget || ci->gadget_configuration != 1)) {
+-        error_setg(errp, "RNDIS host requires explicit gadget configuration 1");
++    if (ci->gadget_rndis && (!ci->gadget || ci->gadget_configuration != 2)) {
++        error_setg(errp, "RNDIS host requires explicit gadget configuration 2");
+         return;
+     }
+     if (!ci->gadget_configuration || ci->gadget_configuration > UINT8_MAX) {
+diff --git a/hw/arm/imx6sl-remarkable1.c b/hw/arm/imx6sl-remarkable1.c
+--- a/hw/arm/imx6sl-remarkable1.c
++++ b/hw/arm/imx6sl-remarkable1.c
+@@ -86,7 +86,8 @@
+     if (rndis) {
+         qdev_prop_set_bit(DEVICE(&s->usb[0]), "gadget", true);
+         qdev_prop_set_bit(DEVICE(&s->usb[0]), "gadget-rndis", true);
+-        qdev_prop_set_uint32(DEVICE(&s->usb[0]), "gadget-configuration", 1);
++        /* Original RM1 g_ether descriptor index 0 is RNDIS value 2. */
++        qdev_prop_set_uint32(DEVICE(&s->usb[0]), "gadget-configuration", 2);
+     }
+     qdev_realize(DEVICE(s), NULL, &error_fatal);
+     memory_region_add_subregion(get_system_memory(), RM1_RAM_BASE, ms->ram);
+diff --git a/tests/unit/test-chipidea-rndis-host.c b/tests/unit/test-chipidea-rndis-host.c
+--- a/tests/unit/test-chipidea-rndis-host.c
++++ b/tests/unit/test-chipidea-rndis-host.c
+@@ -75,6 +75,24 @@
+     descriptor[36] = 0x82;
+     descriptor[43] = 0x00; /* EP0 is not a bulk channel */
+     assert(!ci_rndis_config(descriptor, sizeof(descriptor), 1, &ep));
++    /* Exact standard descriptor layout observed from original RM1 2.10.2.356. */
++    const uint8_t native[] = {
++        0x09,0x02,0x4b,0x00,0x02,0x02,0x00,0xc0,0x01,
++        0x08,0x0b,0x00,0x02,0x02,0x06,0x00,0x06,
++        0x09,0x04,0x00,0x00,0x01,0x02,0x02,0xff,0x04,
++        0x05,0x24,0x00,0x10,0x01,0x05,0x24,0x01,0x00,0x01,
++        0x04,0x24,0x02,0x00,0x05,0x24,0x06,0x00,0x01,
++        0x07,0x05,0x82,0x03,0x08,0x00,0x20,
++        0x09,0x04,0x01,0x00,0x02,0x0a,0x00,0x00,0x05,
++        0x07,0x05,0x81,0x02,0x40,0x00,0x00,
++        0x07,0x05,0x01,0x02,0x40,0x00,0x00,
++    };
++    assert(sizeof(native) == 75);
++    assert(ci_rndis_config_header(native, 9, 2, &total) && total == 75);
++    assert(!ci_rndis_config_header(native, 9, 1, &total));
++    assert(ci_rndis_config(native, sizeof(native), 2, &ep));
++    assert(ep.control_interface == 0 && ep.notify_in == 2 &&
++           ep.bulk_in == 1 && ep.bulk_out == 1);
+     uint8_t notify[8] = {1};
+     assert(ci_rndis_notification(notify, 8));
+     assert(!ci_rndis_notification(notify, 7));

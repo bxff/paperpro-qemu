@@ -1,0 +1,91 @@
+{
+  "status": "native-stock-boot-and-visible-pen-onboarding-passed",
+  "model": "remarkable-1",
+  "version": "2.10.2.356",
+  "official_package_key": "omaha/rm1/2.10.2.356_reMarkable-Lp90j3g4at-.signed",
+  "original_package_sha256": "d12390956ceea52a3cf6c8e412e8e489c2b4ef262f9cba66695bfc43d7cb1dff",
+  "original_rootfs_proof": {
+    "outer_sha256": "d12390956ceea52a3cf6c8e412e8e489c2b4ef262f9cba66695bfc43d7cb1dff",
+    "rootfs_sha256": "995fa166e749f999b7f37f67d193fd701c923197e79c42d9db7e3b1427af74e5",
+    "rootfs_bytes": 245760000,
+    "operations": 235,
+    "short_final_extent": true
+  },
+  "same_original_rootfs_bootloader_sha256": "59cf8aaa5a433583e005ca085653b9d8651030967bf7037a9001e2d00522cf9b",
+  "stock_xochitl_sha256": "d8e96d3d62f2c5a3b75b6b2f20595146a79674719463ba4b81f14196675fc1de",
+  "stock_sync_sha256": "7988b7a342a31e9f2f7803a4d5fb301628e614c8babbf27f9b3a02f524c26da3",
+  "exact_stock_binaries_verified_in_guest": true,
+  "stock_device_tree": [
+    "armv7l",
+    "reMarkable 1.0",
+    "remarkable,zero-gravitas",
+    "fsl,imx6sl"
+  ],
+  "stock_sync_service": "sync.service",
+  "stock_sync_executable": "/usr/bin/sync --service",
+  "stock_sync_and_xochitl_active": true,
+  "actual_runtime_introspection": {
+    "execute": {
+      "input": "sssass",
+      "output": ""
+    },
+    "documentFinished": {
+      "signal": "s"
+    },
+    "releaseEntryLock": {
+      "input": "s"
+    },
+    "finished": {
+      "signal": "bxxi"
+    },
+    "isSyncingChanged": {
+      "signal": "b"
+    },
+    "pathsDeleted": {
+      "signal": "as"
+    }
+  },
+  "panel": {
+    "width": 1404,
+    "height": 1872,
+    "dark_channels": 60381,
+    "bright_channels": 7810275,
+    "mean": 252.87859892066624
+  },
+  "stock_pen_onboarding": {
+    "native_emulated_pen_drawn": true,
+    "visible_zigzag_verified": true,
+    "continue_button_appeared": true,
+    "roi_bounds": [
+      350,
+      1020,
+      850,
+      1350
+    ],
+    "changed_pixels": 2027,
+    "dark_pixels_before": 0,
+    "dark_pixels_after": 2027,
+    "before_raw_rgb_sha256": "7a26a606c9bce734339cf3385304e08da4f34ebf22b072d9473d58f86f4cf1af",
+    "after_raw_rgb_sha256": "b6e269268b31a2ad2026ab3f001962e6cb6f54353387a5f03d9f1d11f546d187",
+    "native_saved_page_headers": []
+  },
+  "stock_native_page_format": "not-qualified; onboarding scratch did not save a page",
+  "native_weft_preflight": "not-run; no native network backend in this RM1 fixture",
+  "native_sync": "not-run",
+  "uart_ready_host_wall_seconds": 37.595,
+  "probe_host_wall_seconds": 103.163,
+  "limitations": [
+    "runtime introspection, not original documentFinished wire capture",
+    "no account enrolled",
+    "native onboarding input only, not saved notebook roundtrip",
+    "no network backend or native Weft",
+    "not physical timing or optical accuracy"
+  ],
+  "reconstruct": {
+    "model": "rm1",
+    "firmware": "2.10.2.356",
+    "archive_key": "omaha/rm1/2.10.2.356_reMarkable-Lp90j3g4at-.signed",
+    "machine": "rm1-2102356-legacy",
+    "generated_fixture_source_commit": "78660e9"
+  }
+}

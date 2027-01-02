@@ -1,0 +1,109 @@
+{
+  "status": "passed",
+  "model": "remarkable-1",
+  "firmware": "2.10.2.356",
+  "original_sha256": "d12390956ceea52a3cf6c8e412e8e489c2b4ef262f9cba66695bfc43d7cb1dff",
+  "stock_xochitl_sha256": "d8e96d3d62f2c5a3b75b6b2f20595146a79674719463ba4b81f14196675fc1de",
+  "scope": "isolated native RNDIS control, ARP/ICMP and real guest HTTP (not physical latency)",
+  "guest_ready_seconds": 31.65103545800048,
+  "identity": "/usr/bin/xochitl: OK\n#PLATFORM=reMarkable\nREMARKABLE_RELEASE_VERSION=2.10.2.356",
+  "native_initial": {
+    "rndis-host-ready": true,
+    "rndis-host-phase": 6,
+    "rndis-enumeration-stage": 5,
+    "rndis-control-stage": 0,
+    "rndis-guest-frames": 9,
+    "rndis-host-frames": 1,
+    "rndis-rejected-frames": 0
+  },
+  "network_initial": {
+    "ping": "PING 10.11.99.2 (10.11.99.2): 56 data bytes\n64 bytes from 10.11.99.2: seq=0 ttl=255 time=2.003 ms\n64 bytes from 10.11.99.2: seq=1 ttl=255 time=0.070 ms\n64 bytes from 10.11.99.2: seq=2 ttl=255 time=0.071 ms\n\n--- 10.11.99.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.070/0.714/2.003 ms",
+    "payload_sha256": "b7fc74c21f85d259a2f3fa60e0c3c7db7c043c606993474902ea21e4442d7954",
+    "qom_before": {
+      "rndis-host-ready": true,
+      "rndis-host-phase": 6,
+      "rndis-enumeration-stage": 5,
+      "rndis-control-stage": 0,
+      "rndis-guest-frames": 9,
+      "rndis-host-frames": 1,
+      "rndis-rejected-frames": 0
+    },
+    "qom_after": {
+      "rndis-host-ready": true,
+      "rndis-host-phase": 6,
+      "rndis-enumeration-stage": 5,
+      "rndis-control-stage": 0,
+      "rndis-guest-frames": 20,
+      "rndis-host-frames": 11,
+      "rndis-rejected-frames": 0
+    }
+  },
+  "disconnected": {
+    "rndis-host-ready": false,
+    "rndis-host-phase": 0,
+    "rndis-enumeration-stage": 0,
+    "rndis-control-stage": 0,
+    "rndis-guest-frames": 20,
+    "rndis-host-frames": 11,
+    "rndis-rejected-frames": 0
+  },
+  "reconnected": {
+    "rndis-host-ready": true,
+    "rndis-host-phase": 6,
+    "rndis-enumeration-stage": 5,
+    "rndis-control-stage": 0,
+    "rndis-guest-frames": 22,
+    "rndis-host-frames": 11,
+    "rndis-rejected-frames": 0
+  },
+  "network_reconnected": {
+    "ping": "PING 10.11.99.2 (10.11.99.2): 56 data bytes\n64 bytes from 10.11.99.2: seq=0 ttl=255 time=5.618 ms\n64 bytes from 10.11.99.2: seq=1 ttl=255 time=0.070 ms\n64 bytes from 10.11.99.2: seq=2 ttl=255 time=0.073 ms\n\n--- 10.11.99.2 ping statistics ---\n3 packets transmitted, 3 packets received, 0% packet loss\nround-trip min/avg/max = 0.070/1.920/5.618 ms",
+    "payload_sha256": "b7fc74c21f85d259a2f3fa60e0c3c7db7c043c606993474902ea21e4442d7954",
+    "qom_before": {
+      "rndis-host-ready": true,
+      "rndis-host-phase": 6,
+      "rndis-enumeration-stage": 5,
+      "rndis-control-stage": 0,
+      "rndis-guest-frames": 22,
+      "rndis-host-frames": 11,
+      "rndis-rejected-frames": 0
+    },
+    "qom_after": {
+      "rndis-host-ready": true,
+      "rndis-host-phase": 6,
+      "rndis-enumeration-stage": 5,
+      "rndis-control-stage": 0,
+      "rndis-guest-frames": 37,
+      "rndis-host-frames": 22,
+      "rndis-rejected-frames": 0
+    }
+  },
+  "stock_usb_config": {
+    "gadget": "builtin legacy g_ether + usb_f_rndis + usb_f_ecm",
+    "descriptor_index": 0,
+    "configuration_value": 2,
+    "configuration_bytes": 75,
+    "control_interface": 0,
+    "notification_ep": 2,
+    "bulk_in": 1,
+    "bulk_out": 1,
+    "guest_address": "10.11.99.1/29",
+    "stock_dhcp": "busybox-udhcpd@usb0.service",
+    "stock_files": {
+      "/lib/modules/5.4.70-zero-gravitas/modules.builtin": "dd00382878e7149dbb22291c096518df1a21baf009bb8813a2c40f9166ad0ad5",
+      "/usr/lib/systemd/network/rndis.network": "ed82ef837356a32dfcb527c91bdc6c2a6f8c141dfd57a8258c98c00353e3a44f",
+      "/etc/udhcpd.usb0.conf": "ec3ef4d9dd1b07fdb0c0f03ec8ba0cf204334168410737ef338d31104e5bb03b",
+      "/etc/ifplugd/ifplugd.action": "7457c1ffae0bf724de1e1b0b73b4546fe4e000a2da89232a71290d12a9c55945"
+    }
+  },
+  "qemu_candidate_sha256": "5497e073f2f674a5605cfd17812fad421de464f961787456fda4eb26a2edb923",
+  "runtime_diagnostics_removed": true,
+  "patch_sha256": {
+    "rm1-rndis-controller-draft.patch": "2d36d758c25e2d1911c73a243513e491bd0bab662ef9ff7576a981d5af0438f4",
+    "rm1-rndis-host-descriptor-draft.patch": "eccadf7090a6cd235bcb20cc9687955ae4d9c628e71aa4d8e9dae6df222d66d7",
+    "rm1-rndis-native-config2.patch": "d525cfda1cdb909173935b52955c65a1748e6eabe767f62e803341eebbed2b8e",
+    "rm1-rndis-controller-hardening-draft.patch": "72ba79716e9791e08dd4725cb2fb2a1d2def80af75a178fc16e7ff72673d6163",
+    "rm1-rndis-host-protocol-draft.patch": "4423609002006ff74cdecd4db8cc234289012f68326935dfde5588549237c754",
+    "rm1-rndis-wrapper-draft.patch": "1601ad165f324e7f868769e0a0f51622ca8e8783642852e45bd0f7fd64748b0f"
+  }
+}

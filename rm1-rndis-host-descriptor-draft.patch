@@ -1,0 +1,174 @@
+diff --git a/include/hw/usb/chipidea-rndis-host.h b/include/hw/usb/chipidea-rndis-host.h
+--- a/include/hw/usb/chipidea-rndis-host.h
++++ b/include/hw/usb/chipidea-rndis-host.h
+@@ -32,7 +32,7 @@
+ } CIRndisPhase;
+ 
+ typedef struct CIRndisHost {
+-    CIRndisPhase phase;
++    uint32_t phase;
+     uint32_t max_transfer;
+     uint8_t mac[6];
+ } CIRndisHost;
+@@ -48,6 +48,115 @@
+     for (unsigned i = 0; i < 4; i++) {
+         p[i] = v >> (i * 8);
+     }
++}
++
++typedef struct CIRndisEndpoints {
++    uint8_t control_interface;
++    uint8_t notify_in;
++    uint8_t bulk_in;
++    uint8_t bulk_out;
++} CIRndisEndpoints;
++
++/* Strict single-function original stock gadget. Linux f_rndis presents
++ * CDC ACM vendor-protocol control + CDC data, both alt0; newer configfs
++ * can set the Wireless Controller RNDIS class tuple. Discover actual
++ * endpoint addresses and interface index; never hardcode bulk endpoints. */
++static inline bool ci_rndis_config_header(const uint8_t *p, size_t n,
++                                          unsigned config, size_t *total)
++{
++    if (n != 9 || p[0] != 9 || p[1] != 2 || p[4] != 2 ||
++        p[5] != config || !config) {
++        return false;
++    }
++    *total = p[2] | (size_t)p[3] << 8;
++    return *total >= 9 && *total <= CI_RNDIS_MAX_CONTROL;
++}
++
++static inline bool ci_rndis_config(const uint8_t *p, size_t n,
++                                   unsigned config, CIRndisEndpoints *out)
++{
++    size_t total;
++    CIRndisEndpoints e = {0};
++    bool control = false, data = false;
++    unsigned interface = 0, data_id = 0;
++    if (n < 9 || !ci_rndis_config_header(p, 9, config, &total) ||
++        total != n) {
++        return false;
++    }
++    for (size_t i = 9; i < n;) {
++        uint8_t len = p[i];
++        if (len < 2 || len > n - i) {
++            return false;
++        }
++        const uint8_t *d = p + i;
++        switch (d[1]) {
++        case 4: /* interface */
++            if (len < 9 || d[3] != 0) {
++                return false;
++            }
++            if ((d[5] == 2 && d[6] == 2 && d[7] == 0xff) ||
++                (d[5] == 0xe0 && d[6] == 1 && d[7] == 3)) {
++                if (control || d[4] != 1) {
++                    return false;
++                }
++                e.control_interface = d[2];
++                control = true;
++                interface = 1;
++            } else if (d[5] == 0x0a && !d[6] && !d[7]) {
++                if (data || d[4] != 2) {
++                    return false;
++                }
++                data_id = d[2];
++                data = true;
++                interface = 2;
++            } else {
++                return false;
++            }
++            break;
++        case 5: { /* endpoint */
++            if (len < 7 || !interface || (d[2] & 0x70)) {
++                return false;
++            }
++            unsigned ep = d[2] & 0x0f;
++            unsigned direction = d[2] & 0x80;
++            unsigned transfer = d[3] & 3;
++            if (!ep || ep >= 8) { /* controller has eight endpoints */
++                return false;
++            }
++            if (interface == 1 && direction && transfer == 3 && !e.notify_in) {
++                e.notify_in = ep;
++            } else if (interface == 2 && transfer == 2) {
++                if (direction && !e.bulk_in) {
++                    e.bulk_in = ep;
++                } else if (!direction && !e.bulk_out) {
++                    e.bulk_out = ep;
++                } else {
++                    return false;
++                }
++            } else {
++                return false;
++            }
++            break;
++        }
++        default:
++            /* IAD and class-specific descriptors don't change the actual
++             * standard interfaces or endpoints validated above. */
++            break;
++        }
++        i += len;
++    }
++    if (!control || !data || e.control_interface == data_id ||
++        !e.notify_in || !e.bulk_in || !e.bulk_out || e.notify_in == e.bulk_in) {
++        return false;
++    }
++    *out = e;
++    return true;
++}
++
++static inline bool ci_rndis_notification(const uint8_t *p, size_t n)
++{
++    /* Original Linux f_rndis RESPONSE_AVAILABLE: two little-endian u32. */
++    return n == 8 && ci_rndis_le32(p) == 1 && ci_rndis_le32(p + 4) == 0;
+ }
+ 
+ static inline void ci_rndis_reset(CIRndisHost *host)
+diff --git a/tests/unit/test-chipidea-rndis-host.c b/tests/unit/test-chipidea-rndis-host.c
+--- a/tests/unit/test-chipidea-rndis-host.c
++++ b/tests/unit/test-chipidea-rndis-host.c
+@@ -48,8 +48,42 @@
+     assert(h.phase == CI_RNDIS_READY && h.max_transfer == 1600);
+     return h;
+ }
++static void check_descriptors(void)
++{
++    uint8_t descriptor[] = {
++        9, 2, 48, 0, 2, 1, 0, 0x80, 50,
++        9, 4, 0, 0, 1, 2, 2, 0xff, 0,
++        7, 5, 0x83, 3, 8, 0, 16,
++        9, 4, 1, 0, 2, 0x0a, 0, 0, 0,
++        7, 5, 0x82, 2, 0, 2, 0,
++        7, 5, 0x02, 2, 0, 2, 0,
++    };
++    CIRndisEndpoints ep;
++    size_t total;
++    assert(sizeof(descriptor) == 48);
++    assert(ci_rndis_config_header(descriptor, 9, 1, &total) && total == 48);
++    assert(ci_rndis_config(descriptor, sizeof(descriptor), 1, &ep));
++    assert(ep.control_interface == 0 && ep.notify_in == 3 &&
++           ep.bulk_in == 2 && ep.bulk_out == 2);
++    assert(!ci_rndis_config(descriptor, sizeof(descriptor) - 1, 1, &ep));
++    assert(!ci_rndis_config(descriptor, sizeof(descriptor), 2, &ep));
++    descriptor[16] = 0; /* ACM protocol no longer vendor-specific */
++    assert(!ci_rndis_config(descriptor, sizeof(descriptor), 1, &ep));
++    descriptor[16] = 0xff;
++    descriptor[36] = 0x83; /* duplicate IN endpoint */
++    assert(!ci_rndis_config(descriptor, sizeof(descriptor), 1, &ep));
++    descriptor[36] = 0x82;
++    descriptor[43] = 0x00; /* EP0 is not a bulk channel */
++    assert(!ci_rndis_config(descriptor, sizeof(descriptor), 1, &ep));
++    uint8_t notify[8] = {1};
++    assert(ci_rndis_notification(notify, 8));
++    assert(!ci_rndis_notification(notify, 7));
++    notify[4] = 1;
++    assert(!ci_rndis_notification(notify, 8));
++}
+ int main(void)
+ {
++    check_descriptors();
+     CIRndisHost h = ready(), invalid;
+     uint8_t p[1600], e[1518], out[64];
+     const uint8_t *eth;
