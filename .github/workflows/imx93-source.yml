@@ -1,0 +1,27 @@
+name: Experimental Move and Pure source and MMIO
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - imx93-move-pure-models.patch
+      - ci/build-imx93.sh
+      - ci/test-imx93-source.sh
+      - .github/workflows/imx93-source.yml
+permissions:
+  contents: read
+jobs:
+  source-and-mmio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install QEMU build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang ninja-build python3-venv python3-setuptools pkg-config libglib2.0-dev libpixman-1-dev libfdt-dev
+      - name: Build reviewed i.MX93 QEMU source
+        run: JOBS=2 ci/build-imx93.sh
+      - name: Run source tests and actual MMIO Qtest
+        run: ci/test-imx93-source.sh repo-imx93

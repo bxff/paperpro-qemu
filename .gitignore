@@ -9,3 +9,10 @@
 *.pcap
 *.so
 __pycache__/
+/repo-imx93/
+/local-*/
+/pure-usb-result/
+*.private
+*.dtb
+*.ahab
+*.wbf

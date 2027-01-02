@@ -13,7 +13,7 @@ import shutil
 ROOT=Path(__file__).resolve().parents[1]
 
 def files():
-    fixed=['peripheral-models.patch','cloud-lab-guest.patch','tabletvm.py',
+    fixed=['peripheral-models.patch','cloud-lab-guest.patch','imx93-move-pure-models.patch','IMX93.md','tabletvm.py',
            'gallery_waveforms.py','gallery_trace_match.py','classify-dt.py',
            '.gitignore','README.md','BUILD.md','EMULATION-AUDIT.md','LICENSE','LICENSES/GPL-2.0.txt','LICENSES/README.md','ci/WEFT-PERFORMANCE.md','evidence/codexctl-ferrari-registry.json',
            'evidence/paperpro-firmware-catalog-all.json','evidence/firmware-catalog-head-2027-01-01.json','evidence/backtest-2027-01-01-31430.json',
@@ -35,6 +35,7 @@ def files():
     if (ROOT/adapter).is_file():result[adapter]='.github/workflows/weft-tablet-ui.yml'
     perf='ci/github-weft-perf.yml' if (ROOT/'ci/github-weft-perf.yml').is_file() else '.github/workflows/weft-perf.yml'
     if (ROOT/perf).is_file():result[perf]='.github/workflows/weft-perf.yml'
+    result['.github/workflows/imx93-source.yml']='.github/workflows/imx93-source.yml'
     return result
 
 def export(out):
