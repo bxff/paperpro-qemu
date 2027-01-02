@@ -11,6 +11,7 @@ on:
       - imx93-lcdif-dma-errors.patch
       - imx93-move-frontlight.patch
       - imx93-lis2dw12.patch
+      - imx93-lis2dw12-native-diagnostic.patch
       - ci/run-imx93-native-lis2dw12.py
       - ci/run-imx93-native-frontlight.py
       - ci/run-imx93-native-digitizer.py

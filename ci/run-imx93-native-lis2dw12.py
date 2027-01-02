@@ -77,6 +77,20 @@ def main(a):
                 rc=common.bounded(cmd,root,215)
                 row['native_exit']=rc
                 report=json.loads((case/'result.json').read_text())
+                diagnostic=report.get('diagnostic')
+                if isinstance(diagnostic,dict):
+                    # Only allow known fixed stage/marker names, bounded counts and booleans.
+                    allowed_stages={'boot','tcg-mode','initial-stimulus','direct','trace-setup','buffer-enable','first-capture','first-trace-stop','first-sample-check','second-stimulus','second-capture','second-sample-check','timestamp-check','irq-and-restore','direct-recovery','complete'}
+                    allowed_markers={'IIO_READY','DIRECT_A','TEMP_RAW','IIO_SCALE','DIRECT_FS4','IIO_SCALE_RESTORED','IIO_TRACE_AVAILABLE','IIO_IRQ_BEFORE','IIO_SCAN','IIO_BUFFER_ENABLED','IIO_TRACE_END','IIO_A_BYTES','IIO_B_BYTES','IIO_IRQ_AFTER','IIO_BUFFER_RESTORED','DIRECT_RECOVERY'}
+                    allowed_kinds={'none','marker-deadline','guest-output-ended','capture-base64-invalid','capture-partial-size','assertion-or-rpc','exception'}
+                    clean={}
+                    for k,allowed in [('stage',allowed_stages),('waiting_marker',allowed_markers),('last_marker',allowed_markers),('failure_kind',allowed_kinds),('exception_type',{'RuntimeError','ValueError','OSError','BrokenPipeError','TimeoutError','Error','KeyError','JSONDecodeError'})]:
+                        if isinstance(diagnostic.get(k),str) and diagnostic[k] in allowed:clean[k]=diagnostic[k]
+                    for k in ('stage_elapsed_ms','total_elapsed_ms','irq_before','irq_after','IIO_A_capture_bytes','IIO_B_capture_bytes','second_a','second_b','second_other','second_a_after_b'):
+                        if type(diagnostic.get(k)) is int and 0<=diagnostic[k]<=2**31-1:clean[k]=diagnostic[k]
+                    for k in ('i2c_trace_available','guest_exited_before_cleanup'):
+                        if type(diagnostic.get(k)) is bool:clean[k]=diagnostic[k]
+                    row['diagnostic']=clean
                 identity=all(report.get(k)==reference[k] for k in
                              ('original_swu_sha256','original_root_sha256','kernel_sha256','dtb_sha256'))
                 row['exact_native_identity']=identity

@@ -1,0 +1,162 @@
+diff --git a/tests/guest/run-imx93-stock-lis2dw12.py b/tests/guest/run-imx93-stock-lis2dw12.py
+index c65423a..1f7b259 100644
+--- a/tests/guest/run-imx93-stock-lis2dw12.py
++++ b/tests/guest/run-imx93-stock-lis2dw12.py
+@@ -46,6 +46,13 @@
+        "stock_iio_direct":"not-proven","stock_iio_fifo":"not-proven","watermark":a.watermark,
+        "tcg_threads":a.tcg_threads}
+     raw=bytearray()
++    stage="boot"
++    started=time.monotonic()
++    r["diagnostic"]={"stage":stage,"failure_kind":"none"}
++    diagnostic=r["diagnostic"]
++    def enter(name):
++        diagnostic["stage"]=name
++        diagnostic["stage_elapsed_ms"]=round((time.monotonic()-started)*1000)
+     with tempfile.TemporaryDirectory(prefix="imx93-lis2dw12-native-") as temp:
+         qmp=str(Path(temp)/"qmp.sock")
+         profile=f"imx93-11x11-evk,remarkable-power={board},remarkable-lis2dw12=on"
+@@ -73,12 +80,16 @@
+                     if not data:break
+                     raw.extend(data)
+                     with (a.output/"guest.live.log").open("ab") as f:f.write(data)
+-                if not predicate():raise RuntimeError("native IIO gate deadline or guest exit")
++                if not predicate():
++                    diagnostic["failure_kind"]="marker-deadline" if time.monotonic()>=deadline else "guest-output-ended"
++                    raise RuntimeError("native IIO gate deadline or guest exit")
+             def send(cmd):
+                 guest.stdin.write((cmd+"\n").encode());guest.stdin.flush()
+             def marker(name,pat):
++                diagnostic["waiting_marker"]=name
+                 pattern=re.compile(rb"\r\n"+name.encode()+b"="+pat+rb"\r\n")
+                 wait(lambda:bool(pattern.search(raw)))
++                diagnostic["last_marker"]=name
+                 return pattern.search(raw).groups()
+             def stimulus(value):
+                 rpc(qmp,"qom-set",{"path":"/machine/accelerometer","property":"stimulus","value":value})
+@@ -90,11 +101,13 @@
+                 if vals!=vector:raise RuntimeError("actual signed IIO raw mismatch "+label+":"+str(vals))
+                 r[label.lower()]=list(vals)
+             wait(lambda:bool(re.search(rb"(?:^|[\r\n])(?:(?:sh|bash)-[0-9]+\.[0-9]+# |/ # )",raw)))
++            enter("tcg-mode")
+             infos=rpc(qmp,"query-cpus-fast",{})
+             cpu_count=len(infos);thread_count=len({cpu["thread-id"] for cpu in infos})
+             if cpu_count!=3 or thread_count!=(3 if a.tcg_threads=="multi" else 1):
+                 raise RuntimeError("actual Linux CPU/TCG thread mode mismatch")
+             r.update(cpu_count=cpu_count,distinct_host_vcpu_threads=thread_count)
++            enter("initial-stimulus")
+             stimulus(STIM_A)
+             dev_id="0-0019" if board=="chiappa" else "3-0019"
+             send("mount -t proc proc /proc; mount -t sysfs sysfs /sys; mount -t tmpfs tmpfs /tmp; "
+@@ -109,6 +122,7 @@
+             if driver!=b"st_lis2dw12_i2c" or not an.endswith(b"_accel") or not tn.endswith(b"_temp"):
+                 raise RuntimeError("original stock IIO binding or names absent")
+             r.update(driver=driver.decode(),accel_name=an.decode(),temp_name=tn.decode())
++            enter("direct")
+             direct("DIRECT_A",A)
+             send("printf 'TEMP_RAW=%s\\n' \"$(cat \"$temp/in_temp_raw\")\"")
+             (temp_raw,)=marker("TEMP_RAW",rb"(-?[0-9]+)")
+@@ -127,6 +141,7 @@
+             r["stock_iio_direct"]="pass-exact-stock-diagnostic"
+             # Enable the original stock kernel buffer, not simulated IRQ calls.
+             # Exact guest I2C tracepoints, if the original kernel provides them.
++            enter("trace-setup")
+             bus_number=0 if board=="chiappa" else 3
+             send("mount -t tracefs tracefs /sys/kernel/tracing 2>/dev/null || true; "
+                  "tr=/sys/kernel/tracing; trace_ok=0; "
+@@ -139,7 +154,9 @@
+                  "printf '1' > \"$tr/tracing_on\"; then trace_ok=1; fi; fi; "
+                  "printf 'IIO_TRACE_AVAILABLE=%s\\n' \"$trace_ok\"")
+             (trace_available,)=marker("IIO_TRACE_AVAILABLE",rb"([01])")
++            diagnostic["i2c_trace_available"]=trace_available==b"1"
+             r["native_i2c_trace_available"]=trace_available==b"1"
++            enter("buffer-enable")
+             send("irqsum() { awk '/lis2dw12/ {s=0; for(i=2;i<=NF && $i~/^[0-9]+$/;i++) s+=$i; print s; exit}' /proc/interrupts; }; "
+                  "printf 'IIO_IRQ_BEFORE=%s\\n' \"$(irqsum)\"; "
+                  "oldrate=$(cat \"$acc/sampling_frequency\"); oldmark=$(cat \"$acc/hwfifo_watermark\"); "
+@@ -152,6 +169,7 @@
+                  "\"$(cat \"$acc/scan_elements/in_timestamp_type\")\"; "
+                  "printf '1' > \"$acc/buffer/enable\" && echo IIO_BUFFER_ENABLED=1")
+             (before,)=marker("IIO_IRQ_BEFORE",rb"([0-9]+)")
++            diagnostic["irq_before"]=int(before)
+             formats=marker("IIO_SCAN",rb"([^|\r\n]*)\|([^|\r\n]*)\|([^|\r\n]*)\|([^|\r\n]*)")
+             if formats!=(b"le:s14/16>>2",)*3+(b"le:s64/64>>0",):
+                 raise RuntimeError("unexpected stock scan format "+str(formats))
+@@ -162,45 +180,75 @@
+                 send(f"dd if=/dev/\"$(basename \"$acc\")\" of=/tmp/{label} bs=16 count={n} 2>/dev/null && "
+                      f"printf '{label}_BYTES=' && openssl base64 -A -in /tmp/{label} && echo")
+                 (encoded,)=marker(label+"_BYTES",rb"([A-Za-z0-9+/=]+)")
+-                buf=base64.b64decode(encoded,validate=True)
+-                if len(buf)!=16*n:raise RuntimeError("partial native IIO scan capture")
++                try:
++                    buf=base64.b64decode(encoded,validate=True)
++                except ValueError:
++                    diagnostic["failure_kind"]="capture-base64-invalid"
++                    raise
++                diagnostic[label+"_capture_bytes"]=len(buf)
++                if len(buf)!=16*n:
++                    diagnostic["failure_kind"]="capture-partial-size"
++                    raise RuntimeError("partial native IIO scan capture")
+                 out=[(tuple(values[:3]),values[3]) for values in struct.iter_unpack("<hhh2xq",buf)]
+                 return out
++            enter("first-capture")
+             first=capture("IIO_A",12)
+             r["first_native_xyz"]=[list(vec) for vec,_ in first]
++            enter("first-trace-stop")
+             if trace_available==b"1":
+                 send("printf '0' > \"$tr/tracing_on\"; echo IIO_TRACE_BEGIN; "
+                      "grep 'a=019' \"$tr/trace\" | head -100; echo IIO_TRACE_END; "
+                      "printf '0' > \"$tr/events/i2c/i2c_write/enable\"; "
+                      "printf '0' > \"$tr/events/i2c/i2c_read/enable\"")
++                diagnostic["waiting_marker"]="IIO_TRACE_END"
+                 wait(lambda:b"\r\nIIO_TRACE_END\r\n" in raw)
++                diagnostic["last_marker"]="IIO_TRACE_END"
+                 trace=re.search(rb"\r\nIIO_TRACE_BEGIN\r\n(.*?)\r\nIIO_TRACE_END\r\n",raw,re.S)
+                 if trace:
+                     block=trace.group(1)
+                     r["native_i2c_read_lengths"]=[int(v) for v in re.findall(rb"i2c_read: .*?a=019 f=[0-9a-f]+ l=([0-9]+)",block)]
+                     r["native_i2c_write_registers"]=[int(v,16) for v in re.findall(rb"i2c_write: .*?a=019 f=[0-9a-f]+ l=1 \[([0-9a-f]{2})\]",block)]
++            enter("first-sample-check")
+             if any(vec!=A for vec,_ in first):raise RuntimeError("native IIO first FIFO vector mismatch")
++            enter("second-stimulus")
+             stimulus(STIM_B)
++            enter("second-capture")
+             second=capture("IIO_B",24)
++            enter("second-sample-check")
+             values=[vec for vec,_ in second]
+             r["second_native_xyz"]=[list(vec) for vec in values]
++            diagnostic.update(second_a=values.count(A),second_b=values.count(B),
++                              second_other=len(values)-values.count(A)-values.count(B),
++                              second_a_after_b=sum(v==A for v in values[values.index(B):]) if B in values else 0)
+             if any(v not in (A,B) for v in values) or values.count(B)<8 or any(v==A for v in values[values.index(B):]):
+                 raise RuntimeError("native FIFO vector order/change mismatch")
++            enter("timestamp-check")
+             combined=first+second;times=[t for _,t in combined]
+             if not all(b>a for a,b in zip(times,times[1:])):raise RuntimeError("native IIO scan timestamps not strictly monotonic")
++            enter("irq-and-restore")
+             send("printf 'IIO_IRQ_AFTER=%s\\n' \"$(irqsum)\"; "
+                  "printf '0' > \"$acc/buffer/enable\" && printf '%s' \"$oldrate\" > \"$acc/sampling_frequency\" && "
+                  "printf '%s' \"$oldmark\" > \"$acc/hwfifo_watermark\" && echo IIO_BUFFER_RESTORED=1")
+             (after,)=marker("IIO_IRQ_AFTER",rb"([0-9]+)")
++            diagnostic["irq_after"]=int(after)
+             if int(after)<=int(before):raise RuntimeError("real native IRQ count did not advance")
+             marker("IIO_BUFFER_RESTORED",rb"(1)")
++            enter("direct-recovery")
+             stimulus(STIM_A)
+             direct("DIRECT_RECOVERY",A)
+             r.update(stock_iio_fifo="pass-exact-stock-diagnostic",native_scan_format=[x.decode() for x in formats],
+                      native_samples_a=len(first),native_samples_after_change_a=values.count(A),native_samples_after_change_b=values.count(B),
+                      native_irq_before=int(before),native_irq_after=int(after),native_timestamps_monotonic=True,
+                      native_buffer_restored=True)
++            enter("complete")
++        except Exception as exc:
++            if diagnostic["failure_kind"]=="none":
++                diagnostic["failure_kind"]="assertion-or-rpc" if isinstance(exc,RuntimeError) else "exception"
++            diagnostic["exception_type"]=type(exc).__name__
++            raise
+         finally:
++            diagnostic["total_elapsed_ms"]=round((time.monotonic()-started)*1000)
++            diagnostic["guest_exited_before_cleanup"]=guest.poll() is not None
+             if guest.poll() is None:
+                 guest.terminate()
+                 try:guest.wait(timeout=5)
