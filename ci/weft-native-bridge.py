@@ -23,6 +23,11 @@ RM1_BOOT='cd15a33616c6cbdf592fcdc5f1241b09cd2f495e05ccbce99dea173576f0a270'
 RM1_XOCHITL='9383c5ef0837dc33a5185c026f20ba806772f8957a181f016ec8dc391e1bd2db'
 RM1_SYNC='4fd7ce01da760cac730dd64fe8c1256471e01fe4a410da9af8572503b82483f8'
 RM1_PROFILE='weft-dbus-profile=current-metadata-drift'
+RM1_DHCP_UNIT='usb-ethernet-udhcpd-usb0.service'
+RM1_DHCP_UNIT_PATH='/usr/lib/systemd/system/'+RM1_DHCP_UNIT
+RM1_DHCP_UNIT_SHA='5a95fa3aa800dc69119988e79d7ce78a202cbcbef03dac8bb4a40c9cae60bd96'
+RM1_DHCP_CONFIG='/etc/udhcpd-usb0.conf'
+RM1_DHCP_CONFIG_SHA='e9165e28e701f3bb009283d5afc51c03a7646a7b1c0cec426aae5e2d38cc5025'
 UUID=r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'
 
 def private_origin(url):
@@ -137,9 +142,54 @@ def exact_owner(vm,unit,path,digest):
 def rm1_stock_excluded(vm):
     checked(vm,"test $(systemctl show -p MainPID --value rm-sync.service) = 0 && test $(systemctl show -p ControlPID --value rm-sync.service) = 0 && test $(systemctl show -p ActiveState --value rm-sync.service) = inactive && case $(systemctl show -p UnitFileState --value rm-sync.service) in masked|masked-runtime) true;; *) false;; esac")
 
+def rm1_dhcp_identity_command():
+    enabled='/etc/systemd/system/multi-user.target.wants/'+RM1_DHCP_UNIT
+    return (f'test -e {enabled} && '
+            f"printf '%s  %s\\n' {RM1_DHCP_UNIT_SHA} {RM1_DHCP_UNIT_PATH} {RM1_DHCP_UNIT_SHA} {enabled} {RM1_DHCP_CONFIG_SHA} {RM1_DHCP_CONFIG} | sha256sum -c - && "
+            f"case $(systemctl show -p FragmentPath --value {RM1_DHCP_UNIT}) in {RM1_DHCP_UNIT_PATH}|/lib/systemd/system/{RM1_DHCP_UNIT}) true;; *) false;; esac")
+
+def rm1_rndis_preflight_diagnostic(vm,payload_url):
+    # Failure-only metadata. It never turns a failed preflight into a pass.
+    # All commands are fixed predicates or return bounded stock unit names.
+    if not re.fullmatch(r'http://10\.11\.99\.6:8081/[0-9a-f]{32}/perf-probe',payload_url):raise ValueError('unexpected isolated diagnostics payload')
+    tests={
+        'udc_configured':'test "$(cat /sys/class/udc/ci_hdrc.0/state)" = configured',
+        'usb0_carrier':'test "$(cat /sys/class/net/usb0/carrier)" = 1',
+        'stock_usb0_ip':'ip -4 addr show dev usb0 | grep -F "10.11.99.1/29"',
+        'stock_dhcp_files_verified':rm1_dhcp_identity_command(),
+        'expected_dhcp_unit_active':'systemctl is-active --quiet '+RM1_DHCP_UNIT,
+    }
+    out={'status':'preflight-failed','configured_clock':'icount2','predicates':{},'qom':{},'usb_dhcp_unit_states':[]}
+    for key,cmd in tests.items():
+        try:out['predicates'][key]=vm.guest_run(cmd,timeout=15)['returncode']==0
+        except (RuntimeError,TimeoutError,ValueError):out['predicates'][key]=None
+    try:
+        raw=vm.guest_run('systemctl show '+RM1_DHCP_UNIT+' -p LoadState -p ActiveState --no-pager',timeout=15)
+        out['expected_dhcp_unit_states']=[line for line in raw['stdout'].splitlines() if re.fullmatch(r'(?:LoadState=(?:loaded|not-found|masked|error|bad-setting)|ActiveState=(?:active|inactive|failed|activating|deactivating|reloading|maintenance))',line)]
+    except (RuntimeError,TimeoutError,ValueError):out['expected_dhcp_unit_states']=None
+    try:
+        raw=vm.guest_run("systemctl list-units --all --type=service --no-legend --plain --no-pager | awk 'tolower($1) ~ /(dhcp|usb|rndis)/ {print $1, $2, $3}'",timeout=15)
+        if raw['returncode']==0:
+            out['usb_dhcp_unit_states']=[line for line in raw['stdout'].splitlines() if re.fullmatch(r'[A-Za-z0-9_.@-]+\.service (?:loaded|not-found|masked|error|bad-setting) (?:active|inactive|failed|activating|deactivating|reloading|maintenance)',line) and re.search(r'dhcp|usb|rndis',line.split()[0],re.I)][:24]
+    except (RuntimeError,TimeoutError,ValueError):pass
+    for prop in ('rndis-host-ready','rndis-host-phase','rndis-enumeration-stage','rndis-control-stage','rndis-guest-frames','rndis-host-frames','rndis-rejected-frames'):
+        try:
+            value=vm.request('qom-get',{'path':'/machine/soc/usb0','property':prop},timeout=10)
+            out['qom'][prop]=value if type(value) in (bool,int) else None
+        except (RuntimeError,TimeoutError,ValueError):out['qom'][prop]=None
+    if all(out['predicates'].get(k) is True for k in ('udc_configured','usb0_carrier','stock_usb0_ip')):
+        for key,cmd in (
+            ('isolated_icmp','ping -I usb0 -c 3 -W 2 10.11.99.2 | grep -F "3 packets received"'),
+            ('isolated_http','wget -T 8 -q -O - '+payload_url+' | grep -Fx weft-perf-probe-ok'),
+        ):
+            try:out['predicates'][key]=vm.guest_run(cmd,timeout=15)['returncode']==0
+            except (RuntimeError,TimeoutError,ValueError):out['predicates'][key]=None
+    return out
+
 def rm1_rndis_state(vm,up):
     if up:
-        vm.wait_guest_command('test "$(cat /sys/class/udc/ci_hdrc.0/state)" = configured && test "$(cat /sys/class/net/usb0/carrier)" = 1 && ip -4 addr show dev usb0 | grep -F "10.11.99.1/29" && systemctl is-active busybox-udhcpd@usb0.service',timeout=300)
+        checked(vm,rm1_dhcp_identity_command())
+        vm.wait_guest_command('test "$(cat /sys/class/udc/ci_hdrc.0/state)" = configured && test "$(cat /sys/class/net/usb0/carrier)" = 1 && ip -4 addr show dev usb0 | grep -F "10.11.99.1/29" && systemctl is-active '+RM1_DHCP_UNIT,timeout=300)
         checked(vm,'ping -I usb0 -c 3 -W 3 10.11.99.2 | grep -F "3 packets received"',180)
     else:
         vm.wait_guest_command('test "$(cat /sys/class/net/usb0/carrier)" = 0',timeout=180)
@@ -147,6 +197,7 @@ def rm1_rndis_state(vm,up):
     state={p:vm.request('qom-get',{'path':'/machine/soc/usb0','property':p}) for p in props}
     if state['rndis-host-ready'] is not up or state['rndis-rejected-frames']!=0:raise ValueError('unexpected RNDIS host state')
     if up and (state['rndis-host-phase'],state['rndis-enumeration-stage'],state['rndis-control-stage'])!=(6,5,0):raise ValueError('stock RNDIS enumeration incomplete')
+    if up:state.update(stock_dhcp_unit=RM1_DHCP_UNIT,stock_dhcp_unit_sha256=RM1_DHCP_UNIT_SHA,stock_dhcp_config_sha256=RM1_DHCP_CONFIG_SHA)
     return state
 
 def rm2_connect(vm,identities,xochitl_sha256):
@@ -363,7 +414,7 @@ def main():
         try:
             forwards=[(8080,relay_port),(8081,server.server_address[1])]
             if rm1:
-                options={'rm1_usb_rndis_forwards':forwards,'clock':'icount1'}
+                options={'rm1_usb_rndis_forwards':forwards,'clock':'icount2'}
             elif a.transport=='usb':
                 options={'rm2_usb_service_forwards':forwards,'clock':'icount1'}
             elif a.model=='remarkable-2':
@@ -377,7 +428,17 @@ def main():
                 rm1_owners={}
                 if rm1:
                     vm.wait_guest(900)
-                    rm1_network['initial']=rm1_rndis_state(vm,True)
+                    try:
+                        rm1_network['initial']=rm1_rndis_state(vm,True)
+                        checked(vm,f'wget -T 30 -q -O - http://{payload_ip}:8081/{nonce}/perf-probe | grep -Fx weft-perf-probe-ok',120)
+                        rm1_network['initial']['http_probe']=True
+                    except (RuntimeError,TimeoutError,ValueError):
+                        try:
+                            evidence=rm1_rndis_preflight_diagnostic(vm,f'http://{payload_ip}:8081/{nonce}/perf-probe')
+                        except (OSError,RuntimeError,TimeoutError,ValueError,KeyError) as exc:
+                            evidence={'status':'preflight-failed','diagnostic_error_class':type(exc).__name__}
+                        (out/'rm1-rndis-preflight-failure.json').write_text(json.dumps(evidence,indent=2)+'\n')
+                        raise
                     checked(vm,'systemctl stop remarkable-enable-slumber.timer remarkable-enable-slumber.service 2>/dev/null || true; if test -w /sys/power/autosleep; then echo off > /sys/power/autosleep; fi')
                     vm.wait_guest_command('systemctl is-active rm-sync.service && busctl --system status no.remarkable.sync >/dev/null',contains='active',timeout=120)
                     rm1_owners['stock']=exact_owner(vm,'rm-sync.service','/usr/bin/rm-sync',RM1_SYNC)
@@ -657,6 +718,7 @@ def main():
                                         vm.request('set_link',{'name':'rm1-rndis','up':True})
                                         rm1_network['reconnected']=rm1_rndis_state(vm,True)
                                         checked(vm,f'wget -T 30 -q -O - http://{payload_ip}:8081/{nonce}/perf-probe | grep -Fx weft-perf-probe-ok',120)
+                                        rm1_network['reconnected']['http_probe']=True
                                         (out/'rm1-rndis-evidence.json').write_text(json.dumps(rm1_network,indent=2)+'\n')
                                     elif a.transport=='usb':
                                         vm.request('set_link',{'name':'rm2-usb','up':True})

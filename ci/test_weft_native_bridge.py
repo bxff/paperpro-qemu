@@ -62,4 +62,29 @@ class BridgeInputTests(unittest.TestCase):
         # A valid compressed stream that expands above the bound is rejected.
         block=base64.encodebytes(gzip.compress(b'x'*(8388608+1))).decode()
         with self.assertRaises(ValueError):m.read_dense_page(Fake(),path)
+    def test_rm1_preflight_diagnostic_retains_predicates_without_qualifying(self):
+        class Fake:
+            def guest_run(self,command,timeout):
+                if 'show usb-ethernet-udhcpd-usb0.service' in command:return {'returncode':0,'stdout':'LoadState=not-found\nActiveState=inactive\nsecret should not be exported'}
+                if 'list-units' in command:return {'returncode':0,'stdout':'network-usb-dhcp.service loaded active\nprivate user data\nunrelated.service loaded active'}
+                if 'is-active' in command:return {'returncode':3,'stdout':'secret'}
+                return {'returncode':0,'stdout':'secret should not be exported'}
+            def request(self,method,args,timeout):
+                if args['property']=='rndis-host-ready':return True
+                return 0
+        r=m.rm1_rndis_preflight_diagnostic(Fake(),'http://10.11.99.6:8081/'+'a'*32+'/perf-probe')
+        self.assertEqual(r['status'],'preflight-failed')
+        self.assertEqual(r['predicates'],{'udc_configured':True,'usb0_carrier':True,'stock_usb0_ip':True,'stock_dhcp_files_verified':True,'expected_dhcp_unit_active':False,'isolated_icmp':True,'isolated_http':True})
+        self.assertEqual(r['expected_dhcp_unit_states'],['LoadState=not-found','ActiveState=inactive'])
+        self.assertNotIn('secret',str(r));self.assertNotIn('private user data',str(r));self.assertNotIn('unrelated.service',str(r))
+        with self.assertRaises(ValueError):m.rm1_rndis_preflight_diagnostic(Fake(),'http://example.com/')
+    def test_exact_rm1_stock_dhcp_identity(self):
+        cmd=m.rm1_dhcp_identity_command()
+        self.assertNotIn('busybox-udhcpd',cmd)
+        self.assertNotIn('\n',cmd)
+        self.assertIn('/usr/lib/systemd/system/usb-ethernet-udhcpd-usb0.service',cmd)
+        self.assertIn('/etc/systemd/system/multi-user.target.wants/usb-ethernet-udhcpd-usb0.service',cmd)
+        self.assertIn('5a95fa3aa800dc69119988e79d7ce78a202cbcbef03dac8bb4a40c9cae60bd96',cmd)
+        self.assertIn('e9165e28e701f3bb009283d5afc51c03a7646a7b1c0cec426aae5e2d38cc5025',cmd)
+        self.assertIn('FragmentPath',cmd)
 if __name__=='__main__':unittest.main()

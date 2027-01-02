@@ -135,5 +135,6 @@ jobs:
             ci-artifacts/rm1-weft/guest/startup-diagnostic.json
             ci-artifacts/rm1-weft/guest/rm1-current-execute.json
             ci-artifacts/rm1-weft/guest/rm1-rndis-evidence.json
+            ci-artifacts/rm1-weft/guest/rm1-rndis-preflight-failure.json
           if-no-files-found: warn
           retention-days: 7
