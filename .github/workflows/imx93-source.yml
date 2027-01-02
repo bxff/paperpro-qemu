@@ -10,6 +10,9 @@ on:
       - imx93-edma-bus-errors.patch
       - imx93-lcdif-dma-errors.patch
       - imx93-move-frontlight.patch
+      - imx93-lis2dw12.patch
+      - imx93-lis2dw12-native-diagnostic.patch
+      - ci/run-imx93-native-lis2dw12.py
       - ci/run-imx93-native-frontlight.py
       - ci/run-imx93-native-digitizer.py
       - ci/build-imx93.sh
@@ -72,4 +75,15 @@ jobs:
         with:
           name: imx93-native-frontlight-sanitized
           path: native-frontlight-summary.json
+          if-no-files-found: warn
+
+
+      - name: Actual three exact original digital accelerometer gates (watermark1 only)
+        run: python3 ci/run-imx93-native-lis2dw12.py --qemu-tree repo-imx93 --output native-lis2dw12-summary.json
+      - name: Upload sanitized stock accelerometer gate metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: imx93-native-lis2dw12-sanitized
+          path: native-lis2dw12-summary.json
           if-no-files-found: warn
